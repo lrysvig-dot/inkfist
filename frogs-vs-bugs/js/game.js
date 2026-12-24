@@ -573,7 +573,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   function buildPanel() {
     hideInfo();
     const f = chosen(); if (!f) return select(null);
-    const el = $('frogPanel'); el.classList.toggle('unit', !f.level); if (f.level) return heroPanel(f, el); const def = S.FROGS[f.type], st = f.st;
+    const el = $('frogPanel'); el.classList.add('slim'); el.classList.toggle('unit', !f.level); if (f.level) return heroPanel(f, el); const def = S.FROGS[f.type], st = f.st;
     /* A row, as in Battles 2: tiers as a stack that fills from the bottom, what he has on the left, and what comes next on a tab that
        points at it: green when it can be bought, red while there is too little cash, grey when there is no more. */
     const row = (path, i) => {
