@@ -19,30 +19,44 @@
 
 <div id="hud" hidden>
   <header>
-    <div class="player you"><i id="bar0"></i><b>You</b><span class="eggs"><svg><use href="#i-egg"/></svg><span id="lives0"></span></span></div>
-    <div class="mid"><i id="ring"><svg><use href="#i-coin"/></svg></i><b id="cash"></b><b class="inc"><svg><use href="#i-up"/></svg><span id="income"></span></b><b id="round"></b></div>
-    <div class="player foe"><i id="bar1"></i><span class="eggs"><svg><use href="#i-egg"/></svg><span id="lives1"></span></span><b>Bot</b></div>
+    <div class="player you"><i id="bar0"></i><b class="who"><img alt="" id="face0">You</b><span class="eggs"><svg><use href="#i-egg"/></svg><span id="lives0"></span></span></div>
+    <div class="mid"><i id="ring"><svg><use href="#i-coin"/></svg></i><b id="cash"></b><em id="paid" aria-hidden="true"></em><b class="inc"><svg><use href="#i-up"/></svg><span id="income"></span></b></div>
+    <div class="player foe"><i id="bar1"></i><span class="eggs"><svg><use href="#i-egg"/></svg><span id="lives1"></span></span><b class="who">Bot<img alt="" id="face1"></b></div>
   </header>
   <aside id="side">
     <div class="towers"><div id="queue" title="Bugs waiting to be sent"></div><div id="frogs"></div></div>
     <div class="grid" id="boosts"></div>
     <div class="grid" id="sends"></div>
   </aside>
+  <div id="badge"><small id="roundWord"></small><b id="round"></b></div>
   <button id="pause" aria-label="Pause"><i></i><i></i></button>
+  <button id="chat" aria-label="Quick messages" aria-expanded="false"><svg viewBox="0 0 20 20"><path d="M4 3h12a2 2 0 012 2v7a2 2 0 01-2 2h-5l-4 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2z" fill="#fff" stroke="#1b2016" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.5 7h9M5.5 10.2h6" stroke="#2a7dac" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <div id="chatMenu" hidden></div>
+  <div class="say" id="say0" role="status"></div><div class="say" id="say1" role="status"></div>
+  <div id="flash"></div>
+  <div id="tip" hidden></div>
   <div id="hint" role="status"></div>
   <div id="frogPanel" hidden></div>
 </div>
 
 <div id="menu" class="screen">
-  <h1>Frogs <small>vs</small> Bugs</h1>
+  <h1><img alt="" id="logoFrog"><span class="g">Frogs</span> <small>vs</small> <span class="r">Bugs</span><img alt="" id="logoBug"></h1>
   <div id="maps" role="radiogroup" aria-label="Map"></div>
   <div class="start">
     <div class="pick" id="skills" role="radiogroup" aria-label="Opponent"><button role="radio" data-skill="easy">Easy bot</button><button role="radio" data-skill="normal">Normal bot</button></div>
     <button id="play">Battle</button>
   </div>
 </div>
-<div id="paused" class="screen" hidden><div class="card-box"><h2>Paused</h2><div class="buttons"><button id="resume">Resume</button><button id="quit">Give up</button></div></div></div>
-<div id="end" class="screen" hidden><div class="card-box"><h1 id="result"></h1><p id="when"></p><table id="stats"></table><div class="buttons"><button id="again">Rematch</button><button id="toMenu">Menu</button></div></div></div>
+<div id="vs" hidden>
+  <div class="half a"><img alt="" id="vsYou"><p>You</p></div>
+  <div class="half b"><img alt="" id="vsFoe"><p id="vsBot"></p></div>
+  <div class="bolt"></div><div id="vsMap"></div>
+</div>
+<div id="paused" class="screen" hidden><div class="card-box"><h2 class="ribbon">Paused</h2><p id="pauseInfo"></p>
+  <div class="stack"><button id="resume" class="go">Resume</button><button id="restart">Restart match</button><button id="quit" class="bad">Give up</button></div></div></div>
+<div id="end" class="screen" hidden><div id="confetti" aria-hidden="true"></div><div class="card-box"><h2 class="ribbon" id="result"></h2>
+  <div class="podium"><img alt="" id="endPic"><p id="when"></p></div><table id="stats"></table>
+  <div class="buttons"><button id="again">Rematch</button><button id="toMenu">Menu</button></div></div></div>
 <div id="rotate">Turn your phone sideways to play</div>
 
 <script src="vendor/three.min.js"></script>

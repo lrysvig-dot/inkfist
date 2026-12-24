@@ -2,8 +2,12 @@
 (function () {
   'use strict';
   const S = window.Sim, T = window.THREE, $ = id => document.getElementById(id);
-  const ME = 0, GAP = .72;
-  const wx = (s, x) => s === 0 ? x - S.FIELD.w - GAP / 2 : S.FIELD.w + GAP / 2 - x;   // field -> world
+  // ME is this player's seat in the rules (0 or 1). Whichever seat you have, your own map is drawn on the left.
+  const GAP = .72, seat = new URLSearchParams(location.search).get('seat') === '2' ? 1 : 0;
+  let ME = 0;
+  const spot = s => s === ME ? 0 : 1;   // seat -> 0 left, 1 right
+  const at = (left0right1, x) => left0right1 === 0 ? x - S.FIELD.w - GAP / 2 : S.FIELD.w + GAP / 2 - x;   // field -> world
+  const wx = (s, x) => at(spot(s), x);
   const wz = z => z - S.FIELD.d / 2;
 
   // ---------- scene ----------
@@ -22,7 +26,7 @@
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; scene.add(sky, sun);
 
   const mats = {}, mat = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c }));
-  const ball = new T.SphereGeometry(1, 20, 14), box = new T.BoxGeometry(1, 1, 1), disc = new T.CylinderGeometry(1, 1, 1, 28);
+  const ball = new T.SphereGeometry(1, 20, 14), box = new T.BoxGeometry(1, 1, 1), disc = new T.CylinderGeometry(1, 1, 1, 28), gem = new T.OctahedronGeometry(1);
   function mesh(geo, color, sx, sy, sz, x, y, z, parent) {
     const m = new T.Mesh(geo, mat(color)); m.scale.set(sx, sy, sz); m.position.set(x || 0, y || 0, z || 0);
     m.castShadow = m.receiveShadow = true; (parent || scene).add(m); return m;
@@ -52,54 +56,76 @@
 
   // ---------- the map on screen ----------
   const flat = new T.PlaneGeometry(S.FIELD.w, S.FIELD.d), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let shown = null, mapGroup = null, drift = [], ripples = [];
-  const PROPS = {
-    rock: g => { mesh(ball, 0x8d968c, 1, .75, .85, 0, .3, 0, g); mesh(ball, 0xaab3a6, .62, .5, .5, -.2, .72, .1, g); mesh(ball, 0x7a8379, .45, .35, .4, .85, .15, .45, g); },
-    stump: g => { mesh(disc, 0x7a4d28, .85, .75, .85, 0, .35, 0, g); mesh(disc, 0xe0b878, .7, .08, .7, 0, .76, 0, g); mesh(disc, 0xb98548, .38, .1, .38, 0, .78, 0, g); for (const a of [.4, 2.3, 4.4]) mesh(ball, 0x7a4d28, .35, .22, .35, Math.cos(a) * .85, .1, Math.sin(a) * .85, g); },
-    mushroom: (g, glow) => { mesh(disc, 0xf3e6cf, .3, 1.1, .3, 0, .5, 0, g); mesh(ball, glow ? 0x46e6c3 : 0xe0432f, .95, .6, .95, 0, 1.1, 0, g); for (const [x, z, q] of [[.05, .35, .26], [-.55, .25, .18], [.6, .1, .19], [-.15, -.35, .2]]) mesh(ball, 0xffffff, q, .12, q, x, 1.1 + .6 * Math.sqrt(1 - (x * x + z * z) / .9), z, g); mesh(disc, 0xf3e6cf, .18, .6, .18, 1, .3, .4, g); mesh(ball, glow ? 0x46e6c3 : 0xe0432f, .5, .34, .5, 1, .65, .4, g); },
-    reeds: g => { for (const [x, z, h] of [[-.6, 0, 3.4], [.1, .3, 4.2], [.8, -.1, 3]]) { mesh(disc, 0x5e9a3a, .09, h, .09, x, h / 2, z, g); mesh(disc, 0x7b4a25, .24, 1.1, .24, x, h, z, g); } }
-  };
+  const card3d = new T.PlaneGeometry(1, 1);
+  let shown = null, mapGroup = null, drift = [], ripples = [], life = [];
   function showMap(map) {
     if (shown === map) return; shown = map;
-    const th = MapArt.THEMES[map.id], css = document.documentElement.style; ['--wood', '--wood2', '--rim'].forEach((k, i) => css.setProperty(k, th.frame[i]));
+    const th = MapArt.THEMES[map.id], css = document.documentElement.style; css.setProperty('--planks', `url(${MapArt.planks(map)})`); ['--wood', '--wood2', '--rim'].forEach((k, i) => css.setProperty(k, th.frame[i]));
     if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.userData.own) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
-    mapGroup = new T.Group(); scene.add(mapGroup); drift = []; ripples = [];
+    mapGroup = new T.Group(); scene.add(mapGroup); drift = []; ripples = []; life = [];
     const own = (geo, m) => { const o = new T.Mesh(geo, m); o.userData.own = true; mapGroup.add(o); return o; };
     for (const s of [0, 1]) {
       const tex = new T.CanvasTexture(MapArt.canvas(map)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
       if (s) { tex.wrapS = T.RepeatWrapping; tex.repeat.x = -1; }
       // painted colours as they are, with shadows laid over the top
       const top = own(flat, new T.MeshBasicMaterial({ map: tex })), shade = own(flat, new T.ShadowMaterial({ opacity: th.shadow }));
-      for (const m of [top, shade]) { m.rotation.x = -Math.PI / 2; m.position.set(wx(s, S.FIELD.w / 2), 0, 0); }
+      for (const m of [top, shade]) { m.rotation.x = -Math.PI / 2; m.position.set(at(s, S.FIELD.w / 2), 0, 0); }
       shade.position.y = .01; shade.receiveShadow = true;
+      // props are flat pictures facing the camera, standing on their spot
       for (const [kind, x, z, size] of map.props) {
-        const glow = map.id === 'marsh', o = model('prop-' + kind + (glow ? '-glow' : '') + size, () => { const g = new T.Group(); PROPS[kind](g, glow); g.scale.setScalar(size); return g; });
-        o.position.set(wx(s, x), 0, wz(z)); mapGroup.add(o);
+        const F = MapArt.FRAME, w = (F.l + F.r) * size, h = (F.up + F.down) * size, k = Math.sin(TILT), art = new T.CanvasTexture(MapArt.sprite(kind, map)); art.colorSpace = T.SRGBColorSpace; art.anisotropy = 4;
+        const o = own(card3d, new T.MeshBasicMaterial({ map: art, alphaTest: .4, alphaToCoverage: true, side: T.DoubleSide })), up = (F.up - F.down) / 2 * size * k, front = kind === 'log' ? .95 : 0;
+        o.quaternion.copy(camera.quaternion); o.scale.set(s ? -w : w, h * k, 1); o.position.set(at(s, x), 0, wz(z + front)).addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), up).addScaledVector(new T.Vector3(0, 0, 1).applyQuaternion(camera.quaternion), kind === 'log' || kind === 'gate' ? 1.6 : size * .6);
       }
       const eggs = model('eggs' + s, () => {
         const g = new T.Group();
         for (const [x, z] of [[-.5, .05], [.5, .05], [0, -.35], [0, .42], [-.72, -.42], [.72, -.42]]) { mesh(ball, s ? 0xffc2ae : 0xe4fbd4, .36, .36, .36, x, .3, z, g); mesh(ball, 0x1d3a2c, .15, .15, .15, x, .57, z + .12, g); }
         return g;
       });
-      eggs.position.set(wx(s, map.nest[0]), 0, wz(map.nest[1])); mapGroup.add(eggs);
+      eggs.position.set(at(s, map.nest[0]), 0, wz(map.nest[1])); mapGroup.add(eggs);
       if (calm) continue;
+      if (map.id === 'pond') {
+        for (let i = 0; i < 4; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: i % 2 ? 0xff8a3c : 0x0b5f86, transparent: true, opacity: i % 2 ? .75 : .5 })); o.scale.set(.09, .01, .24); life.push({ kind: 'fish', o, s, a: i * 1.7, r: 1.35 + i * .28, v: (i % 2 ? 1 : -1) * (.28 + i * .05) }); }
+        for (let i = 0; i < 2; i++) { const o = dragonfly(i); mapGroup.add(o); life.push({ kind: 'fly', o, s, a: i * 3 + s, x: 6.5, z: 7.6 }); }
+      }
+      if (map.id === 'bog') {
+        for (let i = 0; i < 2; i++) { const o = model('duck', () => { const g = new T.Group(); mesh(ball, 0xf5f0e0, .3, .22, .42, 0, .16, 0, g); mesh(ball, 0x2f8a4a, .18, .18, .18, 0, .46, .3, g); mesh(ball, 0xffa32c, .1, .05, .13, 0, .42, .5, g); mesh(ball, 0xd8c9a8, .32, .13, .28, 0, .22, -.08, g); return g; }); mapGroup.add(o); life.push({ kind: 'duck', o, s, a: i * 3.1, r: .75 }); }
+        for (let i = 0; i < 5; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: 0xfff4e4, transparent: true, depthWrite: false })); life.push({ kind: 'smoke', o, s, t: i / 5 }); }
+      }
+      if (map.id === 'marsh') for (let i = 0; i < 4; i++) { const o = own(flat, new T.MeshBasicMaterial({ map: mist, transparent: true, depthWrite: false, opacity: .3 })); o.rotation.x = -Math.PI / 2; o.scale.set(.5, .16, 1); life.push({ kind: 'mist', o, s, x: i * 4, z: 2.5 + i * 4.1, v: .25 + i * .07, a: i * 2 }); }
+      if (map.stream) for (let i = 0; i < 6; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: th.water[3], transparent: true })); o.scale.set(.16, .01, .035); life.push({ kind: 'flow', o, s, t: i / 6, off: (i % 3 - 1) * .24 }); }
       for (const [x, z, rx, rz] of map.water) for (let i = 0; i < 3; i++) { const o = own(ringGeo, new T.MeshBasicMaterial({ color: th.water[3], transparent: true, depthWrite: false })); ripples.push({ o, s, x, z, rx, rz, t: i / 3, px: 0, pz: 0 }); }
       for (let i = 0; i < 9; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: th.drift, transparent: true })); drift.push({ o, s, x: Math.random() * 13, z: Math.random() * 16.8, a: Math.random() * 6, v: .25 + Math.random() * .3 }); }
     }
     if (!$('hud').hidden || !$('menu').hidden) requestAnimationFrame(fit);
   }
+  const mist = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 64); q.addColorStop(0, '#dff4ffcc'); q.addColorStop(.5, '#cfe8ff55'); q.addColorStop(1, '#cfe8ff00'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
+  function dragonfly(i) {
+    const c = i ? 0xff5fa2 : 0x2f7df0, g = model('dragonfly' + i, () => { const g = new T.Group(); mesh(ball, c, .07, .07, .34, 0, 0, -.1, g); mesh(ball, c, .11, .1, .11, 0, 0, .26, g); return g; }), w = new T.Group();
+    for (const [x, z] of [[-1, .1], [1, .1], [-1, -.1], [1, -.1]]) { const q = mesh(ball, 0xeafcff, .3, .015, .08, x * .3, .05, z, w); q.rotation.y = x * z * 2; q.castShadow = false; }
+    const o = new T.Group(); o.add(g, w); o.userData.wings = w; return o;
+  }
   function ambient(dt) {
     const kind = shown.id;
+    for (const q of life) {
+      const m = q.s ? -1 : 1;
+      if (q.kind === 'fish') { q.a += q.v * dt; const r = q.r + Math.sin(q.a * 3) * .12; q.o.position.set(at(q.s, 6.5 + Math.cos(q.a) * r), .015, wz(7.6 + Math.sin(q.a) * r)); q.o.rotation.y = Math.atan2(-Math.sin(q.a) * m * q.v, Math.cos(q.a) * q.v) + Math.sin(q.a * 22) * .18; }
+      else if (q.kind === 'fly') { q.a += dt; const x = 6.5 + Math.sin(q.a * .7) * 4.2 + Math.sin(q.a * 2.3) * .6, z = 7 + Math.cos(q.a * .53) * 4.4, px = at(q.s, x), pz = wz(z); q.o.rotation.y = Math.atan2(px - q.o.position.x, pz - q.o.position.z); q.o.position.set(px, 2 + Math.sin(q.a * 3) * .15, pz); q.o.userData.wings.scale.y = 1; q.o.userData.wings.rotation.z = Math.sin(q.a * 60) * .5; }
+      else if (q.kind === 'duck') { q.a += dt * .3; const [cx, cz, rx, rz] = shown.water[0], f = a => [at(q.s, cx + Math.cos(a) * rx * .6), wz(cz + Math.sin(a) * rz * .55)], [px, pz] = f(q.a), [nx, nz] = f(q.a + .05); q.o.position.set(px, Math.sin(q.a * 9) * .02, pz); q.o.rotation.y = Math.atan2(nx - px, nz - pz); }
+      else if (q.kind === 'smoke') { if ((q.t += dt * .28) >= 1) q.t -= 1; const h = shown.props.find(p => p[0] === 'house'); q.o.position.set(at(q.s, h[1] + .84) + q.t * .5, 5.6 + q.t * 1.8, wz(h[2])); q.o.scale.setScalar(.12 + q.t * .28); q.o.material.opacity = .75 * (1 - q.t); }
+      else if (q.kind === 'mist') { q.a += dt; q.x += q.v * dt; if (q.x > 12.9) q.x = 0; q.o.position.set(at(q.s, q.x), .9, wz(q.z + Math.sin(q.a * .3) * .6)); q.o.material.opacity = .5 * Math.sin(Math.min(1, q.x / 12.9) * Math.PI); }
+      else { const p = shown.stream.pts; if ((q.t += dt * .22) >= 1) q.t -= 1; const k = q.t * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)), f = k - i, dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1]; q.o.position.set(at(q.s, p[i][0] + dx * f), .012, wz(p[i][1] + dz * f)); { const l = Math.hypot(dx, dz); q.o.position.x -= dz / l * q.off * m; q.o.position.z += dx / l * q.off; } q.o.rotation.y = -Math.atan2(dz, dx * m); q.o.material.opacity = .8 * Math.sin(q.t * Math.PI) * (Math.hypot(p[i][0] + dx * f - shown.bridge[0], p[i][1] + dz * f - shown.bridge[1]) < 1.15 ? 0 : 1); }
+    }
     for (const q of ripples) {
       if ((q.t += dt * .35) >= 1) { q.t -= 1; q.px = (Math.random() - .5) * q.rx; q.pz = (Math.random() - .5) * q.rz; }
-      q.o.position.set(wx(q.s, q.x + q.px), .02, wz(q.z + q.pz)); q.o.scale.set(.1 + q.t * .6, 1, .1 + q.t * .45); q.o.material.opacity = .55 * (1 - q.t);
+      q.o.position.set(at(q.s, q.x + q.px), .02, wz(q.z + q.pz)); q.o.scale.set(.1 + q.t * .6, 1, .1 + q.t * .45); q.o.material.opacity = .55 * (1 - q.t);
     }
     for (const q of drift) {
-      q.a += dt; q.x += (kind === 'bog' ? -.8 : Math.sin(q.a) * .4) * q.v * dt * 1.6; q.z += (kind === 'bog' ? 1.6 : Math.cos(q.a * .7) * .5) * q.v * dt * 1.6;
+      q.a += dt; q.x += (kind !== 'marsh' ? -.8 : Math.sin(q.a) * .4) * q.v * dt * 1.6; q.z += (kind !== 'marsh' ? 1.6 : Math.cos(q.a * .7) * .5) * q.v * dt * 1.6;
       if (q.z > 17) q.z = -.3; if (q.x < -.3) q.x = 13; if (q.x > 13.3) q.x = 0; if (q.z < -.5) q.z = 16.8;
-      q.o.position.set(wx(q.s, q.x), 2.2, wz(q.z) + 1.3);
-      if (kind === 'bog') { q.o.scale.set(.2, .03, .11); q.o.rotation.set(Math.sin(q.a * 2) * .7, q.a, 0); } else q.o.scale.setScalar(kind === 'marsh' ? .075 : .05);
-      q.o.material.opacity = kind === 'bog' ? .9 : kind === 'marsh' ? .35 + .65 * Math.max(0, Math.sin(q.a * 2.2)) : .55;
+      q.o.position.set(at(q.s, q.x), 2.2, wz(q.z) + 1.3);
+      if (kind !== 'marsh') { q.o.scale.set(kind === 'bog' ? .2 : .12, .03, kind === 'bog' ? .11 : .08); q.o.rotation.set(Math.sin(q.a * 2) * .7, q.a, 0); } else q.o.scale.setScalar(.075);
+      q.o.material.opacity = kind !== 'marsh' ? .9 : .35 + .65 * Math.max(0, Math.sin(q.a * 2.2));
       if (q.x < .15 || q.x > 12.85) q.o.material.opacity = 0;
     }
   }
@@ -145,12 +171,20 @@
   const actors = new Map(), pool = {}, fx = [];
 
   function start(level) {
-    clearScene(); game = S.createGame(mapIndex); showMap(game.map); playing = !!level; skill = level || skill; pointer = null; running = true; clock = 0;
-    bots = [playing ? null : S.createBot('normal'), S.createBot(level || 'normal')];
+    clearScene(); ME = level ? seat : 0; game = S.createGame(mapIndex); showMap(game.map); playing = !!level; skill = level || skill; pointer = null; running = true; clock = 0;
+    bots = [0, 1].map(s => playing && s === ME ? null : S.createBot(level || 'normal'));
     placing = selected = null;
-    $('hud').hidden = !playing; $('menu').hidden = playing; $('paused').hidden = $('end').hidden = true;
-    fit(); if (playing) { updateHud(); hint('Pick a frog below, then place it on the left map', 5); }
+    $('hud').hidden = !playing; $('menu').hidden = playing; $('paused').hidden = $('end').hidden = $('vs').hidden = $('tip').hidden = true; clearTimeout(introT);
+    fit(); if (playing) { lastPay = game.payT; updateHud(); versus(); }
   }
+  // both players slide in, then the match starts
+  let introT = 0, lastPay = 0;
+  function versus() {
+    running = false; $('vs').hidden = false; $('vsMap').textContent = game.map.name; $('vsBot').textContent = skill === 'easy' ? 'Easy bot' : 'Normal bot'; draw(0, 0);
+    clearTimeout(introT); introT = setTimeout(endVersus, 1900);
+  }
+  function endVersus() { if ($('vs').hidden) return; clearTimeout(introT); $('vs').hidden = true; running = true; last = performance.now(); if (document.hidden) pause(true); else hint('Pick a frog, then place it on the left map', 5); }
+  $('vs').addEventListener('pointerdown', endVersus);
   function clearScene() {
     for (const a of actors.values()) scene.remove(a.obj); actors.clear();
     for (const f of fx) scene.remove(f.obj); fx.length = 0;
@@ -162,7 +196,7 @@
     a.seen = true; return a;
   }
 
-  const onWater = (x, z) => game.map.water.some(w => Math.hypot((x - w[0]) / w[2], (z - w[1]) / w[3]) < .98);
+  const onWater = (x, z) => S.inWater(game.map, x, z);
   const padModel = () => model('pad', () => { const g = new T.Group(); mesh(disc, 0x3f9a35, .85, .1, .85, 0, .04, 0, g); mesh(disc, 0x5cbb47, .62, .12, .62, 0, .05, 0, g); return g; });
   function draw(dt, ahead) {
     ambient(dt);
@@ -187,7 +221,7 @@
         const mud = q.kind === 'mud';
         const a = actor(q.id, q.kind, () => { const g = new T.Group(); mud ? mesh(ball, 0x6b4423, .34, .34, .34, 0, 0, 0, g) : mesh(ball, 0xffe14d, .12, .12, .4, 0, 0, 0, g); return g; });
         a.obj.position.set(wx(s, q.x), mud ? .7 + Math.sin(Math.min(1, q.t / q.T) * Math.PI) * 1.8 : .55, wz(q.z));
-        if (!mud) a.obj.rotation.y = Math.atan2(s ? -q.vx : q.vx, q.vz);
+        if (!mud) a.obj.rotation.y = Math.atan2(spot(s) ? -q.vx : q.vx, q.vz);
       }
     }
     for (const [id, a] of actors) if (!a.seen) release(id, a);
@@ -217,7 +251,7 @@
         fx.push({ obj: o, t: 0, life: .35, run: k => { o.position.set(x + Math.cos(a) * v * k, .5 + Math.sin(k * Math.PI) * .6, z + Math.sin(a) * v * k); o.scale.setScalar(.2 * (1 - k)); } });
       }
     } else if (ev.e === 'boom') ring(x, z, ev.r, 0x6b4423, .3);
-    else if (ev.e === 'leak') { ring(wx(ev.s, game.map.nest[0]), wz(game.map.nest[1]), 2, 0xff4b3a, .45); const el = $('lives' + ev.s).parentNode; el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt'); }
+    else if (ev.e === 'leak') { ring(wx(ev.s, game.map.nest[0]), wz(game.map.nest[1]), 2, 0xff4b3a, .45); const el = $('lives' + spot(ev.s)).parentNode; el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt'); if (ev.s === ME && playing) { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
     else if (ev.e === 'round' && playing) { const d = S.SENDS.find(q => q.round === ev.n && ev.n > 1); if (d) hint(d.name + ' unlocked: you can send them now', 3); }
     else if (ev.e === 'end') finish();
   }
@@ -225,6 +259,8 @@
     if (!playing) { start(null); return; }
     running = false; stopPlacing(); select(null); $('paused').hidden = true;
     const [a, b] = game.sides, m = Math.floor(game.t / 60), s = String(Math.floor(game.t % 60)).padStart(2, '0');
+    $('end').className = 'screen ' + (game.winner === ME ? 'won' : game.winner === -1 ? 'drawn' : 'lost'); $('endPic').src = game.winner === ME ? pics.tongue : pics.red;
+    $('confetti').innerHTML = game.winner === ME ? Array.from({ length: 60 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#ffd84a', '#69c847', '#ff6d52', '#49b2e0', '#ffb3d1'][i % 5]};animation-delay:${Math.random() * 2.5}s;animation-duration:${2.2 + Math.random() * 2}s"></i>`).join('') : '';
     $('result').textContent = game.winner === ME ? 'You win' : game.winner === -1 ? 'Draw' : 'You lose';
     $('when').textContent = `${game.map.name}, round ${game.round}, ${m}:${s}`;
     $('stats').innerHTML = '<tr><th></th><th>You</th><th>Bot</th></tr>' + [['Eggs left', a.lives, b.lives], ['Bugs popped', a.popped, b.popped], ['Bugs sent', a.sent, b.sent], ['Income', a.income, b.income]].map(q => `<tr>${q.map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
@@ -245,8 +281,10 @@
     Object.assign(camera, { left: -cx / p, right: (W - cx) / p, top: cy / p * k, bottom: -(H - cy) / p * k }); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     renderer.setScissorTest(false); renderer.clear(); renderer.setScissor(x, H - y - h, w, h); renderer.setScissorTest(true);
     const box = (el, l, t, bw, bh) => Object.assign(el.style, { left: l + 'px', top: t + 'px', width: bw + 'px', height: bh + 'px' });
-    box($('frame'), x - 4, y - 4, w + 8, h + 8); box($('divider'), cx - GAP * p / 2, y, GAP * p, h);
-    Object.assign($('pause').style, { left: cx + 'px', top: y + h - Math.max(28, H * .05) + 'px' });
+    box($('frame'), x - 4, y - 4, w + 8, h + 8); box($('flash'), x, y, w / 2 - GAP * p / 2, h); box($('divider'), cx - GAP * p / 2, y, GAP * p, h);
+    $('badge').style.left = cx + 'px';
+    const by = y + h - Math.max(28, H * .05), step = Math.max(46, H * .07); Object.assign($('pause').style, { left: cx + 'px', top: by + 'px' }); Object.assign($('chat').style, { left: cx + 'px', top: by - step + 'px' }); Object.assign($('chatMenu').style, { left: cx + 'px', bottom: H - by + step * 1.6 + 'px' });
+    for (const i of [0, 1]) Object.assign($('say' + i).style, { left: x + w * (i ? .75 : .25) + 'px', top: y + 14 + 'px' });
     const css = document.documentElement.style; css.setProperty('--top', top + 'px'); css.setProperty('--side', side + 'px'); css.setProperty('--u', Math.min(side / 14, (H - top) / 82) + 'px');
     placePanel();
   }
@@ -298,7 +336,7 @@
   $('view').addEventListener('contextmenu', e => e.preventDefault());
 
   const chosen = () => selected && game.sides[ME].frogs.find(f => f.id === selected);
-  function select(id) { selected = id; range.visible = false; $('frogPanel').hidden = !id; if (id) { buildPanel(); placePanel(); } }
+  function select(id) { selected = id; range.visible = false; $('frogPanel').hidden = !id; if (id) { $('hint').classList.remove('on'); buildPanel(); placePanel(); } }
   function buildPanel() {
     const f = chosen(); if (!f) return select(null);
     const def = S.FROGS[f.type], next = def.levels[f.level + 1], coin = '<svg><use href="#i-coin"/></svg> ', after = next ? Object.assign({}, f.st, next) : f.st;
@@ -334,18 +372,26 @@
     };
   })();
   const pics = {}; for (const t in S.FROGS) pics[t] = picture(frogModel(t)); for (const t of S.ENABLED.bugs) { const m = bugModel(t); m.rotation.y = .6; const g = new T.Group(); g.add(m); pics[t] = picture(g); }
-  function card(parent, img, html, title) { const b = document.createElement('button'); b.className = 'card'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = (img ? `<img alt="" src="${img}">` : '') + `<span class="num">${html}</span>`; $(parent).append(b); return b; }
+  function card(parent, img, html, title) { const b = document.createElement('button'); b.className = 'card'; b.setAttribute('aria-label', title); b.innerHTML = (img ? `<img alt="" src="${img}">` : '') + `<span class="num">${html}</span>`; $(parent).append(b); return b; }
+  $('face0').src = $('vsYou').src = pics.tongue; $('face1').src = $('vsFoe').src = pics.tongue; $('logoFrog').src = pics.tongue; $('logoBug').src = pics.red;
+  // tooltip beside a card, for a mouse or keyboard
+  function tip(b, title, lines) {
+    const show = () => { if (!live()) return; const el = $('tip'), q = b.getBoundingClientRect(); el.innerHTML = `<b>${title}</b>${lines.map(l => `<span>${l}</span>`).join('')}`; el.hidden = false; el.style.left = $('side').getBoundingClientRect().right + 10 + 'px'; el.style.top = Math.min(innerHeight - el.offsetHeight - 8, q.top) + 'px'; }, hide = () => { $('tip').hidden = true; };
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); }); b.addEventListener('pointerleave', hide); b.addEventListener('pointerdown', hide); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(); }); b.addEventListener('blur', hide);
+  }
   const short = n => n >= 1000 ? (n / 1000).toFixed(1) + 'K' : n;
   const frogCards = Object.entries(S.FROGS).map(([type, d], i) => {
     const cost = d.levels[0].cost, b = card('frogs', pics[type], `<span class="cost"><svg><use href="#i-coin"/></svg>${cost}</span>`, `${d.name}, $${cost}. ${d.info} (key ${i + 1})`);
     const pick = () => { if (!live()) return; if (placing === type) stopPlacing(); else if (game.sides[ME].cash < cost) hint('Not enough cash', 1.5); else { beginPlacing(type); hint(`${d.name}: ${d.info}`, 2.5); } };
     b.addEventListener('pointerdown', e => { if (e.button) return; if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); dragStart = [e.clientX, e.clientY]; pick(); });
     b.addEventListener('click', e => { if (e.detail === 0) pick(); });     // keyboard press
+    tip(b, d.name, [d.info, `Costs ${cost}, key ${i + 1}`]);
     return { b, type, cost, pick };
   });
   const boostCards = [['bugBoost', 'red', 'Bug boost: your sent bugs run faster for 10 seconds'], ['frogBoost', 'tongue', 'Frog boost: your frogs attack faster for 10 seconds']].map(([id, pic, info]) => {
     const b = card('boosts', pics[pic], '<span></span>', info);
     b.addEventListener('click', () => { if (!live()) return; const me = game.sides[ME]; if (S.command(game, ME, { do: id })) { hint(info, 2.5); updateHud(); } else hint(me[id + 'T'] > 0 ? 'Already boosted' : 'No boosts left', 1.5); });
+    b.classList.add(id); tip(b, info.split(':')[0], [info.split(': ')[1].replace(/^./, c => c.toUpperCase()), 'Three uses each match']);
     return { b, id, n: b.querySelector('.num span') };
   });
   const sendCards = S.SENDS.map(d => {
@@ -355,6 +401,7 @@
       if (S.command(game, ME, { do: 'send', id: d.id })) updateHud();
       else hint(game.round < d.round ? `${d.name} unlock in round ${d.round}` : me.sends.length >= S.MAX_QUEUE ? 'Send queue is full' : 'Not enough cash', 1.5);
     });
+    tip(b, `${d.name} x${d.count}`, [`Costs ${d.cost}`, d.income ? `Raises your income by ${d.income}` : 'No income']);
     return { b, d, note: b.querySelector('.up i') };
   });
   // empty places for frogs and bugs still to come
@@ -363,8 +410,9 @@
   const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   function updateHud() {
     if (!game || !playing) return; const me = game.sides[ME];
-    for (const s of [0, 1]) { const n = game.sides[s].lives; text($('lives' + s), String(n)); $('bar' + s).style.clipPath = `inset(0 ${100 - n / S.START_LIVES * 100}% 0 0)`; }
-    text($('round'), game.round ? 'Round ' + game.round : 'Starts in ' + Math.ceil(game.roundT)); text($('cash'), Math.floor(me.cash).toLocaleString('en')); text($('income'), me.income.toLocaleString('en'));
+    for (const s of [0, 1]) { const n = game.sides[s].lives; text($('lives' + spot(s)), String(n)); $('bar' + spot(s)).style.clipPath = `inset(0 ${100 - n / S.START_LIVES * 100}% 0 0)`; }
+    text($('roundWord'), game.round ? 'Round' : 'Starts in'); text($('round'), String(game.round || Math.ceil(game.roundT)));
+    text($('cash'), Math.floor(me.cash).toLocaleString('en')); text($('income'), me.income.toLocaleString('en'));
     $('ring').style.background = `conic-gradient(var(--up) ${(1 - game.payT / S.PAY_EVERY) * 360}deg, #0008 0)`;
     for (const c of boostCards) { const on = me[c.id + 'T'] > 0; text(c.n, on ? Math.ceil(me[c.id + 'T']) + 's' : String(me[c.id + 's'])); c.b.classList.toggle('live', on); c.b.classList.toggle('off', !on && !me[c.id + 's']); }
     const key = me.sends.map(q => q.type).join(); if (key !== queueKey) { queueKey = key; $('queue').innerHTML = me.sends.map(q => `<img alt="" src="${pics[q.type]}">`).join(''); }
@@ -375,17 +423,25 @@
   let hintT = 0;
   function hint(t, sec) { text($('hint'), t); $('hint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('on'), sec * 1000); }
 
-  function pause(on) { if (!playing || game.winner !== null) return; running = !on; $('paused').hidden = !on; if (on) stopPlacing(); if (selected) buildPanel(); }
+  function pause(on) { if (!$('vs').hidden) return; if (!playing || game.winner !== null) return; running = !on; $('paused').hidden = !on; $('tip').hidden = true; if (on) $('pauseInfo').textContent = `${game.map.name}, ${game.round ? 'round ' + game.round : 'getting ready'}, ${skill} bot`; if (on) stopPlacing(); if (selected) buildPanel(); }
   $('pause').onclick = () => pause(true); $('resume').onclick = () => pause(false);
   $('quit').onclick = $('toMenu').onclick = () => { select(null); start(null); };
-  $('again').onclick = () => { select(null); start(skill); };
+  // quick messages between the players
+  const SAY = ['Good luck!', 'Nice!', 'Oops!', 'Ha ha!'], sayT = [0, 0];
+  function say(side, i) { const el = $('say' + side); text(el, SAY[i]); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(sayT[side]); sayT[side] = setTimeout(() => el.classList.remove('on'), 2400); }
+  const chatOpen = on => { $('chatMenu').hidden = !on; $('chat').setAttribute('aria-expanded', on); };
+  $('chat').onclick = () => chatOpen($('chatMenu').hidden);
+  SAY.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { chatOpen(false); if (!live()) return; say(0, i); const now = game; setTimeout(() => { if (game === now && live()) say(1, i ? 1 + Math.floor(Math.random() * 3) : 0); }, 1300); }; $('chatMenu').append(b); });
+  addEventListener('pointerdown', e => { if (!e.target.closest('#chat,#chatMenu')) chatOpen(false); });
+  $('restart').onclick = $('again').onclick = () => { select(null); start(skill); };
   // menu: the match behind it plays on whichever map is picked
-  S.MAPS.forEach((m, i) => { const b = document.createElement('button'), c = document.createElement('canvas'), src = MapArt.canvas(m); c.width = 520; c.height = 520 * src.height / src.width; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); b.setAttribute('role', 'radio'); b.innerHTML = `<img alt="" src="${c.toDataURL('image/jpeg', .85)}"><b>${m.name}</b><small>${m.info}</small>`; b.onclick = () => { mapIndex = i; menuState(); start(null); }; $('maps').append(b); });
+  S.MAPS.forEach((m, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.className = 'map-' + m.id; b.innerHTML = `<b>${m.name}</b><img alt="" src="${MapArt.preview(m, 620).toDataURL('image/jpeg', .88)}"><small>${m.info}</small>`; b.onclick = () => { mapIndex = i; menuState(); start(null); }; $('maps').append(b); });
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => { skill = b.dataset.skill; menuState(); });
   function menuState() { [...$('maps').children].forEach((b, i) => b.setAttribute('aria-checked', i === mapIndex)); document.querySelectorAll('[data-skill]').forEach(b => b.setAttribute('aria-checked', b.dataset.skill === skill)); }
   menuState(); $('play').onclick = () => start(skill);
   addEventListener('keydown', e => {
     if (!playing) return;
+    if (!$('vs').hidden) { if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') endVersus(); return; }
     if (e.key === 'Escape') { if (placing) stopPlacing(); else if (selected) select(null); else pause(running); }
     else if (live() && frogCards[+e.key - 1]) frogCards[+e.key - 1].pick();
   });
@@ -400,6 +456,7 @@
       clock += dt;
       while (clock >= S.DT && running) {
         clock -= S.DT; bots.forEach((b, s) => b && b(game, s)); S.step(game);
+        if (playing) { if (game.payT > lastPay) { const f = $('paid'); text(f, '+' + game.sides[ME].income); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } lastPay = game.payT; }
         const evs = game.events; game.events = []; evs.forEach(handle);
       }
       draw(dt, running ? clock : 0);

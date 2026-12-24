@@ -19,18 +19,21 @@
     { id: 'pond', name: 'Lily Pond', info: 'Bugs circle the pond one and a half times', bend: .6,
       path: [[13.7, 2.3], [10.6, 2.3], [8.6, 3.2]].concat(lap(6.5, 7.6, 3.9, -.25, -1.75), [[8.9, 12], [10.1, 13.4], [10.3, 15], [10.3, 17.4]]),
       water: [[6.5, 7.6, 2.75, 2.65]],
-      trees: [[0, 0, 2.3], [4.4, -.5, 1.8], [0, 16.9, 2.7], [4.7, 17.2, 2], [13.4, 16.6, 1.6], [13.6, 10.4, 1.7], [-.3, 9.4, 1.2]],
-      props: [['rock', 12, 5.2, .75], ['stump', 2.1, 13.2, .7], ['reeds', 4.6, 6, .3], ['reeds', 8.6, 9.2, .3], ['mushroom', 7.6, 14.4, .5]] },
+      stream: { width: 1, pts: [[-.6, 5.5], [.5, 5.9], [1.3, 7], [2.4, 7.7], [3.4, 7.7], [4.2, 7.5]] }, bridge: [2.6, 7.65, .95],
+      trees: [[0, 0, 2.3], [4.4, -.5, 1.8], [0, 16.9, 2.7], [4.7, 17.2, 2], [13.4, 16.6, 1.6], [13.6, 10.4, 1.7], [-.4, 10.6, 1.2]],
+      props: [['statue', 6.5, 7.6, .8], ['log', 12.75, 2.3, .85], ['rock', .7, 4.3, .4], ['rock', 11.7, 5.2, .8], ['stump', 2.1, 13.2, .7], ['crate', 12, 13.3, .62], ['reeds', 4.6, 6, .3], ['reeds', 8.6, 9.2, .3], ['mushroom', 7.6, 14.4, .5]] },
     { id: 'bog', name: 'Autumn Bog', info: 'The path crosses itself in the middle', bend: 1.6,
       path: [[13.7, 8.2], [2.4, 8.2], [2.4, 3], [7.6, 3], [7.6, 13], [2.6, 13], [2.6, 17.4]],
       water: [[10.7, 12.2, 1.7, 1.35]],
-      trees: [[-.2, -.2, 1.9], [4.7, -.7, 1.9], [12.6, .2, 3], [13.2, 16.8, 2.9], [-.4, 10.8, 1.3], [8.4, 17.3, 2], [-.3, 16.6, 1.3]],
-      props: [['stump', 10.4, 5.4, .8], ['mushroom', 11.8, 6.2, .5], ['rock', 5.4, 15.4, .7], ['reeds', 11.9, 11.4, .3], ['mushroom', 9.4, 10.4, .5]] },
+      stream: { width: .95, pts: [[9.8, 11.7], [8.7, 11], [7.6, 10.7], [6, 10.6], [4.4, 11], [2.4, 10.6], [.8, 10.8], [-.6, 10.4]] }, bridge: [7.6, 10.7, .85], emblem: [7.6, 8.2],
+      trees: [[-.2, -.2, 1.9], [4.7, -.7, 1.9], [12.8, -.1, 2.7], [13.4, 16.9, 2.6], [-.6, 13, 1.3], [8.4, 17.3, 2], [-.3, 16.8, 1.2], [-.7, 6, 1.2]],
+      props: [['log', 12.75, 8.2, .85], ['house', 10.6, 4.9, 1.05], ['pumpkin', 9.1, 6, .42], ['hay', 12.2, 6.1, .5], ['pumpkin', 4.6, 15.2, .5], ['rock', 6.4, 15.3, .65], ['stump', 11.3, 9.9, .5], ['reeds', 12, 11.5, .3], ['reeds', 9.4, 13, .28], ['mushroom', 5, 5.6, .4]] },
     { id: 'marsh', name: 'Moonlit Marsh', info: 'A long spiral with the nest in the centre', bend: 1.5,
       path: [[10.9, -.6], [10.9, 13.6], [2.2, 13.6], [2.2, 3.4], [7.4, 3.4], [7.4, 9.7], [4.8, 9.7], [4.8, 6.9]],
       water: [[6.5, 11.65, 2.5, .85]],
-      trees: [[0, -.2, 2], [4.4, -.6, 2], [13.7, 5, 1.4], [13.6, 11, 1.3], [-.2, 17, 2.1], [6.6, 17.6, 2.2], [13.2, 17, 2.1], [-.6, 8.4, 1.1]],
-      props: [['rock', 8.2, 1.2, .7], ['mushroom', 9.2, 5.2, .5], ['mushroom', 3.9, 16, .5], ['stump', 10.1, 15.8, .7], ['reeds', 8.6, 11.5, .3]] }
+      stream: { width: .95, pts: [[6.6, 12], [6.6, 12.8], [6.7, 13.6], [6.9, 14.6], [8, 15.6], [8.4, 17.4]] }, bridge: [6.7, 13.6, .85],
+      trees: [[0, -.2, 2], [4.4, -.6, 2], [13.7, 5, 1.4], [13.6, 11, 1.3], [-.2, 17, 2.1], [4.7, 17.7, 2], [13.2, 17, 2.1], [-.6, 8.4, 1.1]],
+      props: [['gate', 10.9, 2.75, .8], ['crystal', 8, 2.35, .72], ['lantern', 9.15, 7.2, .5], ['lantern', 12.35, 4.6, .5], ['lantern', 3.55, 5, .5], ['lantern', .9, 14.7, .5], ['lantern', 10, 15.4, .5], ['mushroom', 9.2, 4.2, .5], ['mushroom', 3, 16, .45], ['crystal', 12.3, 14.2, .45], ['mushroom', .8, 4.2, .4], ['reeds', 8.7, 11.4, .3]] }
   ];
   function tracePath(corners, bend) {
     const pts = [];
@@ -53,6 +56,12 @@
     m.track = tracePath(m.path, m.bend);
     m.blocks = m.trees.map(t => [t[0], t[1], t[2] * .8]).concat(m.props.filter(q => q[0] !== 'reeds').map(q => [q[1], q[2], q[3]]));
     const end = m.track.pts[m.track.pts.length - 1]; m.nest = [end[0], Math.min(end[1], 15.9)]; m.blocks.push([m.nest[0], m.nest[1], 1.2]);
+  }
+  // Water is for looks: a frog there just gets a lily pad to sit on.
+  function inWater(map, x, z) {
+    if (map.water.some(w => Math.hypot((x - w[0]) / w[2], (z - w[1]) / w[3]) < .98)) return true;
+    const q = map.stream; if (!q) return false;
+    return q.pts.some((b, i) => { if (!i) return false; const a = q.pts[i - 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < q.width * .5; });
   }
   function pathAt(map, d) {
     const { pts, dist, length } = map.track;
@@ -302,6 +311,6 @@
     };
   }
 
-  const api = { DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, SENDS, MAX_QUEUE, BOOST_TIME, pathAt, createGame, canPlace, command, step, createBot };
+  const api = { DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, SENDS, MAX_QUEUE, BOOST_TIME, pathAt, inWater, createGame, canPlace, command, step, createBot };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
