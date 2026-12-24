@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frogs vs Bugs</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐸</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="frame"></div><div id="divider"></div>
+
+<div id="hud" hidden>
+  <header>
+    <div class="player you"><i id="bar0"></i><b>You</b><span id="lives0"></span></div>
+    <div class="mid"><i id="ring"></i><b id="cash"></b><b id="income"></b><b id="round"></b></div>
+    <div class="player foe"><i id="bar1"></i><span id="lives1"></span><b>Bot</b></div>
+  </header>
+  <aside id="side">
+    <div class="towers"><div id="queue" title="Bugs waiting to be sent"></div><div id="frogs"></div></div>
+    <div class="grid" id="boosts"></div>
+    <div class="grid" id="sends"></div>
+  </aside>
+  <button id="pause" aria-label="Pause">II</button>
+  <div id="hint" role="status"></div>
+  <div id="frogPanel" hidden></div>
+</div>
+
+<div id="menu" class="screen">
+  <h1>Frogs <small>vs</small> Bugs</h1>
+  <p>Defend your eggs. Send bugs at the other player. Last one with eggs wins.</p>
+  <div class="buttons"><button data-play="easy">1v1 easy bot</button><button data-play="normal">1v1 normal bot</button></div>
+  <p class="note">Test version with placeholder shapes. Online 1v1 is not in yet.</p>
+</div>
+<div id="paused" class="screen" hidden><h1>Paused</h1><div class="buttons"><button id="resume">Resume</button><button id="quit">Give up</button></div></div>
+<div id="end" class="screen" hidden><h1 id="result"></h1><p id="stats"></p><div class="buttons"><button id="again">Rematch</button><button id="toMenu">Menu</button></div></div>
+<div id="rotate">Turn your phone sideways to play</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

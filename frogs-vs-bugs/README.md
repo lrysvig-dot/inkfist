@@ -1,0 +1,15 @@
+# Frogs vs Bugs
+
+A 1v1 tower defense game that runs in the browser. Two players, two separate tracks: place frogs to protect your eggs, and send bugs at the other player to raise your income.
+
+This is an early test version: placeholder shapes, and the opponent is a bot. Online 1v1 is not in yet.
+
+**Play locally:** open `index.html` in a browser. There is nothing to install or build.
+
+## Where things are
+
+- `js/sim.js`: all the rules and numbers (frogs, bugs, sends, rounds, bot)
+- `js/game.js`: drawing, controls and menus
+- `style.css`: look of the panels
+- `vendor/three.min.js`: three.js r159 (MIT licence), used for the 3D view
+- `vendor/lilita-one.woff2`: the Lilita One font (SIL Open Font License)
