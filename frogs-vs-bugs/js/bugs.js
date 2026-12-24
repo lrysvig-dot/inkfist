@@ -1,0 +1,47 @@
+/* The bugs' icons on the left strip, made the way Battles 2 draws its bloons: a round glossy ball you can read at thumbnail
+   size, a thin outline in its own colour, one white shine, and two of them overlapping for a group.
+   UpgradeArt.bug(n) is the pair, .oneBug(n) a single one for the queue; n is a look from LOOKS in ant.js. */
+(function () {
+  'use strict';
+  const { P, at, oval, sheet } = window.UpgradeArt.tools, { ramp, inside, blob, poly } = window.HeroArt.brush, made = {};
+  // light, body, shade, outline
+  const RED = ['#ff8b83', '#f8404a', '#d3202f', '#6d0b18'], LEAF = ['#c6f56a', '#7fd62f', '#4a9e1c', '#1d4a0e'], NUT = ['#ffd79a', '#e09a4c', '#a8622a', '#4f2810'], BLUE = ['#9fdcff', '#3a9cff', '#1c62d0', '#0c2c74'],
+    IRON = ['#f4f8fc', '#b9c6d3', '#78889a', '#303c4a'], GOLD = ['#fff3a0', '#ffc928', '#e08a0c', '#7a3f04'], GEM = ['#e6bcff', '#a94dff', '#6a22cc', '#32086e'], CAMO = ['#c2d179', '#8ea548', '#5f7a2c', '#26340f'], STEEL = ['#93a5b8', '#5c6d80', '#39485a', '#161f2b'];
+  const line = (g, d, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(typeof d === 'string' ? P(d) : d); };
+  const solid = (g, path, c, y0, y1, on) => { line(g, path, 9, c[3]); g.fillStyle = ramp(g, -20, y0, 24, y1, c[0], c[1], c[1], c[2]); g.fill(path); if (on) inside(g, path, on); };
+  const HEAD = oval(0, 0, 62, 58), CAP = P('M-66 4C-74 -46 -40 -70 0 -70C40 -70 74 -46 66 4C48 -20 22 -24 0 -8C-22 -24 -48 -20 -66 4Z');
+  const spots = g => { for (const [x, y, a, b, q, c] of [[-40, -34, 21, 14, -.5, '#4c6420'], [16, -46, 22, 12, .2, '#5d3f1c'], [52, -8, 14, 19, .2, '#4c6420'], [-54, 14, 13, 18, .2, '#5d3f1c'], [30, 42, 22, 11, -.3, '#4c6420'], [-14, -14, 11, 8, .4, '#33451a']]) { g.fillStyle = c; g.fill(oval(x, y, a, b, q)); } };
+  function bug(g, n, look) {                                    // look: how far his face is turned to the side
+    const camo = n === 7 || n === 9, plate = n === 8 || n === 9, c = camo ? CAMO : n === 6 ? GEM : RED, W = [null, LEAF, NUT, BLUE, IRON, GOLD, GEM, null, STEEL, STEEL][n], limb = n === 6 ? '#32086e' : camo ? '#26340f' : '#5a0a14';
+    // feelers, and stubby legs under him where a bloon has its knot
+    for (const e of [-1, 1]) { line(g, `M${e * 20} -46Q${e * 28} -82 ${e * 50} -84`, 9, limb); blob(g, e * 52, -84, 13, 13, limb); blob(g, e * 52, -85, 8.500, 8.500, c[1]); blob(g, e * 52 - 2, -88, 3.500, 3, '#ffffffc0'); }
+    line(g, 'M-26 50L-34 72M0 56V78M26 50L34 72', 13, limb);
+    solid(g, HEAD, c, -58, 56, () => { if (camo) spots(g); });
+    // what he wears
+    if (n === 1) { for (const [x, y, a, k] of [[-30, -56, -.7, 1], [30, -56, .7, 1], [0, -62, 0, 1.25]]) at(g, x, y, a, k, () => { solid(g, P('M0 12C-24 -4 -18 -30 0 -44C18 -30 24 -4 0 12Z'), LEAF, -40, 12); line(g, 'M0 6V-28', 4, LEAF[2]); }); }
+    else if (n === 7) for (const [x, y, a, k] of [[-22, -58, -.6, .85], [22, -58, .6, .85]]) at(g, x, y, a, k, () => solid(g, P('M0 12C-24 -4 -18 -30 0 -44C18 -30 24 -4 0 12Z'), LEAF, -40, 12));
+    else if (W && n !== 6) {
+      if (n === 2) { line(g, 'M0 -66Q0 -84 10 -90', 16, NUT[3]); line(g, 'M0 -66Q0 -84 10 -90', 8, '#8a5226'); }
+      if (n === 4) solid(g, P('M-15 -60L0 -100 15 -60Z'), IRON, -100, -60);
+      if (n === 5) { solid(g, P('M-42 -52L-52 -98 -22 -78 0 -106 22 -78 52 -98 42 -52Z'), GOLD, -100, -50); for (const [x, y] of [[-50, -98], [0, -106], [50, -98]]) blob(g, x, y, 7, 7, '#ff4b57'); }
+      solid(g, CAP, W, -70, 0, () => {
+        if (n === 2) line(g, 'M-60 -30Q0 -58 60 -30M-40 -60L-22 -14M40 -60L22 -14M0 -66V-10', 4, NUT[2]);
+        if (n === 3) { line(g, 'M0 -70V-6', 5, BLUE[3]); for (const [x, y, r] of [[-36, -44, 9], [36, -44, 9], [-46, -18, 6], [46, -18, 6]]) blob(g, x, y, r, r, '#c9efff'); }
+        if (n === 4) { line(g, 'M0 -70V-6', 5, IRON[2]); for (const x of [-46, -24, 24, 46]) blob(g, x, -30, 4.500, 4.500, IRON[3]); }
+        if (plate) { if (n === 9) spots(g); g.fillStyle = '#ffc42e'; g.fillRect(-7, -72, 14, 70); }
+      });
+      if (plate) { const rim = 'M-65 2C-48 -20 -22 -24 0 -8C22 -24 48 -20 65 2'; line(g, rim, 18, '#5a3204'); line(g, rim, 10, '#ffc42e'); for (const [x, y] of [[-50, -36], [-28, -52], [28, -52], [50, -36]]) { blob(g, x, y, 6, 6, '#5a3204'); blob(g, x, y - 1, 4, 4, '#ffe9a0'); } }
+    }
+    if (n === 6) for (const [x, y, a, k] of [[-30, -56, -.55, .8], [30, -56, .55, .8], [0, -62, 0, 1.15]]) at(g, x, y, a, k, () => solid(g, P('M-15 10L-13 -26 1 -48 15 -24 14 10Z'), GEM, -48, 10, () => poly(g, '#ffffffa0', -13, 8, -11, -24, 0, -42, -2, 8)));
+    // the shine, always at the same place
+    line(g, 'M34 -46Q50 -36 54 -18', 9, '#ffffffe8'); blob(g, 55, -2, 4.500, 5, '#ffffffe8');
+    // eyes under a frown, and the jaws
+    g.translate(look || 0, 0); for (const e of [-1, 1]) { const E = oval(e * 22, 6, 19, 22); line(g, E, 8, limb); g.fillStyle = n === 6 ? '#fff48a' : '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 17, 11, 9.500, 11.500, '#170a10'); blob(g, e * 17 - 3, 6, 3.500, 4, '#fff'); at(g, e * 22, 6, 0, e, () => { poly(g, limb, -26, -30, 26, -30, 26, -18, -26, 0); poly(g, W && !camo && n !== 1 ? W[1] : c[1], -26, -34, 26, -34, 26, -24, -26, -6); }); }); }
+    for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => { g.fillStyle = limb; g.fill(P('M6 38C26 34 34 48 22 62C20 52 12 48 4 48Z')); });
+  }
+  const url = (k, w, h, f) => made[k] || (made[k] = sheet(w, h, f).toDataURL());
+  UpgradeArt.oneBug = n => url('o' + n, 220, 240, g => at(g, 110, 134, 0, 1.15, () => bug(g, n)));
+  UpgradeArt.bug = n => url('p' + n, 226, 226, g => { at(g, 77, 125, 0, 1.13, () => bug(g, n, -15)); at(g, 149, 127, 0, 1.13, () => bug(g, n)); });
+  // the bug boost: one in a hurry, with the blur he leaves behind
+  const boost = UpgradeArt.boost; UpgradeArt.boost = kind => kind !== 'bug' ? boost(kind) : url('boost', 226, 226, g => { [[74, .25], [98, .5], [149, 1]].forEach(([x, a]) => { g.globalAlpha = a; g.drawImage(sheet(220, 240, q => at(q, 110, 134, 0, 1.13, () => bug(q, 0))), x - 110, -7, 220, 240); }); g.globalAlpha = 1; });
+})();

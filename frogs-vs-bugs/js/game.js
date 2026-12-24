@@ -700,7 +700,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   })();
   const heroPic = (type, team) => HeroArt.whole(type, 1, team && 'bot'), turned = (m, a) => { const g = new T.Group(); m.rotation.y = a; g.add(m); return g; };
   const pics = {}; for (const t in S.FROGS) pics[t] = t === 'tongue' ? UpgradeArt.whole() : picture(frogModel(t)); const bugPic = (t, turn, px, n) => { const m = bugModel(t, n), g = new T.Group(); m.rotation.y = turn; g.add(m); const q = picture(g, px); m.rotation.y = 0; return q; }; for (const t of S.ENABLED.bugs) pics[t] = bugPic(t, .6);
-  const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod) => isAnt(t) ? UpgradeArt.bug(mod ? AntArt.look(0, mod) : n) : pics[t];
+  const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod, one) => isAnt(t) ? UpgradeArt[one ? 'oneBug' : 'bug'](mod ? AntArt.look(0, mod) : n) : pics[t];
   const frogPic = (type, tiers) => type !== 'tongue' ? pics[type] : UpgradeArt.whole(tiers);
   // draw the ants and the upgrade pictures one at a time while nothing else is going on, so nothing stutters later
   const idle = window.requestIdleCallback || (f => setTimeout(f, 60)), todo = [() => heroPic(hero), () => heroPic(hero, 'orange'), () => frogModel(hero)].concat(AntArt.LOOKS.map((_, i) => () => { antPic(i); UpgradeArt.bug(i); }).concat([1, 2, 3, 4, 5].flatMap(t => [0, 1, 2].map(p => () => UpgradeArt.scene(p, t)))), () => heroModel(hero, 1));
@@ -746,7 +746,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     return { b, id, n: b.querySelector('.num span'), dots: b.querySelectorAll('.num i') };
   });
   const sendCards = S.SENDS.map(d => {
-    const b = card('sends', typePic(d.type, 0, d.mod), `<span class="many">x${d.count}</span><span class="up"><svg><use href="#i-up"/></svg><i style="font-style:normal"></i></span><span class="cost"><svg><use href="#i-coin"/></svg><i style="font-style:normal"></i></span>`, `Send ${d.count} ${d.name.toLowerCase()} and raise your income`);
+    const b = card('sends', typePic(d.type, 0, d.mod), `<span class="many">x${d.count}</span><span class="up"><svg><use href="#i-more"/></svg><i></i></span><span class="cost"><svg><use href="#i-coin"/></svg><i></i></span>`, `Send ${d.count} ${d.name.toLowerCase()} and raise your income`);
     b.addEventListener('click', () => {
       if (!live()) return; const me = game.sides[ME];
       if (order({ do: 'send', id: d.id })) { snd('send'); updateHud(); }
@@ -756,7 +756,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     return { b, d, note: b.querySelector('.up i'), price: b.querySelector('.cost i') };
   });
   // empty places for frogs and bugs still to come
-  for (const [id, n] of [['frogs', 4], ['sends', 5]]) while ($(id).children.length < n) { const e = document.createElement('div'); e.className = 'empty'; e.innerHTML = (id === 'frogs' ? `<img alt="" src="${frogPic('tongue', [[4, 0, 0], [0, 0, 5], [0, 3, 0]][$(id).children.length - 2])}">` : `<img alt="" src="${UpgradeArt.bug([1, 3, 5, 6][$(id).children.length - 1])}">`) + '<svg><use href="#i-lock"/></svg>'; $(id).append(e); }
+  for (const [id, n] of [['frogs', 4], ['sends', 6]]) while ($(id).children.length < n) { const e = document.createElement('div'); e.className = 'empty'; e.innerHTML = (id === 'frogs' ? `<img alt="" src="${frogPic('tongue', [[4, 0, 0], [0, 0, 5], [0, 3, 0]][$(id).children.length - 2])}">` : `<img alt="" src="${UpgradeArt.bug([3, 5, 6][$(id).children.length - 3])}">`) + '<svg><use href="#i-lock"/></svg>'; $(id).append(e); }
   let queueKey = '', cashShown = 0;
   const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   function updateHud() {
@@ -766,12 +766,12 @@ setTimeout(function () {                    // a moment later, so the loading sc
     cashShown = Math.abs(me.cash - cashShown) < 3 ? me.cash : cashShown + (me.cash - cashShown) * .55; text($('cash'), Math.floor(cashShown).toLocaleString('en')); text($('income'), me.income.toLocaleString('en'));
     $('ring').style.background = `conic-gradient(var(--up) ${(1 - game.payT / S.PAY_EVERY) * 360}deg, #0008 0)`;
     for (const c of boostCards) { const on = me[c.id + 'T'] > 0, rest = !on && me[c.id + 's'] ? me[c.id + 'W'] : 0; text(c.n, on || rest ? Math.ceil(on ? me[c.id + 'T'] : rest) + 's' : ''); c.b.style.setProperty('--left', me[c.id + 'T'] / S.BOOST_TIME); c.dots.forEach((d, i) => d.classList.toggle('used', i >= me[c.id + 's'])); c.b.classList.toggle('live', on); c.b.classList.toggle('off', !on && (rest > 0 || !me[c.id + 's'])); }
-    const strong = antAt(Math.max(1, game.round)), key = strong + me.sends.map(q => q.type + q.mod).join(); if (key !== queueKey) { queueKey = key; $('queue').innerHTML = '<svg><use href="#i-swords"/></svg>' + Array.from({ length: S.MAX_QUEUE }, (_, i) => `<span>${me.sends[i] ? `<img alt="" src="${typePic(me.sends[i].type, strong, me.sends[i].mod)}"><b></b>` : ''}</span>`).join(''); for (const c of sendCards) c.b.querySelector('img').src = typePic(c.d.type, strong, c.d.mod); }
+    const strong = antAt(Math.max(1, game.round)), key = strong + me.sends.map(q => q.type + q.mod).join(); if (key !== queueKey) { queueKey = key; $('queue').innerHTML = '<svg><use href="#i-swords"/></svg>' + Array.from({ length: S.MAX_QUEUE }, (_, i) => `<span>${me.sends[i] ? `<img alt="" src="${typePic(me.sends[i].type, strong, me.sends[i].mod, true)}"><b></b>` : ''}</span>`).join(''); for (const c of sendCards) c.b.querySelector('img').src = typePic(c.d.type, strong, c.d.mod); }
     { const b = $('queue').querySelector('b'); if (b) text(b, String(me.sends[0].left)); }   // how many of the first group are still to go
     const saving = (b, cost) => b.style.setProperty('--have', Math.min(100, me.cash / cost * 100) + '%');
     heroCard.show(me);
     for (const c of frogCards) { saving(c.b, c.cost); c.b.classList.toggle('off', me.cash < c.cost); c.b.classList.toggle('on', placing === c.type); }
-    for (const c of sendCards) { const locked = game.round < c.d.round, now = S.sendPrice(c.d, Math.max(1, game.round)); text(c.price, short(now.cost)); saving(c.b, now.cost); c.b.classList.toggle('off', locked || me.cash < now.cost || me.sends.length >= S.MAX_QUEUE); c.b.classList.toggle('locked', locked); text(c.note, locked ? 'R' + c.d.round : String(now.income)); }
+    for (const c of sendCards) { const locked = game.round < c.d.round, now = S.sendPrice(c.d, Math.max(1, game.round)); text(c.price, now.cost < 1e4 ? short(now.cost) : Math.round(now.cost / 1e3) + 'K'); saving(c.b, now.cost); c.b.classList.toggle('off', locked || me.cash < now.cost || me.sends.length >= S.MAX_QUEUE); c.b.classList.toggle('locked', locked); text(c.note, locked ? 'R' + c.d.round : String(now.income)); }
     const f = chosen(); if (f) { text($('pops'), f.pops.toLocaleString('en')); for (const b of $('frogPanel').querySelectorAll('[data-cost]')) { b.classList.toggle('off', me.cash < +b.dataset.cost); b.style.setProperty('--have', Math.min(100, me.cash / b.dataset.cost * 100) + '%'); } }
     if (online) { const bars = stalled > .7 || Net.lag > 400 ? 1 : Net.lag > 180 ? 2 : 3, q = $('signal'); if (q.className !== 'n' + bars) { q.className = 'n' + bars; q.setAttribute('aria-label', ['Weak', 'Fair', 'Good'][bars - 1] + ' connection'); } }
     updateAbilities();
