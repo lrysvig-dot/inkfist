@@ -187,6 +187,14 @@ setTimeout(function () {                    // a moment later, so the loading sc
     part('body', p => p.body, b, [0, 0, 0]); const head = part('head', p => p.head, b, P.head), jaw = part('jaw', p => p.jaw, head, P.jaw), lids = [0, 1].map(i => part('lid' + i, p => p.lids[i], head, P.lid[i]));
     b.scale.setScalar(big); b.rotation.order = 'YXZ'; g.add(b); g.userData = { body: b, head, jaw, lids, big, blink: Math.random() * 5 }; return g;
   }
+  // The Farmer: his farm stands still while he works beside it
+  function farmerFrog(tiers, team) {
+    const g = new T.Group(), b = new T.Group(), top = Math.max(...tiers), look = [FrogArt.lead(tiers), top === 5, top > 0].join(''), key = `farmer${look}${team || ''}-`, P = FrogArt.PIVOT, big = FarmArt.SIZE; let made = null;
+    const part = (name, pick, parent, at) => { const m = model(key + name, () => { const q = pick(made || (made = FarmArt.parts(tiers, team))); q.userData.edge = .075; return q; }); m.position.set(...at); parent.add(m); return m; };
+    const plot = model('farm' + tiers.join(''), () => { const q = FarmArt.farm(tiers); q.userData.edge = .035; return q; }); g.add(plot);
+    part('body', p => p.body, b, [0, 0, 0]); const head = part('head', p => p.head, b, P.head), jaw = part('jaw', p => p.jaw, head, P.jaw), lids = [0, 1].map(i => part('lid' + i, p => p.lids[i], head, P.lid[i]));
+    b.position.set(...FarmArt.AT); b.scale.setScalar(big); b.rotation.order = 'YXZ'; g.add(b); g.userData = { body: b, head, jaw, lids, big, plot, blink: Math.random() * 5 }; return g;
+  }
   // A hero: the same frog underneath, with a sword arm and a shield arm
   const HERO_SIZE = .86;
   function heroModel(type, n, team) {
@@ -223,7 +231,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   }
   function frogModel(type, tiers, n) {
     if (S.HEROES[type]) return heroModel(type, n || 0);
-    if (type === 'tongue') return tongueFrog(tiers || PLAIN);
+    if (type === 'tongue') return tongueFrog(tiers || PLAIN); if (type === 'farmer') return farmerFrog(tiers || PLAIN);
     const g = new T.Group(), b = model('frog-' + type, () => frogShape(type)); g.add(b); g.userData.body = b; return g;
   }
   function frogShape(type) {
@@ -324,6 +332,26 @@ setTimeout(function () {                    // a moment later, so the loading sc
       fx.push({ obj: o, own: m, t: 0, life: .24, run: q => { const e = 1 - (1 - q) * (1 - q); o.rotation.y = face - 1.1 + e * 1.3; o.scale.setScalar(reach * k * (.72 + e * .28)); m.opacity = q < .45 ? .95 : .95 * (1 - (q - .45) / .55); } });
     }
   }
+  // a farm: he hops when something comes up, and a coin hangs over a bank that is full
+  function drawFarm(a, s, f, dt) {
+    const u = a.obj.userData, x = wx(s, f.x), z = wz(f.z); a.kick = 0; a.rush = false; a.face = 0; u.body.rotation.y = .12; moveFrog(a, u, dt, seen);
+    const q = calm ? 0 : a.up ? Math.sin(a.up * Math.PI * 3) * a.up * .12 : a.pick ? Math.sin(a.pick * Math.PI) * .05 : 0, born = calm ? 1 : 1 - Math.pow(a.born || 0, 2); u.plot.scale.set((1 - q * .5) * born, Math.max(.01, (1 + q) * born), (1 - q * .5) * born);
+    blob(x - .1, z - .15, 0, .98, .82, .3); if (f.st.bank && f.bank >= f.st.bank) { const o = actor('full' + f.id, 'fullbank', () => model('fullbank', () => { const g = new T.Group(); mesh(disc, 0xffc12e, .34, .1, .34, 0, 0, 0, g); mesh(disc, 0xffe678, .23, .12, .23, 0, 0, 0, g).userData.flat = true; return g; })).obj; o.position.set(x - .15, 2.5 + (calm ? 0 : Math.sin(seen * 4) * .1), z); o.rotation.set(1.1, 0, calm ? 0 : Math.sin(seen * 3) * .3); }
+  }
+  // what I have reached for but the match has not given me yet (online that takes a moment), and when
+  const grabbed = new Map();
+  /* Picking lilies up: moving the mouse over them is enough, as in Battles 2; on a touch screen tap them or swipe across. */
+  function sweep(e, reach) {
+    const p = toField(e); if (!p || !game.sides[ME].lilies.length) return 0; const ids = game.sides[ME].lilies.filter(q => q.life - q.t > .3 && !(seen - grabbed.get(q.id) < 1.5) && Math.hypot(q.x - p.x, q.z - p.z - .15) < reach).map(q => q.id).slice(0, 50);
+    if (!ids.length || !order({ do: 'grab', ids })) return 0; if (online) for (const id of ids) grabbed.set(id, seen); if (grabbed.size > 200) grabbed.clear(); picked += ids.length; return ids.length;
+  }
+  let picked = 0, told = 0;
+  // money floating up from where it was made
+  const labels = {}, labelGeo = new T.PlaneGeometry(1, 1), label = t => labels[t] || (labels[t] = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d'); g.font = '58px Lilita, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#1b2016'; g.strokeText(t, 128, 42); g.fillStyle = '#ffe14d'; g.fillText(t, 128, 42); const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; return x; })());
+  function money(x, z, n, big) {
+    if (fx.length > 170) return; const m = new T.MeshBasicMaterial({ map: label('+$' + n.toLocaleString('en')), transparent: true, depthTest: false }), o = new T.Mesh(labelGeo, m), k = big ? 1.5 : 1; o.renderOrder = 9; o.quaternion.copy(camera.quaternion); o.scale.set(2 * k, .625 * k, 1); scene.add(o);
+    fx.push({ obj: o, own: m, t: 0, life: big ? 1.5 : .9, run: q => { o.position.set(x, 1 + (calm ? .5 : 1 - (1 - q) * (1 - q)) * (big ? 1.5 : .9), z); m.opacity = q < .7 ? 1 : (1 - q) / .3; } });
+  }
   let seen = 0, shake = 0; const nests = [];
   function draw(dt, ahead) {
     seen += dt;
@@ -336,7 +364,8 @@ setTimeout(function () {                    // a moment later, so the loading sc
         a.obj.position.set(wx(s, f.x), 0, wz(f.z)); a.obj.scale.setScalar(k); a.run = !!run;
         if (run) runAlong(a, s, f, run, ahead);
         if (f.level && n > 1) { const o = actor('halo' + f.id, 'haloH' + n, () => lamp(n === 3 ? 0x8a5a00 : 0x1c3f8a, 1)).obj; o.position.copy(a.obj.position); o.position.y += .45; o.scale.setScalar((n === 3 ? .5 : .3) * (1 + Math.sin(seen * 3) * .12)); }
-        if (onWater(f.x, f.z)) actor('pad' + f.id, 'pad', padModel).obj.position.set(wx(s, f.x), 0, wz(f.z));
+        if (onWater(f.x, f.z)) { const o = actor('pad' + f.id, 'pad', padModel).obj; o.position.set(wx(s, f.x), 0, wz(f.z)); o.scale.setScalar(f.st.grows ? 1.6 : 1); }
+        if (f.st.grows) { drawFarm(a, s, f, dt); continue; }
         if (f.rushT > 0) { const r = actor('rush' + f.id, 'rush', rushModel).obj; r.position.set(wx(s, f.x), .07, wz(f.z)); r.rotation.y = seen * 3; r.scale.setScalar(1 + Math.sin(seen * 9) * .06); }
         a.kick = Math.max(0, a.kick - dt * 4); a.rush = f.rushT > 0;
         const top = Math.max(...f.tiers); if (top > 3) { const o = actor('halo' + f.id, 'halo' + FrogArt.lead(f.tiers), () => lamp([0xc2500c, 0x6b4200, 0x6a2ad0][FrogArt.lead(f.tiers)], 1)).obj; o.position.set(wx(s, f.x), .45, wz(f.z)); o.scale.setScalar((top - 3) * .27 * (1 + Math.sin(seen * 3 + f.id) * .12)); }
@@ -345,6 +374,12 @@ setTimeout(function () {                    // a moment later, so the loading sc
         const u = a.obj.userData, b = u.body; if (u.sword) moveHero(a, u, dt, seen); else if (u.head) moveFrog(a, u, dt, seen); else b.scale.set(1 + a.kick * .2, 1 - a.kick * .2, 1 + a.kick * .2);
         a.turn = a.turn === undefined ? a.face || 0 : a.turn + Math.atan2(Math.sin((a.face || 0) - a.turn), Math.cos((a.face || 0) - a.turn)) * Math.min(1, dt * (a.kick ? 30 : 6)); b.rotation.y = a.turn + (u.twist || 0);
         blob(a.obj.position.x, a.obj.position.z, a.turn, .56, .54, .5 + a.obj.position.y);
+      }
+      for (const q of p.lilies) {
+        const mine = s === ME, age = q.life - q.t, k = Math.min(1, age / .5), a = actor(q.id, q.crate ? 'crate' : 'lily', () => model(q.crate ? 'crate' : 'lily', () => { const o = FarmArt.lily(q.crate); o.userData.edge = .045; return o; })), x = wx(s, q.fx + (q.x - q.fx) * k), z = wz(q.fz + (q.z - q.fz) * k), t = grabbed.get(q.id);
+        // thrown out of the farm, then it bobs; it blinks faster and faster before it wilts
+        const pulse = calm || q.t > 4 ? 1 : 1 - .3 * Math.max(0, Math.sin(q.t * (q.t < 2 ? 22 : 12))), land = calm || k < 1 ? 0 : Math.max(0, 1 - (age - .5) * 4) * Math.sin(age * 22) * .2;
+        a.obj.visible = !(mine && t && seen - t < 1.5); a.obj.position.set(x, Math.sin(k * Math.PI) * 1.3 + (calm ? 0 : Math.max(0, Math.sin(seen * 3 + q.id)) * .05), z); a.obj.rotation.y = calm ? .3 : Math.sin(seen * 1.4 + q.id) * .35; a.obj.scale.set((1 + land) * pulse * (.35 + k * .65), (1 - land) * pulse * (.35 + k * .65), (1 + land) * pulse * (.35 + k * .65)); if (a.obj.visible) blob(x, z, 0, .34 * pulse, .3 * pulse, .1 + a.obj.position.y);
       }
       for (const b of p.bugs) {
         const ant = isAnt(b.type), n = ant ? AntArt.look(b.hp, b.mod) : 0, was = actors.get(b.id), old = was ? was.look : n, a = actor(b.id, 'bug-' + b.type + n, () => bugModel(b.type, n, true)), v = b.v; a.look = n;
@@ -450,12 +485,17 @@ setTimeout(function () {                    // a moment later, so the loading sc
       }
     } else if (ev.e === 'hit') { const a = actors.get(ev.id); if (a && !(a.hit > 0)) a.hit = 1; }   // fast licks don't freeze it in the flinch
     else if (ev.e === 'bounce') { snd('tink', ev.s, x); if (fx.length < 60) burst(x, .8, z, .5, .1, [0xffffff, 0xffd84a]); }
-    else if (ev.e === 'place') { const f = game.sides[ev.s].frogs.find(f => f.id === ev.id); if (!f) return; const n = f.level ? HeroArt.look(f.level) : 0, a = actors.get(ev.id) || actor(ev.id, 'frog-' + f.type + (f.level ? n : PLAIN.join('')), () => frogModel(f.type, PLAIN, n)); a.born = 1; if (f.level) { snd('hero', ev.s, x); beam(x, z, 0xffd84a, 3); sparkles(x, z, 14); if (ev.s === ME) hint(S.HEROES[f.type].name + ' is here! He levels up by himself', 3); } snd('place', ev.s, x); fx.push({ obj: new T.Object3D(), t: 0, life: .15, run: () => {}, end: () => { puffs(x, z, 9, .95, 0xf3ead2, .1); ring(x, z, 1.15, 0xffffff, .3); } }); }
+    else if (ev.e === 'place') { const f = game.sides[ev.s].frogs.find(f => f.id === ev.id); if (!f) return; const n = f.level ? HeroArt.look(f.level) : 0, a = actors.get(ev.id) || actor(ev.id, 'frog-' + f.type + (f.level ? n : PLAIN.join('')), () => frogModel(f.type, PLAIN, n)); a.born = 1; if (f.level) { snd('hero', ev.s, x); beam(x, z, 0xffd84a, 3); sparkles(x, z, 14); if (ev.s === ME) hint(S.HEROES[f.type].name + ' is here! He levels up by himself', 3); } snd('place', ev.s, x); fx.push({ obj: new T.Object3D(), t: 0, life: .15, run: () => {}, end: () => { const k = S.sizeOf(f.type) / S.FROG_R; puffs(x, z, 9, .95 * k, 0xf3ead2, .1); ring(x, z, 1.15 * k, 0xffffff, .3); } }); }
     else if (ev.e === 'upgrade') { const a = actors.get(ev.id); if (a) a.up = 1; { const f = game.sides[ev.s].frogs.find(q => q.id === ev.id), lv = f ? Math.max(...f.tiers) : 1, c = f ? [0xff8a4a, 0xffd24a, 0x5fe8ff][FrogArt.lead(f.tiers)] : 0xffe768; snd('upgrade', ev.s, x, lv / 5); beam(x, z, c, 1.6 + lv * .5); ring(x, z, 1.1 + lv * .25, c, .45); if (lv > 3) { ring(x, z, 3, 0xffffff, .6); if (ev.s === ME) shake = .8; } sparkles(x, z, 10 + lv * 3); burst(x, .7, z, 1.15, .16, [0xffffff]); } }
     else if (ev.e === 'level') {
       const a = actors.get(ev.id), f = S.heroOf(game.sides[ev.s]), mine = ev.s === ME && playing; if (!f) return; if (a) a.up = 1; const D = S.HEROES[f.type], big = D.abilities.find(q => q.level === ev.n), top = big || ev.n === S.TOP_LEVEL;
       snd('level', ev.s, x, top ? 1 : 0); beam(x, z, 0xffd84a, top ? 4.2 : 2.4); ring(x, z, top ? 2.4 : 1.4, 0xffd84a, .5); sparkles(x, z, top ? 24 : 12); burst(x, .7, z, 1.15, .16, [0xffffff]); if (top && ev.s === ME) shake = .7;
       if (mine) { hint(big ? `${D.name} learned ${big.name}!` : `${D.name} is level ${ev.n}: ${D.levels[ev.n - 2].info.replace(/^./, c => c.toLowerCase())}`, big ? 4 : 2.6); ready(f); if (selected === f.id && !booked) buildPanel(); }
+    } else if (ev.e === 'grow') {
+      const a = actors.get(ev.id); if (a) a.pick = 1; if (ev.s === ME && playing && !picked && told < 3 && ++told) hint(matchMedia('(pointer: coarse)').matches ? 'Tap or swipe over the gold lilies to pick them up!' : 'Move the mouse over the gold lilies to pick them up!', 4);
+    } else if (ev.e === 'earn') {
+      const big = ev.how === 'bank' || ev.how === 'loan' || ev.how === 'bonus'; if (ev.s === ME || big) money(x, z, ev.n, big); if (big) { snd('sell', ev.s, x); sparkles(x, z, 14); beam(x, z, 0xffd84a, 3); } else if (ev.how !== 'market') { snd('coin', ev.s, x); if (ev.s === ME) burst(x, .5, z, .5, .16, [0xffc12e, 0xffffff]); }
+      if (big && ev.s === ME && selected === ev.id && !booked) buildPanel();
     } else if (ev.e === 'bash') {
       const a = actors.get(ev.id), near = game.sides[ev.s].bugs.map(b => [b, Math.hypot(b.x - ev.x, b.z - ev.z)]).sort((p, q) => p[1] - q[1])[0]; if (a) { a.bash = 1; if (near) a.face = Math.atan2(wx(ev.s, near[0].x) - x, wz(near[0].z) - z); }
       snd('bash', ev.s, x); for (const [r, c, l] of [[3.3, 0xffffff, .34], [2.7, 0x7fd0ff, .42], [1.6, 0xffd84a, .3]]) ring(x, z, r, c, l); puffs(x, z, 14, 2.6, 0xf3ead2, .15, .4); burst(x, .8, z, 1.7, .2, [0x1b3f8a, 0x7fd0ff, 0xffffff]); if (ev.s === ME) shake = .95;
@@ -531,6 +571,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   }
   // the level a hero comes back at when placed again
   const comeback = () => { let n = 1; while (n < S.TOP_LEVEL && game.sides[ME].hero.got >= S.HERO_NEEDS[n]) n++; return n; };
+  const enough = type => `Only ${S.defOf(type).limit} farms each`;
   function beginPlacing(type) {
     select(null); snd('pick'); placing = type; ghost.clear(); ghost.add(frogModel(type, PLAIN, type === game.sides[ME].hero.type ? HeroArt.look(comeback()) : 0)); ghost.visible = range.visible = false; ghostActor = { kick: 0 }; pointer = null; updateHud();
   }
@@ -538,17 +579,17 @@ setTimeout(function () {                    // a moment later, so the loading sc
   function moveGhost(e) {
     pointer = toField(e); if (!pointer) return;
     const on = pointer.x < S.FIELD.w + 1; ghostAt.set(wx(ME, pointer.x), 0, wz(pointer.z)); if (on && !ghost.visible) ghost.position.copy(ghostAt); ghost.visible = on;
-    if (on) showRange(ghostAt.x, ghostAt.z, (S.HEROES[placing] ? S.heroStats(placing, comeback()) : S.FROGS[placing].base).range, !S.canPlace(game, ME, pointer.x, pointer.z), 0xd8ff7a); else range.visible = false;
+    if (on) showRange(ghostAt.x, ghostAt.z, (S.HEROES[placing] ? S.heroStats(placing, comeback()) : S.FROGS[placing].base).range, !S.canPlace(game, ME, pointer.x, pointer.z, placing), 0xd8ff7a); else range.visible = false;
   }
   function drop(e) {
     const p = toField(e), type = placing; if (!p) return;
     if (order({ do: 'place', type, x: p.x, z: p.z })) stopPlacing();
-    else hint(game.sides[ME].cash < S.defOf(type).cost ? 'Not enough cash' : p.x > S.FIELD.w ? 'Your side is on the left' : 'No room there', 1.5);
+    else hint(S.full(game.sides[ME], type) ? enough(type) : game.sides[ME].cash < S.defOf(type).cost ? 'Not enough cash' : p.x > S.FIELD.w ? 'Your side is on the left' : 'No room there', 1.5);
   }
   const live = () => playing && running;
   let dragStart = null;
-  const frogAt = p => { const q = game.sides[ME].frogs.map(f => [f, Math.hypot(f.x - p.x, f.z - p.z - .3)]).filter(q => q[1] < 1.1).sort((a, b) => a[1] - b[1])[0]; return q && q[0]; };
-  addEventListener('pointermove', e => { if (!live()) return; if (placing) moveGhost(e); else if (e.pointerType === 'mouse') { const p = e.target === $('view') && toField(e); $('view').style.cursor = p && frogAt(p) ? 'pointer' : ''; } });
+  const frogAt = p => { const q = game.sides[ME].frogs.map(f => [f, Math.hypot(f.x - p.x, f.z - p.z - .3) * S.FROG_R / S.sizeOf(f.type)]).filter(q => q[1] < 1.1).sort((a, b) => a[1] - b[1])[0]; return q && q[0]; };
+  addEventListener('pointermove', e => { if (!live()) return; if (placing) moveGhost(e); else if (e.target === $('view')) sweep(e, e.pointerType === 'mouse' ? .85 : 1.1); if (!placing && e.pointerType === 'mouse') { const p = e.target === $('view') && toField(e); $('view').style.cursor = p && frogAt(p) ? 'pointer' : ''; } });
   addEventListener('pointerup', e => {                                // drag a card straight onto the field
     if (live() && placing && dragStart && Math.hypot(e.clientX - dragStart[0], e.clientY - dragStart[1]) > 30) {
       if (e.clientX > $('side').getBoundingClientRect().right) drop(e); else stopPlacing();
@@ -561,7 +602,8 @@ setTimeout(function () {                    // a moment later, so the loading sc
     if (e.button === 2) { stopPlacing(); return; }
     if (placing) { moveGhost(e); drop(e); return; }
     const p = toField(e); if (!p) return;
-    const f = frogAt(p); select(f ? f.id : null); if (f && e.pointerType !== 'mouse' && taught < 2) { taught++; hint('Hold a finger on an upgrade to see what it does', 3); }
+    if (sweep(e, e.pointerType === 'mouse' ? .6 : .9)) return;
+    const f = frogAt(p); select(f ? f.id : null); if (f && !f.st.grows && e.pointerType !== 'mouse' && taught < 2) { taught++; hint('Hold a finger on an upgrade to see what it does', 3); }
   });
   $('view').addEventListener('contextmenu', e => e.preventDefault());
 
@@ -569,7 +611,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   function select(id) { hideInfo(); selected = id; range.visible = false; $('frogPanel').hidden = !id; if (id) { const a = actors.get(id); if (a) a.pick = 1; fresh = id; snd('pick'); $('hint').classList.remove('on'); buildPanel(); placePanel(); } }
   const COIN = '<svg><use href="#i-coin"/></svg>', LOCK = '<svg><use href="#i-lock"/></svg>';
   const WHY = { closed: 'Path closed', max: 'Fully upgraded', taken: 'Only one of these at a time' };
-  const PATHS = [['Smasher', 'hammer'], ['Eater', 'fork'], ['Hunter', 'aim']]; let fresh = 0;   // fresh: the panel was just opened, so it may slide in
+  const ALL_PATHS = { tongue: ['Smasher', 'Eater', 'Hunter'], farmer: ['Grower', 'Banker', 'Trader'] }, pathName = (type, i) => ALL_PATHS[type][i]; let fresh = 0;   // fresh: the panel was just opened, so it may slide in
   function buildPanel() {
     hideInfo();
     const f = chosen(); if (!f) return select(null);
@@ -579,32 +621,36 @@ setTimeout(function () {                    // a moment later, so the loading sc
     const row = (path, i) => {
       const have = f.tiers[i], { next, why } = S.upgradeOn(game, ME, f, i), pips = path.map((_, n) => `<i class="${n < have ? 'got' : n === have && next ? 'now' : ''}"></i>`).join('');
       if (why === 'closed' && !have) return `<div class="path none p${i}"><div class="box"><svg class="pad"><use href="#i-pad"/></svg><b>Path<br>closed</b></div></div>`;
-      const own = have ? `<div class="own" data-info="${i}" data-own="1"><b>${path[have - 1].name}</b><img alt="" src="${UpgradeArt.emblem(i, have)}"><em>Owned</em></div>` : `<div class="own no"><b>Not<br>upgraded</b><em>${PATHS[i][0]}</em></div>`;
-      const buy = next ? `<button data-a="upgrade" data-info="${i}" data-p="${i}" data-cost="${next.cost}" aria-label="${next.name}, ${next.cost}">${TAB}<b>${next.name}</b><img alt="" src="${UpgradeArt.emblem(i, have + 1)}"><span class="cost">${COIN}${next.cost.toLocaleString('en')}</span></button>` : `<div class="full">${TAB}<b>${why === 'taken' ? 'Only one<br>allowed' : 'Max<br>upgrades'}</b></div>`;
-      return `<div class="path p${i}"><div class="pips" role="img" aria-label="${PATHS[i][0]}, tier ${have} of ${path.length}">${pips}</div><div class="box">${own}${buy}</div></div>`;
+      const own = have ? `<div class="own" data-info="${i}" data-own="1"><b>${path[have - 1].name}</b><img alt="" src="${UpgradeArt.emblem(i, have, f.type)}"><em>Owned</em></div>` : `<div class="own no"><b>Not<br>upgraded</b><em>${pathName(f.type, i)}</em></div>`;
+      const buy = next ? `<button data-a="upgrade" data-info="${i}" data-p="${i}" data-cost="${next.cost}" aria-label="${next.name}, ${next.cost}">${TAB}<b>${next.name}</b><img alt="" src="${UpgradeArt.emblem(i, have + 1, f.type)}"><span class="cost">${COIN}${next.cost.toLocaleString('en')}</span></button>` : `<div class="full">${TAB}<b>${why === 'taken' ? 'Only one<br>allowed' : 'Max<br>upgrades'}</b></div>`;
+      return `<div class="path p${i}"><div class="pips" role="img" aria-label="${pathName(f.type, i)}, tier ${have} of ${path.length}">${pips}</div><div class="box">${own}${buy}</div></div>`;
     };
     el.classList.toggle('fresh', fresh === f.id); fresh = 0;
-    el.innerHTML = nameBar(f, def) + cardBox(f, UpgradeArt.whole(f.tiers), iButton('u', f.type, 0, def.name)) + `<div class="ups">${def.paths.map(row).join('')}</div>` + worthBar(f);
+    el.innerHTML = nameBar(f, def) + cardBox(f, UpgradeArt.wholeOf(f.type, f.tiers), iButton('u', f.type, 0, def.name)) + `<div class="ups">${def.paths.map(row).join('')}</div>` + worthBar(f);
     showRange(wx(ME, f.x), wz(f.z), st.range, false, Math.max(...f.tiers) ? [0xffb07a, 0xffe25a, 0x7af0ff][FrogArt.lead(f.tiers)] : 0xf4ffb0);
     updateHud(); ready(f);
   }
   // the parts that a frog's menu and the hero's share: name and pops, the big picture that holds the targeting, and the sale
   const EYE = '<svg><use href="#i-eye"/></svg>';
   const TAB = '<svg class="tag" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M27 3H92Q97 3 97 8V92Q97 97 92 97H27Q24 97 22 94L4 54Q2 50 4 46L22 6Q24 3 27 3Z"/><path d="M29 9H88Q92 9 92 13V84Q92 88 88 88H29L11 50Z"/></svg>';
-  const nameBar = (f, D) => `<div class="h-name"><b>${D.name}</b><span><svg><use href="#i-pop"/></svg><span id="pops">${f.pops.toLocaleString('en')}</span></span><button class="btn red x" data-a="close" aria-label="Close">X</button></div>`;
+  const nameBar = (f, D) => `<div class="h-name"><b>${D.name}</b><span>${f.st.grows ? COIN : '<svg><use href="#i-pop"/></svg>'}<span id="pops">${(f.st.grows ? f.earned : f.pops).toLocaleString('en')}</span></span><button class="btn red x" data-a="close" aria-label="Close">X</button></div>`;
   const aimButton = (by, word) => `<button data-a="aim" data-by="${by}" aria-label="${word} target">${CHEVRON}</button>`;
-  const cardBox = (f, pic, info) => `<div class="h-card"><img alt="" src="${pic}">${info}${f.st.sees ? `<button class="camo" data-a="camo" aria-pressed="${!!f.camo}" aria-label="Camo first" title="Camo first: ${f.camo ? 'on' : 'off'}">${EYE}</button>` : ''}<div class="h-aim">${aimButton(-1, 'Previous')}<b>${S.AIMS[f.aim]}</b>${aimButton(1, 'Next')}</div></div>`;
+  const cardBox = (f, pic, info) => `<div class="h-card"><img alt="" src="${pic}">${info}${f.st.sees ? `<button class="camo" data-a="camo" aria-pressed="${!!f.camo}" aria-label="Camo first" title="Camo first: ${f.camo ? 'on' : 'off'}">${EYE}</button>` : ''}${f.st.grows ? cropBar(f) : `<div class="h-aim">${aimButton(-1, 'Previous')}<b>${S.AIMS[f.aim]}</b>${aimButton(1, 'Next')}</div>`}</div>`;
+  // where other frogs have their targeting: what the farm makes, or what is in its bank
+  const cropBar = f => f.st.bank ? `<div class="h-aim crop"><button class="btn green" data-a="empty" aria-label="Empty the bank">Empty <span id="bank">$${f.bank.toLocaleString('en')}</span></button></div>` : `<div class="h-aim crop"><b>$${perRound(f.st).toLocaleString('en')} a round</b></div>`;
+  const perRound = st => st.grows * Math.floor(st.worth) + (st.bonus || 0);
   const worthBar = f => `<div class="foot"><span class="worth">${COIN}${S.sellFor(f).toLocaleString('en')}</span><button class="btn red sell" data-a="sell">Sell!</button></div>`;
   // a round i beside a name: what it does opens when it is pressed, and closes on the next press anywhere
-  const PATH_INFO = ['Smashes groups and breaks armour', 'Licks faster, with more tongues', 'Reaches far and sees camo bugs'];
+  const PATH_INFO = { tongue: ['Smashes groups and breaks armour', 'Licks faster, with more tongues', 'Reaches far and sees camo bugs'], farmer: ['Grows more lilies, then whole crates of them', 'Worth more, then a bank that adds interest, then loans', 'Sells everything by itself, no picking up'] };
   const iButton = (kind, type, n, name) => `<button class="i" data-i="${kind} ${type} ${n}" aria-label="About ${name}">i</button>`; let noteFor = '';
   function showNote(b) {
     const el = $('note'), key = b && b.dataset.i; if (!b || noteFor === key) { noteFor = ''; el.hidden = true; return; } noteFor = key;
-    const [kind, type, n] = key.split(' '), D = S.defOf(type), u = kind === 'u' && chosen(); if (u) { const v = u.st, one = x => String(Math.round(x * 10) / 10); noteAt(el, b, `<b>${D.name}</b><span>${D.info}</span><div>${[['Damage', one(v.dmg)], ['Licks a second', one(1 / v.rate)], ['Reach', one(v.range)], ['Bugs at once', v.targets], ['Sees camo', v.sees ? 'Yes' : 'No'], ['Breaks armour', v.breaks ? 'Yes' : 'No']].map(([k, x]) => `<i>${k}</i><b>${x}</b>`).join('')}</div>`); return; }
+    const [kind, type, n] = key.split(' '), D = S.defOf(type), u = kind === 'u' && chosen(); if (u) { const v = u.st, one = x => String(Math.round(x * 10) / 10); noteAt(el, b, `<b>${D.name}</b><span>${D.info}</span><div>${(v.grows ? farmRows(v) : [['Damage', one(v.dmg)], ['Licks a second', one(1 / v.rate)], ['Reach', one(v.range)], ['Bugs at once', v.targets], ['Sees camo', v.sees ? 'Yes' : 'No'], ['Breaks armour', v.breaks ? 'Yes' : 'No']]).map(([k, x]) => `<i>${k}</i><b>${x}</b>`).join('')}</div>`); return; }
     const q = kind === 'a' ? D.abilities[n] : null, h = kind !== 'p' && playing && S.heroOf(game.sides[ME]), now = q && q.at(Math.max(q.level, h ? h.level : 0));
     const st = h ? S.heroOf(game.sides[ME]).st : S.heroStats(type, 1), one = v => String(Math.round(v * 10) / 10), rows = kind === 'h' ? [['Damage', one(st.dmg)], ['Swings a second', one(1 / st.rate)], ['Reach', one(st.range)], ['Bugs at once', st.targets], ['Sees camo', st.sees ? 'Yes' : 'From level 7'], ['Breaks armour', st.breaks ? 'Yes' : 'From level 4']] : q ? [['Opens at', 'Level ' + q.level], ['Damage', now.dmg], ['Ready again after', now.wait + ' s'], ['First wait', q.first + ' s']] : D.paths[n].map((u, i) => [`${i + 1}. ${u.name}`, '$' + u.cost.toLocaleString('en')]);
-    noteAt(el, b, `<b>${kind === 'h' ? D.name : q ? q.name : PATHS[n][0]}</b>${q ? `<img alt="" src="${HeroArt.icon(type, q.id)}">` : ''}<span>${kind === 'h' ? D.info : q ? q.info : PATH_INFO[n]}</span><div>${rows.map(([k, v]) => `<i>${k}</i><b>${v}</b>`).join('')}</div>`);
+    noteAt(el, b, `<b>${kind === 'h' ? D.name : q ? q.name : pathName(type, n)}</b>${q ? `<img alt="" src="${HeroArt.icon(type, q.id)}">` : ''}<span>${kind === 'h' ? D.info : q ? q.info : PATH_INFO[type][n]}</span><div>${rows.map(([k, v]) => `<i>${k}</i><b>${v}</b>`).join('')}</div>`);
   }
+  const FARMING = [['Grows a round', q => q.grows], ['Worth each', q => '$' + Math.floor(q.worth)], ['A round', q => '$' + perRound(q).toLocaleString('en')], ['Lasts', q => q.market || q.bank ? 0 : q.lasts + ' s'], ['Bank holds', q => q.bank ? '$' + q.bank.toLocaleString('en') : 0], ['Added every round', q => q.bank ? `$${q.extra} + ${S.INTEREST * 100}%` : 0], ['Other paths', q => q.cheaper ? '20% off' : 0], ['Wilted lilies pay', q => q.salvage ? '50%' : 0], ['Sells for', q => Math.round(q.resale * 100) + '%'], ['Bonus a round', q => q.bonus ? '$' + q.bonus.toLocaleString('en') : 0]], farmRows = v => FARMING.map(([k, q]) => [k, q(v)]).filter(r => r[1]);
   function noteAt(el, b, html) {
     el.innerHTML = html; el.hidden = false; const r = b.getBoundingClientRect(), right = r.right + 12 + el.offsetWidth < innerWidth - 8; el.style.left = (right ? r.right + 12 : Math.max(8, r.left - 12 - el.offsetWidth)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, r.top + r.height / 2 - el.offsetHeight / 2)) + 'px';
   }
@@ -639,7 +685,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     if (order(Object.assign({ do: what, frog: selected }, more))) {
       if (what === 'sell') select(null); else { if (next) hint(next.info, 2.5); if (what === 'camo') hint(f.camo === !online ? 'Goes for camo bugs first' : 'Camo bugs no longer go first', 2); if (online) booked = [what, more]; else done(what, more); }
       updateHud();
-    } else if (what === 'level') hint('Not enough cash', 1.5); else if (what === 'ability') hint(game.sides[ME].hero.run ? 'He is still charging' : 'Not ready yet', 1.2);
+    } else if (what === 'level') hint('Not enough cash', 1.5); else if (what === 'empty') hint('The bank is still empty', 1.5); else if (what === 'ability') hint(game.sides[ME].hero.run ? 'He is still charging' : 'Not ready yet', 1.2);
     else if (what === 'upgrade') { const { why } = S.upgradeOn(game, ME, f, more.path); hint(why ? WHY[why] : 'Not enough cash', 1.5); }
   }
   /* What an upgrade does, in numbers: hover it with a mouse, or hold a finger on it. Holding never buys. */
@@ -648,11 +694,11 @@ setTimeout(function () {                    // a moment later, so the loading sc
   function showInfo(el) {
     const f = chosen(), what = el.dataset.info; if (!f || f.level) return; const def = S.FROGS[f.type], own = el.dataset.own, path = +what, t = f.tiers.slice(), show = v => typeof v === 'number' ? String(Math.round(v * 10) / 10) : v;
     let title = def.name, info = def.info, rows;
-    if (what === 'me') rows = NUMBERS.map(([n, q]) => q(f.st) ? `<i>${n}</i><b>${show(q(f.st))}</b>` : '');
+    if (what === 'me') rows = (f.st.grows ? FARMING : NUMBERS).map(([n, q]) => q(f.st) ? `<i>${n}</i><b>${show(q(f.st))}</b>` : '');
     else {
       const u = def.paths[path][t[path] - (own ? 1 : 0)]; title = u.name; info = u.info; const was = t.slice(), now = t.slice(); if (own) was[path]--; else now[path]++; const a = S.statsFor(f.type, was), b = S.statsFor(f.type, now);
-      rows = NUMBERS.map(([n, q]) => { const x = show(q(a)), y = show(q(b)); return x === y ? '' : `<i>${n}</i><b>${x === '0' ? '' : `${x}<svg viewBox="0 0 20 20"><path d="M3 10h11M9 4l6 6-6 6" fill="none" stroke="#ffd84a" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`}${y}</b>`; });
-      const q = u.set && u.set.ability; if (q) rows.push(`<i>Ability lasts</i><b>${q.time} s</b><i>Ready again after</i><b>${q.wait} s</b><i>Frogs helped</i><b>${q.near}</b>`);
+      rows = (f.st.grows ? FARMING : NUMBERS).map(([n, q]) => { const x = show(q(a)), y = show(q(b)); return x === y ? '' : `<i>${n}</i><b>${x === '0' ? '' : `${x}<svg viewBox="0 0 20 20"><path d="M3 10h11M9 4l6 6-6 6" fill="none" stroke="#ffd84a" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`}${y}</b>`; });
+      const q = u.set && u.set.ability; if (q && q.loan) rows.push(`<i>Cash now</i><b>$${q.loan.toLocaleString('en')}</b><i>Pay it back</i><b>${q.debt ? 'Yes' : 'No'}</b><i>Ready again after</i><b>${q.wait} s</b>`); else if (q) rows.push(`<i>Ability lasts</i><b>${q.time} s</b><i>Ready again after</i><b>${q.wait} s</b><i>Frogs helped</i><b>${q.near}</b>`);
     }
     const tip = $('tip'), r = el.getBoundingClientRect(), p = $('frogPanel').getBoundingClientRect(); tipFor = el; tip.className = 'info ' + (what === 'me' ? '' : 'p' + path); tip.innerHTML = `<b>${title}</b><span>${info}</span><div>${rows.join('')}</div>`; tip.hidden = false;
     tip.style.left = Math.max(8, p.left - tip.offsetWidth - 14) + 'px'; tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, r.top + r.height / 2 - tip.offsetHeight / 2)) + 'px';
@@ -678,13 +724,13 @@ setTimeout(function () {                    // a moment later, so the loading sc
   function updateAbilities() {
     const me = game.sides[ME], own = me.frogs.filter(f => f.st.ability), h = S.heroOf(me), el = $('abilities');
     const list = (h ? S.HEROES[h.type].abilities.map((q, n) => ({ name: q.name, open: h.level >= q.level, n, pic: () => HeroArt.emblem(h.type, q.id), left: me.hero.wait[n], of: q.at(h.level).wait, ready: me.hero.wait[n] > 0 || me.hero.run ? 0 : 1, all: 1 })).filter(q => q.open) : [])
-      .concat([...new Set(own.map(f => f.st.ability.name))].map(name => { const all = own.filter(f => f.st.ability.name === name); return { name, pic: () => UpgradeArt.scene(1, Math.max(...all.map(f => f.tiers[1]))), left: Math.min(...all.map(f => f.wait)), of: all[0].st.ability.wait, ready: all.filter(f => !f.wait).length, all: all.length }; }));
+      .concat([...new Set(own.map(f => f.st.ability.name))].map(name => { const all = own.filter(f => f.st.ability.name === name); return { name, pic: () => UpgradeArt.scene(1, Math.max(...all.map(f => f.tiers[1])), all[0].type), left: Math.min(...all.map(f => f.wait)), of: all[0].st.ability.wait, ready: all[0].st.ability.debt && me.debt > 0 ? 0 : all.filter(f => !f.wait).length, all: all.length }; }));
     const key = list.map(q => q.name).join();
     if (key !== abilityKey) { abilityKey = key; el.innerHTML = list.map(q => `<button data-n="${q.name}" ${q.n === undefined ? '' : `data-hero="${q.n}"`} aria-label="${q.name}"><img alt="" src="${q.pic()}"><i></i><b></b><span>${q.name}</span></button>`).join(''); }
     list.forEach((q, i) => { const b = el.children[i]; b.classList.toggle('ready', q.ready > 0); b.querySelector('i').style.background = `conic-gradient(#0000 ${(1 - q.left / q.of) * 360}deg, #000a 0)`; text(b.querySelector('b'), q.ready ? (q.all > 1 ? 'x' + q.ready : '') : q.left > 0 ? Math.ceil(q.left) + 's' : ''); });
     if (h && selected === h.id) for (const b of $('frogPanel').querySelectorAll('[data-wait]')) { const w = me.hero.wait[+b.dataset.n], busy = w > 0 || !!me.hero.run; b.classList.toggle('off', busy); text(b.lastChild, w > 0 ? Math.ceil(w) + 's' : ''); b.style.setProperty('--have', (1 - w / b.dataset.wait) * 100 + '%'); }
   }
-  $('abilities').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !live()) return; if (b.dataset.hero) { const h = S.heroOf(game.sides[ME]); if (h && order({ do: 'ability', frog: h.id, n: +b.dataset.hero })) updateHud(); else hint('Not ready yet', 1.2); return; } const f = game.sides[ME].frogs.find(f => f.st.ability && f.st.ability.name === b.dataset.n && !f.wait); if (f && order({ do: 'ability', frog: f.id })) updateHud(); else hint('Not ready yet', 1.2); });
+  $('abilities').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !live()) return; if (b.dataset.hero) { const h = S.heroOf(game.sides[ME]); if (h && order({ do: 'ability', frog: h.id, n: +b.dataset.hero })) updateHud(); else hint('Not ready yet', 1.2); return; } const f = game.sides[ME].frogs.find(f => f.st.ability && f.st.ability.name === b.dataset.n && !f.wait); if (f && order({ do: 'ability', frog: f.id })) { if (f.st.ability.loan) hint(f.st.ability.debt ? 'Half your income pays the loan back' : 'A gift, nothing to pay back', 2.5); updateHud(); } else hint(f && game.sides[ME].debt > 0 ? `You still owe $${game.sides[ME].debt.toLocaleString('en')}` : 'Not ready yet', 1.5); });
 
   // ---------- panels ----------
   // Card pictures are the real models, drawn once.
@@ -699,14 +745,14 @@ setTimeout(function () {                    // a moment later, so the loading sc
     };
   })();
   const heroPic = (type, team) => HeroArt.whole(type, 1, team && 'bot'), turned = (m, a) => { const g = new T.Group(); m.rotation.y = a; g.add(m); return g; };
-  const pics = {}; for (const t in S.FROGS) pics[t] = t === 'tongue' ? UpgradeArt.whole() : picture(frogModel(t)); const bugPic = (t, turn, px, n) => { const m = bugModel(t, n), g = new T.Group(); m.rotation.y = turn; g.add(m); const q = picture(g, px); m.rotation.y = 0; return q; }; for (const t of S.ENABLED.bugs) pics[t] = bugPic(t, .6);
+  const pics = {}; for (const t in S.FROGS) pics[t] = UpgradeArt.wholeOf(t); const bugPic = (t, turn, px, n) => { const m = bugModel(t, n), g = new T.Group(); m.rotation.y = turn; g.add(m); const q = picture(g, px); m.rotation.y = 0; return q; }; for (const t of S.ENABLED.bugs) pics[t] = bugPic(t, .6);
   const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod, one) => isAnt(t) ? UpgradeArt[one ? 'oneBug' : 'bug'](mod ? AntArt.look(0, mod) : n) : pics[t];
   const frogPic = (type, tiers) => type !== 'tongue' ? pics[type] : UpgradeArt.whole(tiers);
   // draw the ants and the upgrade pictures one at a time while nothing else is going on, so nothing stutters later
-  const idle = window.requestIdleCallback || (f => setTimeout(f, 60)), todo = [() => heroPic(hero), () => heroPic(hero, 'orange'), () => frogModel(hero)].concat(AntArt.LOOKS.map((_, i) => () => { antPic(i); UpgradeArt.bug(i); }).concat([1, 2, 3, 4, 5].flatMap(t => [0, 1, 2].map(p => () => UpgradeArt.scene(p, t)))), () => heroModel(hero, 1));
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 60)), todo = [() => heroPic(hero), () => heroPic(hero, 'orange'), () => frogModel(hero), () => frogModel('farmer'), () => model('lily', () => { const o = FarmArt.lily(); o.userData.edge = .045; return o; })].concat(AntArt.LOOKS.map((_, i) => () => { antPic(i); UpgradeArt.bug(i); }).concat([1, 2, 3, 4, 5].flatMap(t => [0, 1, 2].map(p => () => UpgradeArt.scene(p, t)))), () => heroModel(hero, 1));
   let warming = false; const warm = () => { warming = todo.length > 0; if (warming) { todo.shift()(); idle(warm); } }; idle(warm); warming = true;
   // a chosen frog's next looks are sculpted before they are bought, so buying never makes the game jump
-  const ahead = new Set(); function ready(f) { if (f.level) { const n = HeroArt.look(f.level) + 1; if (n < 4 && !ahead.has(f.type + n)) { ahead.add(f.type + n); todo.unshift(() => heroModel(f.type, n)); } } else f.tiers.forEach((t, i) => { const q = f.tiers.slice(), k = q.map((n, p) => p === i ? n + 1 : n).join(''); if (ahead.has(k) || !S.upgradeOn(game, ME, f, i).next) return; ahead.add(k); q[i]++; todo.unshift(() => tongueFrog(q), () => UpgradeArt.portrait(q)); }); if (!warming) { warming = true; idle(warm); } }
+  const ahead = new Set(); function ready(f) { if (f.level) { const n = HeroArt.look(f.level) + 1; if (n < 4 && !ahead.has(f.type + n)) { ahead.add(f.type + n); todo.unshift(() => heroModel(f.type, n)); } } else f.tiers.forEach((t, i) => { const q = f.tiers.slice(), k = f.type + q.map((n, p) => p === i ? n + 1 : n).join(''); if (ahead.has(k) || !S.upgradeOn(game, ME, f, i).next) return; ahead.add(k); q[i]++; todo.unshift(() => frogModel(f.type, q), () => UpgradeArt.wholeOf(f.type, q), () => UpgradeArt.emblem(i, q[i], f.type)); }); if (!warming) { warming = true; idle(warm); } }
   function card(parent, img, html, title) { const b = document.createElement('button'); b.className = 'card'; b.setAttribute('aria-label', title); b.innerHTML = (img ? `<img alt="" src="${img}">` : '') + `<span class="num">${html}</span>`; $(parent).append(b); return b; }
   $('face0').src = UpgradeArt.portrait(PLAIN); $('face1').src = UpgradeArt.portrait(PLAIN, 'bot'); $('skillEasy').src = UpgradeArt.portrait(PLAIN);
   // the two teams on the title screen
@@ -732,11 +778,11 @@ setTimeout(function () {                    // a moment later, so the loading sc
     } };
   })();
   const frogCards = Object.entries(S.FROGS).map(([type, d], i) => {
-    const cost = d.cost, b = card('frogs', type === 'tongue' ? UpgradeArt.whole() : pics[type], `<span class="cost"><svg><use href="#i-coin"/></svg>${cost}</span>`, `${d.name}, $${cost}. ${d.info} (key ${i + 1})`);
-    const pick = () => { if (!live()) return; if (placing === type) stopPlacing(); else if (game.sides[ME].cash < cost) hint('Not enough cash', 1.5); else { beginPlacing(type); hint(`${d.name}: ${d.info}`, 2.5); } };
+    const cost = d.cost, b = card('frogs', pics[type], `<span class="cost"><svg><use href="#i-coin"/></svg>${cost}</span>`, `${d.name}, $${cost}. ${d.info} (key ${i + 1})`); if (cost > 999) b.classList.add('dear');
+    const pick = () => { if (!live()) return; if (placing === type) stopPlacing(); else if (S.full(game.sides[ME], type)) hint(enough(type), 1.5); else if (game.sides[ME].cash < cost) hint('Not enough cash', 1.5); else { beginPlacing(type); hint(`${d.name}: ${d.info}`, 2.5); } };
     b.addEventListener('pointerdown', e => { if (e.button) return; if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); dragStart = [e.clientX, e.clientY]; pick(); });
     b.addEventListener('click', e => { if (e.detail === 0) pick(); });     // keyboard press
-    tip(b, d.name, [d.info, `Costs ${cost}, key ${i + 1}`]);
+    tip(b, d.name, [d.info, `Costs ${cost}, key ${i + 1}${d.limit ? `. ${d.limit} each at most` : ''}`]);
     return { b, type, cost, pick };
   });
   const boostCards = [['bugBoost', 'bug', 'Bug boost: your sent bugs run faster for 12 seconds'], ['frogBoost', 'frog', 'Frog boost: your frogs attack faster for 12 seconds']].map(([id, pic, info]) => {
@@ -770,9 +816,9 @@ setTimeout(function () {                    // a moment later, so the loading sc
     { const b = $('queue').querySelector('b'); if (b) text(b, String(me.sends[0].left)); }   // how many of the first group are still to go
     const saving = (b, cost) => b.style.setProperty('--have', Math.min(100, me.cash / cost * 100) + '%');
     heroCard.show(me);
-    for (const c of frogCards) { saving(c.b, c.cost); c.b.classList.toggle('off', me.cash < c.cost); c.b.classList.toggle('on', placing === c.type); }
+    for (const c of frogCards) { saving(c.b, c.cost); c.b.classList.toggle('off', me.cash < c.cost || S.full(me, c.type)); c.b.classList.toggle('on', placing === c.type); }
     for (const c of sendCards) { const locked = game.round < c.d.round, now = S.sendPrice(c.d, Math.max(1, game.round)); text(c.price, now.cost < 1e4 ? short(now.cost) : Math.round(now.cost / 1e3) + 'K'); saving(c.b, now.cost); c.b.classList.toggle('off', locked || me.cash < now.cost || me.sends.length >= S.MAX_QUEUE); c.b.classList.toggle('locked', locked); text(c.note, locked ? 'R' + c.d.round : String(now.income)); }
-    const f = chosen(); if (f) { text($('pops'), f.pops.toLocaleString('en')); for (const b of $('frogPanel').querySelectorAll('[data-cost]')) { b.classList.toggle('off', me.cash < +b.dataset.cost); b.style.setProperty('--have', Math.min(100, me.cash / b.dataset.cost * 100) + '%'); } }
+    const f = chosen(); if (f) { text($('pops'), (f.st.grows ? f.earned : f.pops).toLocaleString('en')); if (f.st.bank && $('bank')) { text($('bank'), '$' + f.bank.toLocaleString('en')); $('bank').parentNode.classList.toggle('off', !f.bank); } for (const b of $('frogPanel').querySelectorAll('[data-cost]')) { b.classList.toggle('off', me.cash < +b.dataset.cost); b.style.setProperty('--have', Math.min(100, me.cash / b.dataset.cost * 100) + '%'); } }
     if (online) { const bars = stalled > .7 || Net.lag > 400 ? 1 : Net.lag > 180 ? 2 : 3, q = $('signal'); if (q.className !== 'n' + bars) { q.className = 'n' + bars; q.setAttribute('aria-label', ['Weak', 'Fair', 'Good'][bars - 1] + ' connection'); } }
     updateAbilities();
   }
@@ -814,23 +860,23 @@ setTimeout(function () {                    // a moment later, so the loading sc
   // ---------- choosing a hero ----------
   try { const h = localStorage.getItem('frogs-vs-bugs-hero'); if (h && Object.prototype.hasOwnProperty.call(S.HEROES, h)) hero = h; } catch (e) { /* private browsing */ }
   /* The team screen, before every match: one hero and three frogs. `slot` is the place being filled (0 the hero, 1 to 3 the
-     frogs), `after` what the big button does once the team is ready. Only one frog exists so far, so two places are locked. */
+     frogs), `after` what the big button does once the team is ready. Only two frogs exist so far, so one place is locked. */
   const team = [hero, ...Object.keys(S.FROGS)].slice(0, 4); let slot = 0, after = null;
-  const teamPic = i => i ? UpgradeArt.whole() : HeroArt.whole(team[0], 1), teamName = i => S.defOf(team[i]).name;
+  const teamPic = i => i ? UpgradeArt.wholeOf(team[i]) : HeroArt.whole(team[0], 1), teamName = i => S.defOf(team[i]).name;
   function teamSheet() {
     const id = team[slot], D = S.defOf(id); $('heroBig').src = slot ? frogBig(id) : heroPic(id); text($('heroName'), D.name); text($('heroInfo'), D.info); $('heroCost').innerHTML = COIN + D.cost;
-    $('heroAble').className = slot ? 'three' : ''; $('heroAble').innerHTML = slot ? D.paths.map((p, i) => `<div class="able open p${i}"><img alt="" src="${UpgradeArt.scene(i, 4)}"><div><b>${PATHS[i][0]}</b>${iButton('p', id, i, PATHS[i][0])}</div><em>${p.length} upgrades</em></div>`).join('')
+    $('heroAble').className = slot ? 'three' : ''; $('heroAble').innerHTML = slot ? D.paths.map((p, i) => `<div class="able open p${i}"><img alt="" src="${UpgradeArt.scene(i, 4, id)}"><div><b>${pathName(id, i)}</b>${iButton('p', id, i, pathName(id, i))}</div><em>${p.length} upgrades</em></div>`).join('')
       : D.abilities.map((q, i) => `<div class="able open"><img alt="" class="tile" src="${HeroArt.emblem(id, q.id)}"><div><b>${q.name}</b>${iButton('a', id, i, q.name)}</div><em>Level ${q.level}</em></div>`).join('');
-    text($('teamRule'), slot ? 'Place as many as you like, and take two of the three upgrade paths on each.' : 'One hero each match. He gains a level by himself as the rounds go by, up to 20.');
-    const choice = slot ? Object.keys(S.FROGS).map(k => [k, S.FROGS[k].name, UpgradeArt.portrait(PLAIN)]) : Object.keys(S.HEROES).map(k => [k, S.HEROES[k].name, HeroArt.portrait(k, 1)]), soon = slot ? [['Dart Frog', 2], ['Mud Toad', 0], ['Ice Frog', 1]].map(([name, p]) => ({ name, pic: UpgradeArt.portrait([0, 1, 2].map(i => i === p ? 5 : 0)) })) : HeroArt.next;
+    text($('teamRule'), slot ? `Place ${D.limit ? `up to ${D.limit}` : 'as many as you like'}, and take two of the three upgrade paths on each.` : 'One hero each match. He gains a level by himself as the rounds go by, up to 20.');
+    const choice = slot ? Object.keys(S.FROGS).map(k => [k, S.FROGS[k].name, UpgradeArt.portraitOf(k)]) : Object.keys(S.HEROES).map(k => [k, S.HEROES[k].name, HeroArt.portrait(k, 1)]), soon = slot ? [['Dart Frog', 2], ['Mud Toad', 0], ['Ice Frog', 1]].slice(0, 4 - Object.keys(S.FROGS).length).map(([name, p]) => ({ name, pic: UpgradeArt.portrait([0, 1, 2].map(i => i === p ? 5 : 0)) })) : HeroArt.next;
     $('heroRow').setAttribute('aria-label', slot ? 'Frogs' : 'Heroes'); $('heroRow').innerHTML = choice.map(([k, name, pic]) => `<button role="radio" aria-checked="${k === id}" data-pick="${k}"><img alt="" src="${pic}"><span>${name}</span></button>`).join('') + soon.map(q => `<div class="soon"><img alt="" src="${q.pic}"><span>${q.name}</span><em>Soon</em></div>`).join('');
     $('slots').innerHTML = [0, 1, 2, 3].map(i => team[i] ? `<button data-slot="${i}" class="${i ? '' : 'h'}" aria-pressed="${i === slot}" aria-label="${i ? 'Frog' : 'Hero'}: ${teamName(i)}"><img alt="" src="${teamPic(i)}"><small>${i ? 'Frog ' + i : 'Hero'}</small></button>` : `<div class="empty" title="More frogs are coming">${LOCK}<small>Frog ${i}</small></div>`).join('');
   }
-  const frogBigs = {}, frogBig = k => frogBigs[k] || (frogBigs[k] = k === 'tongue' ? UpgradeArt.whole() : picture(turned(frogModel(k), .25), 640));
+  const frogBigs = {}, frogBig = k => frogBigs[k] || (frogBigs[k] = UpgradeArt.wholeOf(k));
   function openTeam(word, icon, then) { slot = 0; after = then; text($('takeWord'), word); $('takeIcon').setAttribute('href', '#i-' + icon); teamSheet(); $('heroes').hidden = false; }
   function heroShown() { hero = team[0]; $('heroStand').src = heroPic(hero); $('lobHero').src = HeroArt.portrait(hero, 1); }
   $('slots').onclick = e => { const b = e.target.closest('[data-slot]'); if (b) { slot = +b.dataset.slot; teamSheet(); $('slots').querySelector(`[data-slot="${slot}"]`).focus({ preventScroll: true }); } };
-  $('heroRow').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) { team[slot] = b.dataset.pick; teamSheet(); } };
+  $('heroRow').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) { const was = team.indexOf(b.dataset.pick); if (was >= 0) team[was] = team[slot]; team[slot] = b.dataset.pick; teamSheet(); } };
   const keepTeam = () => { heroShown(); try { localStorage.setItem('frogs-vs-bugs-hero', hero); } catch (e) { /* full */ } $('heroes').hidden = true; };
   $('heroTake').onclick = () => { keepTeam(); if (after) after(); }; $('heroBack').onclick = keepTeam; heroShown();
   $('lobHeroPick').onclick = () => { if (!$('on-pick').hidden) openTeam('Done', 'swords', null); };
@@ -898,7 +944,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
       if (online && !Net.ready()) { clock = S.DT * .999; stalled += dt; break; }
       clock -= S.DT; stalled = 0; let mine = false;
       if (online) mine = Net.run(game); else { bots.forEach((b, s) => b && b(game, s)); S.step(game); }
-      if (playing) { if (show && game.payT > lastPay) { const f = $('paid'); text(f, '+' + game.sides[ME].income); snd('pay'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } lastPay = game.payT; }
+      if (playing) { if (show && game.payT > lastPay) { const f = $('paid'); { const q = game.sides[ME]; text(f, '+' + (q.debt > 0 ? Math.ceil(q.income / 2) : q.income)); } snd('pay'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } lastPay = game.payT; }
       const evs = game.events; game.events = []; for (const ev of evs) if (show || ev.e === 'end') handle(ev);
       if (mine && running) { const b = booked; booked = null; if (selected) { if (b) done(...b); else buildPanel(); } updateHud(); }
     }
@@ -926,5 +972,5 @@ setTimeout(function () {                    // a moment later, so the loading sc
     }
   }
   start(null); requestAnimationFrame(frame); $('loading').remove();
-  window.__game = { heroPic: (n, turn, px, team) => { const m = heroModel('croaks', n, team), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, get me() { return ME; },  pic: tiers => frogPic('tongue', tiers), antPic: (n, turn, px) => bugPic('red', turn, px, n), get state() { return game; }, get info() { return renderer.info; }, get quality() { return quality; }, screen(x, z) { const v = new T.Vector3(wx(ME, x), 0, wz(z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+  window.__game = { heroPic: (n, turn, px, team) => { const m = heroModel('croaks', n, team), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, get me() { return ME; },  pic: tiers => frogPic('tongue', tiers), farmPic: (tiers, px) => picture(frogModel('farmer', tiers), px || 400), antPic: (n, turn, px) => bugPic('red', turn, px, n), get state() { return game; }, get info() { return renderer.info; }, get quality() { return quality; }, screen(x, z) { const v = new T.Vector3(wx(ME, x), 0, wz(z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
 }, 30);

@@ -13,8 +13,8 @@
   const WAVE_TIME = 7;
 
   // Characters in the game right now. The others are still defined below, just switched off:
-  // add a name here to bring one back (frogs: tongue, dart, toad, ice; bugs: red, blue, green, wasp, snail, beetle).
-  const ENABLED = { frogs: ['tongue'], bugs: ['red'] };
+  // add a name here to bring one back (frogs: tongue, farmer, dart, toad, ice; bugs: red, blue, green, wasp, snail, beetle).
+  const ENABLED = { frogs: ['tongue', 'farmer'], bugs: ['red'] };
 
   /* Maps. Positions are on one player's field; the other player's is a mirror image.
      path: corners, rounded off by `bend`. trees and props block building, water does not. */
@@ -112,6 +112,26 @@
           { cost: 600, name: 'Harpoon tongue', info: 'Long reach and big damage', add: { range: .7, dmg: 4 } },
           { cost: 2200, name: 'Bullseye', info: 'Every 4th lick hits 4x harder', add: { dmg: 6 }, mul: { rate: .7 }, set: { crit: 4, critBy: 4 } },
           { cost: 13000, name: 'Bug hunter', info: 'Enormous damage and reach', add: { dmg: 28, range: 1 }, mul: { rate: .7 }, set: { crit: 3 } }]] },
+    /* The Farmer works like the Banana Farm: he never fights, he grows gold lilies that have to be picked up before they wilt.
+       grows a round, worth each, lasts in seconds. The first two tiers of each path cost and give what theirs do; the later ones
+       are toned down, because a match here is 100 rounds long. foot: his size on the ground. limit: how many a player can own. */
+    farmer: { name: 'Farmer Frog', color: 0xffc12e, info: 'Grows gold lilies: pick them up for cash', cost: 1000, foot: .98, limit: 2,
+      base: { grows: 3, worth: 40, lasts: 15, range: 1.7, resale: .7 }, paths: [
+        [{ cost: 550, name: 'More lilies', info: 'Grows 2 more lilies every round', add: { grows: 2 } },
+          { cost: 550, name: 'Full pond', info: 'Grows 2 more lilies again', add: { grows: 2 } },
+          { cost: 2750, name: 'Lily plantation', info: 'Two ponds: 16 lilies every round', set: { grows: 12 } },
+          { cost: 8500, name: 'Greenhouse', info: 'Grows 5 big crates worth $260 each', set: { grows: 1, worth: 260, crate: 1 } },
+          { cost: 24000, name: 'Golden dome', info: 'His crates are worth $560 each', set: { worth: 560 } }],
+        [{ cost: 200, name: 'Long bloom', info: 'Lilies last twice as long', add: { lasts: 15 } },
+          { cost: 700, name: 'Rich lilies', info: 'Everything he grows is worth 25% more', mul: { worth: 1.25 } },
+          { cost: 3300, name: 'Lily bank', info: 'Saves it all up and adds 15% every round. Empty it when you like', set: { bank: 5000, extra: 250 } },
+          { cost: 6000, name: 'Big loan', info: 'Ability: $6,000 now, paid back out of half your income', set: { bank: 8000, extra: 450, ability: { name: 'Big loan', loan: 6000, debt: 1, wait: 90 } } },
+          { cost: 20000, name: 'Golden vault', info: 'The money is a gift now, and the bank holds twice as much', set: { bank: 16000, extra: 900, ability: { name: 'Golden gift', loan: 6000, wait: 60 } } }],
+        [{ cost: 400, name: 'Good soil', info: 'His other two paths cost 20% less', set: { cheaper: .8 } },
+          { cost: 240, name: 'Second harvest', info: 'Wilted lilies still pay half, and he sells for more', set: { salvage: .5 }, add: { resale: .1 } },
+          { cost: 2800, name: 'Market stall', info: 'Sells 14 lilies a round for you, no picking up', set: { grows: 14, market: 1 } },
+          { cost: 7500, name: 'Grand market', info: 'Every sale brings in twice as much', set: { worth: 85 } },
+          { cost: 21000, name: 'Frog exchange', info: 'Pays a $1,600 bonus after every round', set: { bonus: 1600 } }]] },
     dart: { name: 'Dart Frog', color: 0x2f7df0, info: 'Long range, darts pierce', levels: [
       { cost: 320, rate: 1.1, range: 5.2, dmg: 1, pierce: 3, shots: 1 },
       { cost: 260, name: 'Sharp darts', pierce: 6, rate: .95 },
@@ -182,10 +202,35 @@
     const t = f.tiers, next = (FROGS[f.type].paths[path] || [])[t[path]], others = t.filter((_, i) => i !== path);
     if (!next) return { why: 'max' };
     if (!t[path] && others.filter(n => n > 0).length > 1 || t[path] >= 2 && others.some(n => n > 2)) return { why: 'closed' };
+    const less = f.st.cheaper && path < 2 ? Math.round(next.cost * f.st.cheaper / 5) * 5 : 0;
     if (t[path] === 4 && g.sides[s].frogs.some(q => q !== f && q.type === f.type && q.tiers[path] === 5)) return { why: 'taken' };
-    return { next };
+    return { next: less ? Object.assign({}, next, { cost: less }) : next };
   }
-  const sellFor = f => Math.floor(f.spent * .7);
+  const sellFor = f => Math.floor(f.spent * (f.st.resale || .7));
+  const sizeOf = type => { const d = defOf(type); return d && d.foot || FROG_R; }, full = (side, type) => { const n = defOf(type).limit; return !!n && side.frogs.filter(f => f.type === type).length >= n; };
+  /* Farming. Lilies come up over the first GROW_TIME seconds of a round and lie around the farm until they are picked up or wilt.
+     gain() is for income of every kind: while there is a debt, half of it goes there. */
+  const GROW_TIME = 10, INTEREST = .15, AROUND = [[.2, 1.5], [-1.4, .7], [1.45, .6], [-.7, 1.55], [1.1, 1.35], [-1.6, -.3], [1.65, -.35], [-1.25, 1.3], [.7, 1.75], [-.25, 1.85], [1.75, .2], [-1.8, .3]];
+  function gain(side, n) { const back = side.debt > 0 ? Math.min(side.debt, Math.floor(n / 2)) : 0; side.debt -= back; side.cash += n - back; }
+  function earn(g, s, f, n, x, z, how) { gain(g.sides[s], n); f.earned += n; g.events.push({ e: 'earn', s, id: f.id, x, z, n, how }); }
+  function empty(g, s, f) { const n = f.bank; f.bank = 0; if (n > 0) earn(g, s, f, n, f.x, f.z, 'bank'); }
+  function grow(g, s, f) {
+    const side = g.sides[s], st = f.st; if (f.crop <= 0 || (f.cd -= DT) > 0) return;
+    const n = Math.floor(st.worth); f.crop--; f.cd += GROW_TIME / st.grows;
+    if (st.bank) { f.bank = Math.min(st.bank, f.bank + n); if (f.bank >= st.bank && st.salvage) empty(g, s, f); }
+    else if (st.market) earn(g, s, f, n, f.x, f.z, 'market');
+    else { const p = AROUND[f.grown++ % AROUND.length], x = Math.max(.4, Math.min(FIELD.w - .4, f.x + p[0])), z = Math.max(.4, Math.min(FIELD.d - .4, f.z + p[1])); side.lilies.push({ id: g.nextId++, by: f.id, x, z, fx: f.x, fz: f.z, n, t: st.lasts, life: st.lasts, crate: st.crate || 0, half: st.salvage || 0 }); g.events.push({ e: 'grow', s, id: f.id, x: f.x, z: f.z }); }
+  }
+  // a lily picked up, or the half that a wilted one still brings
+  function pick(g, s, q, share, how) { const side = g.sides[s], n = Math.floor(q.n * share), f = side.frogs.find(f => f.id === q.by); q.gone = true; if (f) f.earned += n; gain(side, n); g.events.push({ e: 'earn', s, id: q.id, x: q.x, z: q.z, n, how }); }
+  // between two rounds: the bank's interest, the exchange's bonus, and a new crop
+  function harvest(g, s) {
+    for (const f of g.sides[s].frogs) if (f.st.grows) {
+      const st = f.st; if (g.round && st.bank) { f.bank = Math.min(st.bank, Math.floor((f.bank + st.extra) * (1 + INTEREST))); if (f.bank >= st.bank && st.salvage) empty(g, s, f); }
+      if (g.round && st.bonus) earn(g, s, f, st.bonus, f.x, f.z, 'bonus');
+      f.crop += st.grows; f.cd = Math.max(f.cd, .6);
+    }
+  }
   const AIMS = ['First', 'Last', 'Close', 'Strong'];
 
   // Sends: bugs you pay to put on the other player's track. They raise your income for good.
@@ -226,15 +271,16 @@
   }
 
   function createGame(mapIndex, heroes) {
-    const side = s => ({ hero: { type: heroes && heroes[s] || 'croaks', got: 0, wait: [0, 0], run: null }, cash: START_CASH, income: START_INCOME, lives: START_LIVES, frogs: [], bugs: [], shots: [], spawns: [], sends: [], sendT: 0, frogBoosts: BOOSTS, bugBoosts: BOOSTS, frogBoostT: 0, bugBoostT: 0, frogBoostW: FIRST_WAIT, bugBoostW: 0, clearT: 0, popped: 0, sent: 0 });
+    const side = s => ({ hero: { type: heroes && heroes[s] || 'croaks', got: 0, wait: [0, 0], run: null }, cash: START_CASH, income: START_INCOME, lives: START_LIVES, frogs: [], lilies: [], debt: 0, bugs: [], shots: [], spawns: [], sends: [], sendT: 0, frogBoosts: BOOSTS, bugBoosts: BOOSTS, frogBoostT: 0, bugBoostT: 0, frogBoostW: FIRST_WAIT, bugBoostW: 0, clearT: 0, popped: 0, sent: 0 });
     return { map: MAPS[mapIndex || 0], t: 0, round: 0, roundT: 6, since: 0, sudden: false, payT: PAY_EVERY, sides: [side(0), side(1)], winner: null, nextId: 1, events: [] };
   }
 
-  function canPlace(g, s, x, z) {
-    if (x < FROG_R || z < FROG_R || x > FIELD.w - FROG_R || z > FIELD.d - FROG_R) return false;
-    for (const p of g.map.track.pts) if (far(p[0] - x, p[1] - z) < PATH_HALF + FROG_R * .8) return false;
-    if (g.map.blocks.some(b => far(b[0] - x, b[1] - z) < b[2] + FROG_R * .5)) return false;
-    return !g.sides[s].frogs.some(f => far(f.x - x, f.z - z) < FROG_R * 2);
+  function canPlace(g, s, x, z, type) {
+    const R = type ? sizeOf(type) : FROG_R;
+    if (x < R || z < R || x > FIELD.w - R || z > FIELD.d - R) return false;
+    for (const p of g.map.track.pts) if (far(p[0] - x, p[1] - z) < PATH_HALF + R * .8) return false;
+    if (g.map.blocks.some(b => far(b[0] - x, b[1] - z) < b[2] + R * .5)) return false;
+    return !g.sides[s].frogs.some(f => far(f.x - x, f.z - z) < R + sizeOf(f.type));
   }
 
   /* Every player action. allowed() says whether it could be done now (it also has to stand up to anything
@@ -243,12 +289,15 @@
     if (!g || g.winner !== null || !c) return false;
     const me = g.sides[s], frog = Number.isInteger(c.frog) && me.frogs.find(f => f.id === c.frog), own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
     switch (c.do) {
-      case 'place': return (own(FROGS, c.type) || own(HEROES, c.type) && me.hero.type === c.type && !heroOf(me)) && Number.isFinite(c.x) && Number.isFinite(c.z) && me.cash >= defOf(c.type).cost && canPlace(g, s, c.x, c.z);
+      case 'place': return (own(FROGS, c.type) || own(HEROES, c.type) && me.hero.type === c.type && !heroOf(me)) && Number.isFinite(c.x) && Number.isFinite(c.z) && me.cash >= defOf(c.type).cost && !full(me, c.type) && canPlace(g, s, c.x, c.z, c.type);
       case 'upgrade': { const p = c.path || 0; if (!frog || frog.level || !Number.isInteger(p) || p < 0 || p >= frog.tiers.length) return false; const next = upgradeOn(g, s, frog, p).next; return !!next && me.cash >= next.cost; }
-      case 'sell': case 'aim': return !!frog;
+      case 'sell': return !!frog;
+      case 'aim': return !!frog && !frog.st.grows;
+      case 'grab': return Array.isArray(c.ids) && c.ids.length < 60 && c.ids.some(id => me.lilies.some(q => q.id === id));
+      case 'empty': return !!frog && frog.bank > 0;
       case 'level': return !!frog && frog.level > 0 && frog.level < TOP_LEVEL && me.cash >= levelCost(me, frog);
       case 'camo': return !!frog && !!frog.st.sees;
-      case 'ability': if (frog && frog.level) { const q = Number.isInteger(c.n) && HEROES[frog.type].abilities[c.n]; return !!q && frog.level >= q.level && !(me.hero.wait[c.n] > 0) && !me.hero.run; } return !!frog && !!frog.st.ability && !(frog.wait > 0);
+      case 'ability': if (frog && frog.level) { const q = Number.isInteger(c.n) && HEROES[frog.type].abilities[c.n]; return !!q && frog.level >= q.level && !(me.hero.wait[c.n] > 0) && !me.hero.run; } return !!frog && !!frog.st.ability && !(frog.wait > 0) && !(frog.st.ability.debt && me.debt > 0);
       case 'send': { const d = SENDS.find(x => x.id === c.id); return !!d && g.round >= d.round && me.cash >= sendPrice(d, g.round).cost && me.sends.length < MAX_QUEUE; }
       case 'frogBoost': case 'bugBoost': return me[c.do + 's'] > 0 && !(me[c.do + 'W'] > 0);
       case 'quit': return true;
@@ -266,12 +315,16 @@
     } else if (c.do === 'camo') { frog.camo = !frog.camo;
     } else if (c.do === 'place') {
       const cost = FROGS[c.type].cost, tiers = FROGS[c.type].paths.map(() => 0), f = { id: g.nextId++, type: c.type, x: c.x, z: c.z, tiers, st: statsFor(c.type, tiers), cd: .5, spent: cost, aim: 0, licks: 0, pops: 0, wait: 0, rushT: 0, rush: null };
+      if (f.st.grows) Object.assign(f, { cd: 0, crop: 0, grown: 0, earned: 0, bank: 0 });
       me.cash -= cost; me.frogs.push(f); g.events.push({ e: 'place', s, id: f.id, x: f.x, z: f.z });
+    } else if (c.do === 'grab') { for (const q of me.lilies) if (c.ids.includes(q.id)) pick(g, s, q, 1, 'pick'); me.lilies = me.lilies.filter(q => !q.gone);
+    } else if (c.do === 'empty') { empty(g, s, frog);
     } else if (c.do === 'upgrade') {
       const p = c.path || 0, next = upgradeOn(g, s, frog, p).next;
       me.cash -= next.cost; frog.spent += next.cost; frog.tiers[p]++; frog.st = statsFor(frog.type, frog.tiers);
       g.events.push({ e: 'upgrade', s, id: frog.id, x: frog.x, z: frog.z });
     } else if (c.do === 'sell') {
+      if (frog.bank > 0) empty(g, s, frog);
       me.cash += sellFor(frog); me.frogs.splice(me.frogs.indexOf(frog), 1); if (frog.level) me.hero.run = null; g.events.push({ e: 'sell', s, id: frog.id, x: frog.x, z: frog.z });
     } else if (c.do === 'aim') {                                      // which bug to go for: the next choice, or the one before
       frog.aim = (frog.aim + (c.by === -1 ? AIMS.length - 1 : 1)) % AIMS.length;
@@ -279,6 +332,8 @@
       const q = HEROES[frog.type].abilities[c.n], now = q.at(frog.level); me.hero.wait[c.n] = now.wait; g.events.push({ e: q.id, s, id: frog.id, x: frog.x, z: frog.z });
       if (q.id === 'bash') for (const b of me.bugs.slice()) { if (b.dead || far(b.x - frog.x, b.z - frog.z) > now.near) continue; b.push = now.push; hurt(g, s, b, now.dmg, frog, true); }
       else me.hero.run = { lead: LEAP, d: g.map.track.length, back: 0, dmg: now.dmg, hit: [] };
+    } else if (c.do === 'ability' && frog.st.ability.loan) {
+      const q = frog.st.ability; frog.wait = q.wait; me.cash += q.loan; if (q.debt) me.debt = q.loan; g.events.push({ e: 'earn', s, id: frog.id, x: frog.x, z: frog.z, n: q.loan, how: 'loan' });
     } else if (c.do === 'ability') {
       const q = frog.st.ability, gap = f => far(f.x - frog.x, f.z - frog.z); frog.wait = q.wait;
       const near = me.frogs.filter(f => f !== frog && f.type === frog.type && Math.max(...f.tiers) < 4).sort((a, b) => gap(a) - gap(b) || a.id - b.id).slice(0, q.near);
@@ -367,6 +422,7 @@
   }
 
   function startRound(g) {
+    if (!g.sudden) for (const s of [0, 1]) harvest(g, s);
     if (g.round) g.sides.forEach((p, s) => { const f = heroOf(p); if (f) { p.hero.got += roundXp(g.round); levelUp(g, s, f); } });
     g.round++; g.since = 0;
     for (const p of g.sides) { p.clearT = 0; for (const [type, left, gap, mod, wait] of wave(g.round)) p.spawns.push({ type, left, gap, mod: mod || 0, t: wait || 0 }); }
@@ -384,7 +440,7 @@
   function step(g) {
     if (g.winner !== null) return;
     g.t += DT;
-    if ((g.payT -= DT) <= 0) { g.payT += PAY_EVERY; if (!g.sudden) for (const p of g.sides) p.cash += p.income; }
+    if ((g.payT -= DT) <= 0) { g.payT += PAY_EVERY; if (!g.sudden) for (const p of g.sides) gain(p, p.income); }
     if (!g.round) { if ((g.roundT -= DT) <= 0) startRound(g); }
     else if (!g.sudden && roundOver(g)) {
       const [a, b] = g.sides;
@@ -411,9 +467,12 @@
       side.hero.wait = side.hero.wait.map(w => Math.max(0, w - DT));
       for (const f of side.frogs) {
         if (f.level && side.hero.run) { charge(g, s, f); continue; }
+        if (f.st.grows) { f.wait = Math.max(0, f.wait - DT); if (!g.sudden) grow(g, s, f); continue; }
         f.wait = Math.max(0, f.wait - DT); f.rushT = Math.max(0, f.rushT - DT);
         if ((f.cd -= DT * (side.frogBoostT > 0 ? FROG_BOOST : 1) * (f.rushT > 0 ? f.rush.speed : 1)) <= 0) f.cd = fire(g, s, f) ? f.cd + f.st.rate : 0;   // carry the remainder, so small speed-ups count
       }
+      for (const q of side.lilies) if ((q.t -= DT) <= 0) { if (q.half && !g.sudden) pick(g, s, q, q.half, 'half'); q.gone = true; }
+      side.lilies = side.lilies.filter(q => !q.gone);
       for (const q of side.shots) {
         q.t += DT;
         if (q.kind === 'mud') {
@@ -449,6 +508,17 @@
   const MIXES = [[0, 2], [2, 0], [1, 2], [1, 0]];   // main and side path of each new frog: between them they see camo and break armour
   function createBot(skill, random) {
     const rnd = random || Math.random, plans = {}, from = Math.floor(rnd() * 4); let wait = 1, made = 0;
+    // the normal bot runs up to two farms: it buys when the front is quiet, and looks after what they earn
+    const plan = rnd() < .5 ? [0, 2] : [2, 0];
+    function farmer(g, s, danger) {
+      if (skill === 'easy' || !FROGS.farmer) return false; const me = g.sides[s], own = me.frogs.filter(f => f.st.grows);
+      for (const f of own) if (f.bank >= f.st.bank) command(g, s, { do: 'empty', frog: f.id });
+      const front = me.frogs.reduce((n, f) => n + (f.st.grows ? 0 : f.spent), 0), spent = own.reduce((n, f) => n + f.spent, 0);
+      if (danger || me.lives < 100 || g.round < 5 || g.round > 80 || front < 2000 || spent > front * .55) return false;
+      if (own.length < (g.round > 25 ? 2 : 1)) { if (me.cash < FROGS.farmer.cost) return rnd() < .5; const free = g.map.spots.filter(p => canPlace(g, s, p.x, p.z, 'farmer')).slice(-6), p = free[Math.floor(rnd() * free.length)]; return !!p && command(g, s, { do: 'place', type: 'farmer', x: p.x, z: p.z }); }
+      for (const f of own) for (const path of [plan[1], plan[0]]) { if (path === plan[1] && f.tiers[path] >= Math.min(2, f.tiers[plan[0]] + 1)) continue; const { next } = upgradeOn(g, s, f, path); if (next && me.cash >= next.cost * 1.1) return command(g, s, { do: 'upgrade', frog: f.id, path }); }
+      return false;
+    }
     return function (g, s) {
       if ((wait -= DT) > 0) return;
       wait = skill === 'easy' ? 2.4 : 1.1;
@@ -456,7 +526,9 @@
       const danger = me.bugs.some(b => b.d > g.map.track.length * .7);
       if (danger && skill !== 'easy' && me.lives < 120) command(g, s, { do: 'frogBoost' });
       if (skill !== 'easy' && me.sends.length >= 3) command(g, s, { do: 'bugBoost' });
-      for (const f of me.frogs) if (f.st.ability && !f.wait && (danger || me.bugs.length > 25)) command(g, s, { do: 'ability', frog: f.id });
+      const ripe = me.lilies.filter(q => q.life - q.t > 1).map(q => q.id).slice(0, 40); if (ripe.length) command(g, s, { do: 'grab', ids: ripe });
+      if (farmer(g, s, danger)) return;
+      for (const f of me.frogs) if (f.st.ability && !f.st.grows && !f.wait && (danger || me.bugs.length > 25)) command(g, s, { do: 'ability', frog: f.id });
       const hero = heroOf(me);
       if (hero && !me.hero.run) HEROES[hero.type].abilities.forEach((q, n) => { if (me.bugs.length > 5 && (danger || n && me.bugs.length > 18 || !n && me.bugs.filter(b => far(b.x - hero.x, b.z - hero.z) < 3).length > 5)) command(g, s, { do: 'ability', frog: hero.id, n }); });
       if (!hero && me.frogs.length > (skill === 'easy' ? 2 : 0) && me.cash >= HEROES[me.hero.type].cost) {
@@ -464,15 +536,15 @@
       }
       if (hero && skill !== 'easy' && rnd() < .12 && me.cash > levelCost(me, hero) * 2) command(g, s, { do: 'level', frog: hero.id });
       for (const f of me.frogs) if (f.st.sees && !f.camo && skill !== 'easy') command(g, s, { do: 'camo', frog: f.id });
-      const worth = me.frogs.reduce((n, f) => n + f.spent, 0), want = (skill === 'easy' ? .33 : .8) * (START_CASH + g.t / PAY_EVERY * (START_INCOME + me.income) / 2);
+      const mine = me.frogs.filter(f => !f.st.grows), worth = mine.reduce((n, f) => n + f.spent, 0), want = (skill === 'easy' ? .33 : .8) * (START_CASH + g.t / PAY_EVERY * (START_INCOME + me.income) / 2);
       if ((worth < want && rnd() > (skill === 'easy' ? .1 : .3)) || danger) {
         // every frog gets a main path and a side path; the least upgraded frog goes first, now and then the most upgraded
         const step = f => { const n = FROGS[f.type].paths.length, p = plans[f.id] || (plans[f.id] = n < 3 ? [0, 0] : MIXES[(from + made++) % MIXES.length]); return [p[1], p[0]].filter((q, i) => i || f.tiers[q] < Math.min(2, f.tiers[p[0]])).map(q => ({ f, path: q, next: upgradeOn(g, s, f, q).next })).find(q => q.next); };
         const total = f => f.tiers.reduce((a, b) => a + b, 0), order = rnd() < .5 ? 1 : -1;
-        const up = me.frogs.filter(f => !f.level).map(step).filter(q => q && q.next.cost <= me.cash).sort((a, b) => order * (total(a.f) - total(b.f)))[0];
-        if (up && (me.frogs.length >= 4 && rnd() < .6 || me.frogs.length >= 14)) { command(g, s, { do: 'upgrade', frog: up.f.id, path: up.path }); return; }
-        if (me.frogs.length >= 20 || me.frogs.length >= 9 && rnd() < .8 && !danger) return;   // saving up
-        const type = ORDER[me.frogs.length % ORDER.length];
+        const up = mine.filter(f => !f.level).map(step).filter(q => q && q.next.cost <= me.cash).sort((a, b) => order * (total(a.f) - total(b.f)))[0];
+        if (up && (mine.length >= 4 && rnd() < .6 || mine.length >= 14)) { command(g, s, { do: 'upgrade', frog: up.f.id, path: up.path }); return; }
+        if (mine.length >= 20 || mine.length >= 9 && rnd() < .8 && !danger) return;   // saving up
+        const type = ORDER[mine.length % ORDER.length];
         if (me.cash >= FROGS[type].cost) {
           const free = g.map.spots.filter(p => canPlace(g, s, p.x, p.z)).slice(0, 8), p = free[Math.floor(rnd() * free.length)];
           if (p) command(g, s, { do: 'place', type, x: p.x, z: p.z });
@@ -489,12 +561,12 @@
   function check(g) {
     let h = 7; const add = v => { h = (Math.imul(h, 31) + Math.floor(v * 1000)) | 0; };
     add(g.t); add(g.round); add(g.nextId); add(g.since); add(g.winner === null ? 9 : g.winner);
-    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); } for (const f of p.frogs) { add(f.id); add(f.pops); add(f.level || 0); for (const t of f.tiers) add(t); } }
+    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); } add(p.debt); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); for (const t of f.tiers) add(t); } }
     return h;
   }
   const save = g => JSON.stringify(Object.assign({}, g, { map: MAPS.indexOf(g.map), events: [] }));
   const load = text => { const g = JSON.parse(text); g.map = MAPS[g.map]; return g; };
 
-  const api = { CAMO, ARMOUR, CAMO_FROM, ARMOUR_FROM, BOTH_FROM, allowed, check, save, load, wave, ROUNDS, toughness, sendPrice, DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, HEROES, TOP_LEVEL, LEAP, CHARGE, HERO_NEEDS, roundXp, heroXp, heroOf, heroStats, levelCost, defOf, SENDS, MAX_QUEUE, BOOST_TIME, AIMS, pathAt, inWater, statsFor, upgradeOn, sellFor, createGame, canPlace, command, step, createBot };
+  const api = { CAMO, ARMOUR, CAMO_FROM, ARMOUR_FROM, BOTH_FROM, allowed, check, save, load, wave, ROUNDS, toughness, sendPrice, DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, HEROES, TOP_LEVEL, LEAP, CHARGE, HERO_NEEDS, roundXp, heroXp, heroOf, heroStats, levelCost, defOf, SENDS, MAX_QUEUE, BOOST_TIME, AIMS, pathAt, inWater, statsFor, upgradeOn, sellFor, sizeOf, full, INTEREST, createGame, canPlace, command, step, createBot };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
