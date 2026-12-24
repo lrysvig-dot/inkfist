@@ -192,12 +192,12 @@ function vox(f,kind){if(!AU.fvox||!acOK()||g.demo||!f||!f.ch)return;ensNB();if(V
 const KEYMAP={KeyA:[0,'left'],KeyD:[0,'right'],KeyW:[0,'up'],KeyS:[0,'down'],KeyF:[0,'p'],KeyG:[0,'s'],KeyT:[0,'t'],KeyJ:[1,'t'],Numpad3:[1,'t'],
  ArrowLeft:[1,'left'],ArrowRight:[1,'right'],ArrowUp:[1,'up'],ArrowDown:[1,'down'],KeyK:[1,'p'],KeyL:[1,'s'],Comma:[1,'p'],Period:[1,'s'],Numpad1:[1,'p'],Numpad2:[1,'s']};
 class Input{
- constructor(){this.h={};this.buf={};this.n={};this.hist=[]}
- press(b){if(b==='s'){const h=this.hist;let d2=-1,d1=-1;for(let i=h.length-1;i>=0&&simF-h[i][1]<=34;i--){if(h[i][0]==='down'){if(d2<0)d2=h[i][1];else{d1=h[i][1];break}}}this.sm=(d2>=0&&d1>=0&&simF-d2<=14&&d2-d1<=20)?simF:null}this.n[b]=this.got(b)?(this.n[b]||1)+1:1;this.buf[b]=simF;this.hist.push([b,simF]);if(this.hist.length>12)this.hist.shift()}
+ constructor(){this.h={};this.buf={};this.n={};this.hist=[];this.tl={left:[],right:[]}}
+ press(b){if(b==='s'){const h=this.hist;let d2=-1,d1=-1;for(let i=h.length-1;i>=0&&simF-h[i][1]<=34;i--){if(h[i][0]==='down'){if(d2<0)d2=h[i][1];else{d1=h[i][1];break}}}this.sm=(d2>=0&&d1>=0&&simF-d2<=14&&d2-d1<=20)?simF:null}this.n[b]=this.got(b)?(this.n[b]||1)+1:1;this.buf[b]=simF;this.hist.push([b,simF]);if(this.hist.length>12)this.hist.shift();const tl=this.tl[b];if(tl){tl.push(simF);if(tl.length>5)tl.shift()}}
  gotSuper(w=10){return this.sm!=null&&simF-this.sm<=w&&this.got('s',w)}
  got(b,w=10){return this.buf[b]!=null&&simF-this.buf[b]<=w}
  use(b){delete this.buf[b];delete this.n[b]}
- clear(){this.h={};this.buf={};this.hist=[];this.sm=null}
+ clear(){this.h={};this.buf={};this.hist=[];this.sm=null;this.tl={left:[],right:[]}}
 }
 const humanIn=[new Input(),new Input()],EMPTY=new Input();
 const KL=[{u:'W',l:'A',d:'S',r:'D',p:'F',s:'G',t:'T'},{u:'↑',l:'←',d:'↓',r:'→',p:'K',s:'L',t:'J'}];
@@ -1373,7 +1373,7 @@ class Fighter{
   if(this.dashCD>0||(this.air&&(this.airDashed||this.h<40||this.state==='air')))return 0;
   const h=I.hist,n=h.length;if(n<2)return 0;
   const a=h[n-2],b=h[n-1];
-  if(a[0]===b[0]&&(b[0]==='left'||b[0]==='right')&&b[1]-a[1]<=14&&simF-b[1]<=3&&b[1]!==this.usedTap){this.usedTap=b[1];return b[0]==='left'?-1:1}
+  if(a[0]===b[0]&&(b[0]==='left'||b[0]==='right')&&b[1]-a[1]<=14&&simF-b[1]<=3&&b[1]!==this.usedTap){const dr=b[0]==='left'?-1:1;this.usedTap=b[1];if(!this.air&&dr!==this.face&&simF<(this.bdOK||0))return 0;return dr}
   return 0;
  }
  dblDown(I){
@@ -1384,7 +1384,9 @@ class Fighter{
   this.state='dash';this.st=0;this.dashDir=dir;this.dashFwd=dir===this.face;this.dashCD=16;this.dashSp=0;
   if(this.air){this.airDashed=true;this.nograv=true;this.vy=0;pop(this.x,this.h+150,'AIR DASH','#7af0ff',14);sparks(this.x,this.h+80,'#7af0ff',6,6)}
   if(this.ch.id==='vesper'&&this.dashFwd&&!this.air){const o=g.f[this.side?0:1],gap=Math.abs(o.x-this.x);if(gap>190&&gap<540){this.dashSp=Math.min(44,(gap-110)/6.6);g.fx.push({type:'chainline',a:this,b:o,l:14,m:14});sfx('swing',.7);pop(this.x,this.h+150,'ZIP','#ff4f7b',14)}}
-  if(!this.dashFwd)this.inv=Math.max(this.inv,8);
+  this.dashK=1;this.dashRec=0;
+  if(!this.dashFwd&&this.air)this.inv=Math.max(this.inv,8);
+  else if(!this.dashFwd){if(simF-(this.bdT??-999)>100)this.bdN=0;this.bdN=(this.bdN||0)+1;this.bdT=simF;const i=Math.min(2,this.bdN-1);this.inv=Math.max(this.inv,[8,3,0][i]);this.dashK=[1,0.7,0.45][i];this.dashRec=[0,8,16][i];this.bdOK=simF+[34,62,92][i];if(this.bdN===3)pop(this.x,this.h+165,'WINDED','#bfb2d6',15)}
   ghost(this,12);dust(this.x,5);sfx('swing',.45);
  }
  special(d,carry){
@@ -1602,11 +1604,11 @@ class Fighter{
     if(this.flip>0){this.flip--;this.tgt=PO.jumpT.slice();this.tgt[9]=(20-this.flip)*18;k=0.6}
     break;
    case 'dash':{
-    const dur=this.dashFwd?16:14,u=Math.min(1,this.st/dur),sp=this.dashSp||(this.dashFwd?22:18);
+    const dur=this.dashFwd?16:14,u=Math.min(1,this.st/dur),sp=(this.dashSp||(this.dashFwd?22:18))*(this.dashK||1);
     this.vx=this.dashDir*sp*Math.pow(1-u,1.5);this.tgt=this.dashFwd?PO.dashF:PO.dashB;k=0.45;
     if(this.st%3===0)ghost(this,10);
     if(this.dashFwd&&this.st>=6){this.faceTo(o);if(this.tryAttack(o,d)){k=this.k;break}}
-    if(this.st>=dur){this.nograv=false;this.dashSp=0;this.faceTo(o);const Fk=(this.face>0)!==(this.revT>0)?'right':'left';if(!this.air&&this.dashFwd&&I.h[Fk]&&!I.h.down){this.state='run';this.st=0}else this.state=this.air?'jump':'idle';this.st=0}
+    if(this.st>=dur){this.nograv=false;this.dashSp=0;this.faceTo(o);const Fk=(this.face>0)!==(this.revT>0)?'right':'left';if(!this.air&&this.dashFwd&&I.h[Fk]&&!I.h.down){this.state='run';this.st=0}else if(!this.air&&this.dashRec){this.state='land';this.landT=this.dashRec;this.vx=0;dust(this.x,3)}else this.state=this.air?'jump':'idle';this.st=0}
     break}
    case 'run':{ // keep holding forward after a dash: run until you let go, then skid to a stop
     this.faceTo(o);const rv=this.revT>0,F=(this.face>0)!==rv?'right':'left',B=(this.face>0)!==rv?'left':'right';d.fwd=!!I.h[F];d.back=!!I.h[B];
@@ -3003,14 +3005,15 @@ function breakerBurst(f,o){ // spend 3/4 of a meter to burst out of a combo, onc
  for(const[r1,c,w2]of[[200,f.ch.glow,8],[130,'#ffffff',4]])PT({t:'ring',x:f.x,h:cy,r0:20,r1,c,w:w2,l:16,m:16,add:1});sparks(f.x,cy,f.ch.glow,16,12);
  pop(f.x,f.h+185,'BREAKER!',f.ch.glow,22);g.stop=Math.max(g.stop,8);g.flash=Math.max(g.flash,.35);g.shake=Math.max(g.shake,10);sfx('boom',.6);sfx('wind',.6);
 }
-// ---- perfect block: tap away just before the hit lands. A fresh tap only: hammering the key locks you out ----
-const PBW=8,PBLOCK=22;
+// ---- perfect block: tap away just before the hit lands. It has to be a read: another tap away in the last 36 frames spoils it,
+// and someone who keeps tapping has to stop for 80. Taps from before your last perfect block are forgiven ----
+const PBW=8,PBLOCK=36,PBSPAM=80;
 function perfBlock(def,dir){if(g.ph!=='fight')return false;if(DBG.pb)return Math.random()<DBG.pb;const ai=g.ai&&g.ai[def.side];
- if(ai||g.demo)return Math.random()<(ai instanceof AITry?0.2:ai?ai.lvl*0.06:0.03);
- const k=dir>0?'right':'left',L=(def.inp&&def.inp.hist)||[];let last=-1,prev=-1;for(let i=L.length-1;i>=0;i--)if(L[i][0]===k){if(last<0)last=L[i][1];else{prev=L[i][1];break}}
- return last>=0&&simF-last<=PBW&&(prev<0||last-prev>PBLOCK)}
+ if(ai||g.demo)return simF-(def.pbS??-999)>50&&Math.random()<(ai instanceof AITry?0.2:ai?ai.lvl*0.06:0.03);
+ const L=((def.inp&&def.inp.tl)||{})[dir>0?'right':'left']||[],n=L.length;if(!n||simF-L[n-1]>PBW)return false;
+ const last=L[n-1],old=L.slice(0,-1).filter(t=>t>(def.pbS??-999));if(!old.length)return true;const gap=last-old[old.length-1];return gap>(old.filter(t=>last-t<150).length>=2?PBSPAM:PBLOCK)}
 function perfHit(att,def,dir,isProj,at){
- def.state='idle';def.st=0;def.stun=0;def.vx=0;def.move=null;def.active=false;def.counter=false;def.guard=Math.min(100,(def.guard??100)+20);def.gLast=simF;def.meter=Math.min(1000,def.meter+90);def.pbT=T;
+ def.state='idle';def.st=0;def.stun=0;def.vx=0;def.move=null;def.active=false;def.counter=false;def.guard=Math.min(100,(def.guard??100)+20);def.gLast=simF;def.meter=Math.min(1000,def.meter+90);def.pbT=T;def.pbS=simF;
  // a melee attacker is left wide open; supers and projectiles are only stopped
  const open=!isProj&&att.state==='attack'&&!(att.move&&att.move.lvl>=4);
  if(open){att.move=null;att.active=false;att.counter=false;att.combo=0;att.juggle=0;att.st=0;if(att.air){att.state='air';att.vy=Math.max(att.vy,5);att.vx=-dir*3}else{att.state='hit';att.stun=32;att.stun0=32;att.vx=-dir*1.6}}
@@ -7448,8 +7451,8 @@ function mlRows(ch){
  R.push({hd:'BASICS'});
  R.push(['Move / Jump / Crouch','{l}{r} {u} {d}','Walk, jump and crouch.']);
  R.push(['Block','hold back','Hold away from the foe. Crouch to block lows.']);
- R.push(['Perfect Block','tap back as it lands','Tap away just before a hit: no damage, and a close attacker is wide open.']);
- R.push(['Dash / Run','{l}{l}/{r}{r}','Double-tap a direction, also in the air. Keep holding forward to run.']);
+ R.push(['Perfect Block','tap back as it lands','One tap away just before a hit: no damage, and a close attacker is wide open. Repeated taps never count.']);
+ R.push(['Dash / Run','{l}{l}/{r}{r}','Double-tap a direction, also in the air. Hold forward to run. Back dashes in a row get weaker.']);
  R.push(['Combo Breaker','{p}+{s} while hit','From the 4th hit of a combo. Costs 3/4 of your meter, once per round: burst out and knock them back.']);
  R.push(['Air / Low attack','{u} {p}   {d}+{p}','Jump-in hits high; crouch attack hits low.']);
  {const M=(mlRows.c||(mlRows.c={}))[ch.id]||(mlRows.c[ch.id]=buildMoves(ch)),dd=DIRD[ch.id]||'';R.push({hd:'LAUNCHER'});
@@ -10077,8 +10080,8 @@ const TUT=[
  {t:'COMBO',tp:()=>'[ATTACK] four times without stopping',press:()=>`[${KL[0].p}] [${KL[0].p}] [${KL[0].p}] [${KL[0].p}] without stopping`,tip:'The fourth hit is your fighter’s own finisher. Every fighter has one.',goals:['LAND ALL FOUR HITS'],hit:(U,a)=>{if(a.move&&a.move===a.moves.cf)tutHit(U,0)}},
  {t:'BLOCK',press:a=>`hold [${tutB(a)}] away from him`,tip:'He attacks when you see the red mark. Add down to stop low attacks.',goals:['BLOCK','BLOCK','BLOCK'],block:U=>tutNext(U),
   tick:(U,a,d)=>{const I=d.inp,dx=a.x-d.x,ds=Math.abs(dx);if(!trFree(d)){U.w=0;return}if(ds>112){I.h[dx>0?'right':'left']=true;return}if(++U.w===38)pop(d.x,d.h+190,'!','#ff3b4f',34);if(U.w>=66){U.w=0;I.press('p')}}},
- {t:'PERFECT BLOCK',press:a=>`tap [${tutB(a)}] just as his hit lands`,tip:'Tap when the ring closes on you. It costs nothing and leaves him wide open.',goals:['PERFECT','PERFECT'],
-  block:(U,pb)=>{if(pb)tutNext(U);else pop(g.f[0].x,g.f[0].h+200,'TAP IT, LATER','#ffd166',15)},
+ {t:'PERFECT BLOCK',press:a=>`tap [${tutB(a)}] just as his hit lands`,tip:'One tap, when the ring closes on you. Tapping over and over never works.',goals:['PERFECT','PERFECT'],
+  block:(U,pb)=>{if(pb)tutNext(U);else{const L=g.f[0].inp.tl[g.f[0].face>0?'left':'right'],n=L.length;pop(g.f[0].x,g.f[0].h+200,n>1&&L[n-1]-L[n-2]<=PBSPAM?'JUST ONE TAP':'TAP IT, LATER','#ffd166',15)}},
   tick:(U,a,d)=>{const I=d.inp,dx=a.x-d.x,ds=Math.abs(dx);if(!trFree(d)){U.w=d.state==='attack'?U.w:0;return}if(ds>104){U.w=0;I.h[dx>0?'right':'left']=true;return}
    if(++U.w===20)g.fx.push({type:'tring',f:a,l:52,m:52});if(U.w>=66){U.w=0;I.press('p')}}},
  {t:'SPECIALS',press:a=>`[${KL[0].s}]     [${tutF(a)}]+[${KL[0].s}]     [${KL[0].d}]+[${KL[0].s}]`,tip:'One key, three moves: on its own, with forward, or with down.',goals:['SPECIAL','FORWARD','DOWN'],
