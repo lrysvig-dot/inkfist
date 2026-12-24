@@ -17,7 +17,7 @@
   const blend = (k, ...f) => (x, y, z) => f.reduce((m, q) => { const d = q(x, y, z); if (m === null) return d; const h = Math.max(0, k - Math.abs(m - d)) / k; return Math.min(m, d) - h * h * k / 4; }, null);
   const slope = (f, x, y, z) => { const e = .004; return V(f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)).normalize(); };
   function skin(f, lo, hi, step) {
-    lo = lo.map(q => q - step); hi = hi.map(q => q + step);   // a margin, so no shape is cut off at the box
+    step *= step < .07 ? 1.08 : 1.32; lo = lo.map(q => q - step); hi = hi.map(q => q + step);   // a margin, so no shape is cut off at the box
     const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / step) + 1), id = (i, j, k) => i + n[0] * (j + n[1] * k), val = new Float32Array(n[0] * n[1] * n[2]), at = new Int32Array(val.length).fill(-1), pos = [], nor = [], tri = [];
     for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) val[id(i, j, k)] = f(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step);
     // one point per cell the surface passes through
@@ -32,11 +32,11 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(tri); g.userData.smooth = true; return g;
   }
 
-  const ball = new T.SphereGeometry(1, 20, 14), box = new T.BoxGeometry(1, 1, 1), tiny = new T.SphereGeometry(1, 12, 8), up = V(0, 1, 0);
+  const ball = new T.SphereGeometry(1, 14, 10), box = new T.BoxGeometry(1, 1, 1), tiny = new T.SphereGeometry(1, 10, 5), up = V(0, 1, 0);
   const put = (g, geo, color, opt) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color })); if (opt && opt.s) m.scale.set(...opt.s); if (opt && opt.p) m.position.set(...opt.p); if (opt && opt.flat) m.userData.flat = true; if (opt && opt.edge !== undefined) m.userData.edge = opt.edge; g.add(m); return m; };
   // a painted mark lying on a surface: found by walking from `from` towards the solid
   const mark = (g, f, from, dir, rx, rz, color, lift) => { const p = V(...from), d = V(...dir).normalize(); for (let i = 0; i < 40; i++) p.addScaledVector(d, f(p.x, p.y, p.z) * .8); const n = slope(f, p.x, p.y, p.z), m = put(g, tiny, color, { s: [rx, lift || .022, rz], flat: true }); m.position.copy(p); m.quaternion.setFromUnitVectors(up, n); return m; };
-  const line = (g, f, pts, r, color) => { const c = pts.map(q => { const p = V(...q); for (let i = 0; i < 20; i++) p.addScaledVector(slope(f, p.x, p.y, p.z), -f(p.x, p.y, p.z)); return p; }); put(g, new T.TubeGeometry(new T.CatmullRomCurve3(c), 20, r, 6), color, { flat: true }); };
+  const line = (g, f, pts, r, color) => { const c = pts.map(q => { const p = V(...q); for (let i = 0; i < 20; i++) p.addScaledVector(slope(f, p.x, p.y, p.z), -f(p.x, p.y, p.z)); return p; }); put(g, new T.TubeGeometry(new T.CatmullRomCurve3(c), 14, r, 4), color, { flat: true }); };
 
   // one big round head, a small body mostly hidden under it, two fists in front, feet peeking out at the sides
   const torso = blend(.14, egg(0, .3, -.2, .4, .28, .4), egg(0, .34, .08, .32, .25, .26));
@@ -61,6 +61,7 @@
   const layerFn = skull;
   const front = (x, y, z) => .7 * (.2 - z + Math.max(0, y - .3) * .85 + Math.max(0, .2 - Math.abs(x)) * .9 - Math.max(0, .3 - y) * .4);                  // the lighter face, with a peak between the eyes
   const eyes = (x, y, z) => .285 - Math.min(Math.hypot(x + .36, y - .64, z - .22), Math.hypot(x - .36, y - .64, z - .22));                           // keeps hats clear of the eyes
+  const capShape = (x, y, z) => Math.max(z - .16 + Math.max(0, .3 - y) * .8, eyes(x, y, z), .16 - y);
 
   // the last tier of each path changes the whole frog
   const GRAND = [{ skin: 0x1f7d6b, dark: 0x145548, face: 0x8fd9ae, belly: 0xe8f2c0 }, { skin: 0xf2a516, dark: 0xc97c08, face: 0xffe27a, belly: 0xfff3c4 }, { skin: 0x5b3fb8, dark: 0x3d2788, face: 0xb79cff, belly: 0xe6dcff }];
@@ -94,7 +95,7 @@
       put(fork, box, 0x6b3a1c, { s: [.08, .08, .5], p: [0, 0, -.1] }); put(fork, box, shine, { s: [.44, .07, .1], p: [0, 0, .2] }); for (const x of [-.18, 0, .18]) put(fork, box, shine, { s: [.075, .07, .34], p: [x, 0, .4] });
     }
     // ---- head: dark crown, lighter face
-    const [face, crown] = once('head', () => slice(skin(skull, LO, HI, .07), front)); put(head, crown, c.skin); put(head, face, c.face, skinEdge);
+    const [face, crown] = once('head', () => slice(skin(skull, LO, HI, .08), front)); put(head, crown, c.skin); put(head, face, c.face, skinEdge);
     for (const e of [-1, 1]) {
       const [ex, ey, ez] = PIVOT.lid[e < 0 ? 0 : 1], gaze = V(-e * .06, .66, .75).normalize(), side = V(1, 0, 0), high = gaze.clone().cross(side).normalize();
       put(head, ball, C === 5 ? 0xffe9f1 : 0xffffff, { s: [.235, .24, .235], p: [ex, ey, ez], edge: c.skin });
@@ -102,7 +103,7 @@
       dot(.092, -e * .045, -.035, .212, C === 5 ? 0xd3164b : 0x2b1608); dot(.034, -e * .045 - .03, .012, .238, 0xffffff);
       mark(head, skull, [e * .085, .32, 1.2], [0, 0, -1], .026, .034, ink);
       // the eyelid doubles as the brow: tilted towards the nose for a determined look
-      const L = new T.Group(), q = put(L, once('lid', () => new T.SphereGeometry(.276, 24, 8, 0, Math.PI * 2, 0, 1.22)), C >= 3 ? cap : A >= 3 ? iron : c.skin); q.rotation.set(-.8, 0, e * .36); lids.push(L);
+      const L = new T.Group(), q = put(L, once('lid', () => new T.SphereGeometry(.276, 18, 5, 0, Math.PI * 2, 0, 1.22)), C >= 3 ? cap : A >= 3 ? iron : c.skin); q.rotation.set(-.8, 0, e * .36); lids.push(L);
     }
     if (lv < 3) for (const [x, z, a] of [[0, -.08, .11], [-.2, -.22, .065], [.2, -.24, .075], [.02, -.34, .05]]) if (!lv || z > -.1 || z < -.3) mark(head, skull, [x, 1.3, z], [0, -1, 0], a, a * 1.1, c.dark);
     line(head, layerFn, [[-.5, .24, .5], [-.3, .13, .66], [0, .09, .74], [.3, .13, .66], [.5, .24, .5]], .021, ink);
@@ -110,7 +111,6 @@
     const [, jy, jz] = PIVOT.jaw; put(jaw, ball, c.belly, { s: [.5, .16, .46], p: [0, .1 - jy, .2 - jz], edge: c.skin }); put(jaw, ball, 0x8d1f3a, { s: [.45, .1, .41], p: [0, .17 - jy, .21 - jz], flat: true }); put(jaw, ball, 0xff6f91, { s: [.22, .08, .31], p: [0, .21 - jy, .2 - jz], flat: true });
 
     // ---- headgear
-    const capShape = (x, y, z) => Math.max(z - .16 + Math.max(0, .3 - y) * .8, eyes(x, y, z), .16 - y);
     const ridge = (key, wide, color) => put(head, once(key, () => slice(skin((x, y, z) => skull(x, y, z) - .056, LO, HI, .075), (x, y, z) => Math.max(Math.abs(x) - wide, z - .13, .3 - y))[0]), color, { flat: true });
     if (lv && lv < 3) {
       const [col, edge] = BAND[main], wide = lv === 2 ? .13 : .1;
@@ -141,7 +141,7 @@
       wear(head, 'cap', .045, capShape, cap, C >= 4 ? 0x0c1428 : 0x3d1f0c); ridge('seam', .045, C === 5 ? 0xff3d6e : C === 4 ? 0x19c2d8 : 0xc98a4a);
       const rim = C === 5 ? 0xff3d6e : C === 4 ? 0x19c2d8 : gold;
       for (const e of [-1, 1]) {
-        const [ex, ey, ez] = PIVOT.lid[e < 0 ? 0 : 1], gaze = V(-e * .06, .66, .75).normalize(), t = put(head, once('ring', () => new T.TorusGeometry(.228, .062, 10, 28)), rim); t.position.set(ex, ey, ez).addScaledVector(gaze, .07); t.quaternion.setFromUnitVectors(V(0, 0, 1), gaze);
+        const [ex, ey, ez] = PIVOT.lid[e < 0 ? 0 : 1], gaze = V(-e * .06, .66, .75).normalize(), t = put(head, once('ring', () => new T.TorusGeometry(.228, .062, 6, 20)), rim); t.position.set(ex, ey, ez).addScaledVector(gaze, .07); t.quaternion.setFromUnitVectors(V(0, 0, 1), gaze);
         if (C >= 4) put(head, once('ear' + e, () => skin(limb([0, 0, 0], [e * .3, .1, -.3], .13, .025), [-.5, -.16, -.46], [.5, .28, .16], .055)), cap, { p: [e * .5, .5, -.2], s: C === 5 ? [1.4, 1.4, 1.4] : [1, 1, 1] });
       }
       put(head, box, C === 3 ? 0xd9941a : rim, { s: [.2, .07, .07], p: [0, .72, .33] });
@@ -149,5 +149,5 @@
     }
     return { body, head, jaw, lids };
   }
-  window.FrogArt = { parts, PIVOT, lead };
+  window.FrogArt = { parts, PIVOT, lead, tools: { egg, limb, blend, slope, skin, slice, put, mark, line, once, wear, torso, skull, eyes, capShape, LO, HI } };
 })();
