@@ -12,26 +12,50 @@
   // add a name here to bring one back (frogs: tongue, dart, toad, ice; bugs: red, blue, green, wasp, snail, beetle).
   const ENABLED = { frogs: ['tongue'], bugs: ['red'] };
 
-  const CORNERS = [[13.7, 3], [2.4, 3], [2.4, 7.6], [10.5, 7.6], [10.5, 12.2], [3.9, 12.2], [3.9, 17.4]];
-  const PATH = (function () {
-    const pts = [], r = 1.7;
+  /* Maps. Positions are on one player's field; the other player's is a mirror image.
+     path: corners, rounded off by `bend`. trees and props block building, water does not. */
+  const lap = (cx, cz, r, from, to) => { const out = []; for (let i = 0, n = 24 * Math.abs(to - from); i <= n; i++) { const a = (from + (to - from) * i / n) * 2 * Math.PI; out.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } return out; };
+  const MAPS = [
+    { id: 'pond', name: 'Lily Pond', info: 'Bugs circle the pond one and a half times', bend: .6,
+      path: [[13.7, 2.3], [10.6, 2.3], [8.6, 3.2]].concat(lap(6.5, 7.6, 3.9, -.25, -1.75), [[8.9, 12], [10.1, 13.4], [10.3, 15], [10.3, 17.4]]),
+      water: [[6.5, 7.6, 2.75, 2.65]],
+      trees: [[0, 0, 2.3], [4.4, -.5, 1.8], [0, 16.9, 2.7], [4.7, 17.2, 2], [13.4, 16.6, 1.6], [13.6, 10.4, 1.7], [-.3, 9.4, 1.2]],
+      props: [['rock', 12, 5.2, .75], ['stump', 2.1, 13.2, .7], ['reeds', 4.6, 6, .3], ['reeds', 8.6, 9.2, .3], ['mushroom', 7.6, 14.4, .5]] },
+    { id: 'bog', name: 'Autumn Bog', info: 'The path crosses itself in the middle', bend: 1.6,
+      path: [[13.7, 8.2], [2.4, 8.2], [2.4, 3], [7.6, 3], [7.6, 13], [2.6, 13], [2.6, 17.4]],
+      water: [[10.7, 12.2, 1.7, 1.35]],
+      trees: [[-.2, -.2, 1.9], [4.7, -.7, 1.9], [12.6, .2, 3], [13.2, 16.8, 2.9], [-.4, 10.8, 1.3], [8.4, 17.3, 2], [-.3, 16.6, 1.3]],
+      props: [['stump', 10.4, 5.4, .8], ['mushroom', 11.8, 6.2, .5], ['rock', 5.4, 15.4, .7], ['reeds', 11.9, 11.4, .3], ['mushroom', 9.4, 10.4, .5]] },
+    { id: 'marsh', name: 'Moonlit Marsh', info: 'A long spiral with the nest in the centre', bend: 1.5,
+      path: [[10.9, -.6], [10.9, 13.6], [2.2, 13.6], [2.2, 3.4], [7.4, 3.4], [7.4, 9.7], [4.8, 9.7], [4.8, 6.9]],
+      water: [[6.5, 11.65, 2.5, .85]],
+      trees: [[0, -.2, 2], [4.4, -.6, 2], [13.7, 5, 1.4], [13.6, 11, 1.3], [-.2, 17, 2.1], [6.6, 17.6, 2.2], [13.2, 17, 2.1], [-.6, 8.4, 1.1]],
+      props: [['rock', 8.2, 1.2, .7], ['mushroom', 9.2, 5.2, .5], ['mushroom', 3.9, 16, .5], ['stump', 10.1, 15.8, .7], ['reeds', 8.6, 11.5, .3]] }
+  ];
+  function tracePath(corners, bend) {
+    const pts = [];
     const line = (a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1)); for (let i = 0; i < n; i++) pts.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
-    let from = CORNERS[0];
-    for (let i = 1; i < CORNERS.length - 1; i++) {
-      const c = CORNERS[i], p = CORNERS[i - 1], n = CORNERS[i + 1];
-      const toward = q => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]); return [c[0] + (q[0] - c[0]) / l * r, c[1] + (q[1] - c[1]) / l * r]; };
-      const a = toward(p), b = toward(n);
+    let from = corners[0];
+    for (let i = 1; i < corners.length - 1; i++) {
+      const c = corners[i], p = corners[i - 1], n = corners[i + 1];
+      const toward = q => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]), k = Math.min(bend, l / 2) / l; return [c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k]; };
+      const a = toward(p), b = toward(n), m = Math.max(3, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .1));
       line(from, a);
-      for (let k = 0; k < 24; k++) { const t = k / 24, u = 1 - t; pts.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); }
+      for (let k = 0; k < m; k++) { const t = k / m, u = 1 - t; pts.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); }
       from = b;
     }
-    line(from, CORNERS[CORNERS.length - 1]); pts.push(CORNERS[CORNERS.length - 1]);
+    line(from, corners[corners.length - 1]); pts.push(corners[corners.length - 1]);
     const dist = [0];
     for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     return { pts, dist, length: dist[dist.length - 1] };
-  })();
-  function pathAt(d) {
-    const { pts, dist, length } = PATH;
+  }
+  for (const m of MAPS) {
+    m.track = tracePath(m.path, m.bend);
+    m.blocks = m.trees.map(t => [t[0], t[1], t[2] * .8]).concat(m.props.filter(q => q[0] !== 'reeds').map(q => [q[1], q[2], q[3]]));
+    const end = m.track.pts[m.track.pts.length - 1]; m.nest = [end[0], Math.min(end[1], 15.9)]; m.blocks.push([m.nest[0], m.nest[1], 1.2]);
+  }
+  function pathAt(map, d) {
+    const { pts, dist, length } = map.track;
     if (d <= 0) return pts[0]; if (d >= length) return pts[pts.length - 1];
     let lo = 0, hi = dist.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dist[m] <= d) lo = m; else hi = m; }
@@ -100,14 +124,15 @@
     return [['beetle', Math.max(1, Math.floor((r - 9) / 2)), 3], ['snail', r - 5, .9], ['wasp', r * 2, .3]];
   }
 
-  function createGame() {
+  function createGame(mapIndex) {
     const side = () => ({ cash: START_CASH, income: START_INCOME, lives: START_LIVES, frogs: [], bugs: [], shots: [], spawns: [], sends: [], sendT: 0, frogBoosts: BOOSTS, bugBoosts: BOOSTS, frogBoostT: 0, bugBoostT: 0, popped: 0, sent: 0 });
-    return { t: 0, round: 0, roundT: 6, payT: PAY_EVERY, sides: [side(), side()], winner: null, nextId: 1, events: [] };
+    return { map: MAPS[mapIndex || 0], t: 0, round: 0, roundT: 6, payT: PAY_EVERY, sides: [side(), side()], winner: null, nextId: 1, events: [] };
   }
 
   function canPlace(g, s, x, z) {
     if (x < FROG_R || z < FROG_R || x > FIELD.w - FROG_R || z > FIELD.d - FROG_R) return false;
-    for (const p of PATH.pts) if (Math.hypot(p[0] - x, p[1] - z) < PATH_HALF + FROG_R * .8) return false;
+    for (const p of g.map.track.pts) if (Math.hypot(p[0] - x, p[1] - z) < PATH_HALF + FROG_R * .8) return false;
+    if (g.map.blocks.some(b => Math.hypot(b[0] - x, b[1] - z) < b[2] + FROG_R * .5)) return false;
     return !g.sides[s].frogs.some(f => Math.hypot(f.x - x, f.z - z) < FROG_R * 2);
   }
 
@@ -149,7 +174,7 @@
   }
 
   function addBug(g, side, type, d) {
-    const k = toughness(g.round), b = BUGS[type], p = pathAt(d);
+    const k = toughness(g.round), b = BUGS[type], p = pathAt(g.map, d);
     side.bugs.push({ id: g.nextId++, type, d, x: p[0], z: p[1], hp: Math.ceil(b.hp * k), speed: b.speed * Math.min(1.8, 1 + Math.max(0, g.round - HARD_FROM) * .06), v: b.speed, slow: 1, slowT: 0 });
   }
   // Extra damage carries on into the next shell.
@@ -181,10 +206,10 @@
     if (f.type === 'ice') {
       for (const t of near) { t.slow = Math.min(st.slow, t.slowT > 0 ? t.slow : 1); t.slowT = st.slowFor; if (st.dmg) hurt(g, s, t, st.dmg); }
     } else if (f.type === 'toad') {
-      const T = .55, aim = pathAt(b.d + b.v * T);
+      const T = .55, aim = pathAt(g.map, b.d + b.v * T);
       side.shots.push({ id: g.nextId++, kind: 'mud', sx: f.x, sz: f.z, tx: aim[0], tz: aim[1], x: f.x, z: f.z, t: 0, T, dmg: st.dmg, splash: st.splash });
     } else {
-      const V = 13, aim = pathAt(b.d + b.v * Math.hypot(b.x - f.x, b.z - f.z) / V);
+      const V = 13, aim = pathAt(g.map, b.d + b.v * Math.hypot(b.x - f.x, b.z - f.z) / V);
       const a = Math.atan2(aim[1] - f.z, aim[0] - f.x);
       for (let i = 0; i < st.shots; i++) {
         const q = a + (i - (st.shots - 1) / 2) * .22;
@@ -216,8 +241,8 @@
         if (b.slowT > 0) b.slowT -= DT;
         b.v = b.speed * (b.slowT > 0 ? b.slow : 1) * (b.sent && foe.bugBoostT > 0 ? BUG_BOOST : 1);   // speed right now
         b.d += b.v * DT;
-        const p = pathAt(b.d); b.x = p[0]; b.z = p[1];
-        if (b.d >= PATH.length) { b.dead = true; side.lives = Math.max(0, side.lives - BUGS[b.type].leak); g.events.push({ e: 'leak', s }); }
+        const p = pathAt(g.map, b.d); b.x = p[0]; b.z = p[1];
+        if (b.d >= g.map.track.length) { b.dead = true; side.lives = Math.max(0, side.lives - BUGS[b.type].leak); g.events.push({ e: 'leak', s }); }
       }
       for (const f of side.frogs) if ((f.cd -= DT * (side.frogBoostT > 0 ? FROG_BOOST : 1)) <= 0) f.cd = fire(g, s, f) ? f.st.rate : 0;
       for (const q of side.shots) {
@@ -243,14 +268,13 @@
   }
 
   /* Practice opponent. Plays through command() just like a person. */
-  const SPOTS = (function () {
-    const out = [];
+  for (const m of MAPS) {
+    m.spots = [];
     for (let x = 1; x <= 12; x += .7) for (let z = 1; z <= 15.6; z += .7) {
-      if (!canPlace({ sides: [{ frogs: [] }] }, 0, x, z)) continue;
-      out.push({ x, z, cover: PATH.pts.filter(p => Math.hypot(p[0] - x, p[1] - z) < 2.9).length });
+      if (canPlace({ map: m, sides: [{ frogs: [] }] }, 0, x, z)) m.spots.push({ x, z, cover: m.track.pts.filter(p => Math.hypot(p[0] - x, p[1] - z) < 2.9).length });
     }
-    return out.sort((a, b) => b.cover - a.cover);
-  })();
+    m.spots.sort((a, b) => b.cover - a.cover);
+  }
   const ORDER = ['tongue', 'dart', 'tongue', 'toad', 'ice', 'dart', 'toad', 'tongue', 'dart', 'toad'].filter(f => FROGS[f]);
   function createBot(skill, random) {
     const rnd = random || Math.random; let wait = 1;
@@ -258,7 +282,7 @@
       if ((wait -= DT) > 0) return;
       wait = skill === 'easy' ? 2.4 : 1.1;
       const me = g.sides[s], foe = g.sides[1 - s];
-      const danger = me.bugs.some(b => b.d > PATH.length * .7);
+      const danger = me.bugs.some(b => b.d > g.map.track.length * .7);
       if (danger && skill !== 'easy' && me.lives < 80) command(g, s, { do: 'frogBoost' });
       if (skill !== 'easy' && me.sends.length >= 3) command(g, s, { do: 'bugBoost' });
       const worth = me.frogs.reduce((n, f) => n + f.spent, 0), want = (skill === 'easy' ? 200 : 480) * (g.round + 1) * (1 + g.round * (skill === 'easy' ? .04 : .09));
@@ -267,7 +291,7 @@
         if (up && (me.frogs.length >= 4 && rnd() < .55 || me.frogs.length >= 14)) { command(g, s, { do: 'upgrade', frog: up.id }); return; }
         const type = ORDER[me.frogs.length % ORDER.length];
         if (me.cash >= FROGS[type].levels[0].cost) {
-          const free = SPOTS.filter(p => canPlace(g, s, p.x, p.z)).slice(0, 8), p = free[Math.floor(rnd() * free.length)];
+          const free = g.map.spots.filter(p => canPlace(g, s, p.x, p.z)).slice(0, 8), p = free[Math.floor(rnd() * free.length)];
           if (p) command(g, s, { do: 'place', type, x: p.x, z: p.z });
         }
         return;
@@ -278,6 +302,6 @@
     };
   }
 
-  const api = { DT, FIELD, PATH, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, SENDS, MAX_QUEUE, BOOST_TIME, pathAt, createGame, canPlace, command, step, createBot };
+  const api = { DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, SENDS, MAX_QUEUE, BOOST_TIME, pathAt, createGame, canPlace, command, step, createBot };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

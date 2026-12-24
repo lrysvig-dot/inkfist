@@ -30,7 +30,7 @@
 
   /* Merge a model's shapes into one coloured mesh plus one dark, slightly larger copy behind it (the outline). */
   const modelMat = new T.MeshLambertMaterial({ vertexColors: true }), edgeMat = new T.MeshBasicMaterial({ color: 0x14261c, side: T.BackSide });
-  const EDGE = .055;
+  const EDGE = .055, ringGeo = new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2);
   function bake(group) {
     const pos = [], nor = [], col = [], edge = [], v = new T.Vector3(), n = new T.Vector3(), nm = new T.Matrix3();
     group.updateMatrixWorld(true);
@@ -50,46 +50,57 @@
   }
   const baked = {}, model = (key, build) => (baked[key] || (baked[key] = bake(build())))();
 
-  function groundTexture() {
-    const c = document.createElement('canvas'), k = 90; c.width = S.FIELD.w * k; c.height = S.FIELD.d * k;
-    const g = c.getContext('2d'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const blob = (x, y, r, col, sq) => { g.fillStyle = col; g.beginPath(); g.ellipse(x * k, y * k, r * k, r * k * (sq || .8), 0, 0, 7); g.fill(); };
-    g.fillStyle = '#8ed62f'; g.fillRect(0, 0, c.width, c.height);
-    for (let i = 0; i < 26; i++) blob(rnd() * 13, rnd() * 16.8, .7 + rnd() * 1.5, i % 2 ? '#9ee23c' : '#80ca2a');
-    // pond: frogs may sit on it
-    blob(9.6, 15, 2.75, '#5da324', .56); blob(9.6, 15, 2.55, '#e8dca0', .55); blob(9.6, 15, 2.3, '#27b8cf', .54); blob(9.4, 14.85, 1.8, '#45d3e3', .5);
-    for (const [x, y, r] of [[8.3, 15.3, .32], [10.9, 14.6, .38], [10.3, 15.8, .26]]) blob(x, y, r, '#4fae3a', .8);
-    // path with stone edging
-    const trace = (w, col, dash) => { g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w * k; g.beginPath(); S.PATH.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); g.stroke(); };
-    g.lineJoin = 'round';
-    trace(S.PATH_HALF * 2 + .62, '#5fa822'); trace(S.PATH_HALF * 2 + .46, '#55594f'); trace(S.PATH_HALF * 2 + .36, '#c9cdbd', [.5 * k, .06 * k]);
-    trace(S.PATH_HALF * 2, '#8a5f33'); trace(S.PATH_HALF * 2 - .16, '#b98549'); trace(S.PATH_HALF, '#c49257');
-    // flowers and tufts, kept off the path
-    for (let i = 0; i < 90; i++) {
-      const x = rnd() * 13, y = rnd() * 16.8; if (S.PATH.pts.some(p => Math.hypot(p[0] - x, p[1] - y) < 1.2) || Math.hypot(x - 9.6, (y - 15) * 1.7) < 3) continue;
-      if (i % 3) { g.strokeStyle = '#5fa822'; g.lineWidth = 4; for (const q of [-.1, 0, .1]) { g.beginPath(); g.moveTo(x * k, y * k); g.lineTo((x + q) * k, (y - .2) * k); g.stroke(); } }
-      else { for (let a = 0; a < 5; a++) blob(x + Math.cos(a * 1.257) * .1, y + Math.sin(a * 1.257) * .1, .07, i % 2 ? '#fff6e0' : '#ffb3d1', 1); blob(x, y, .06, '#ffc928', 1); }
+  // ---------- the map on screen ----------
+  const flat = new T.PlaneGeometry(S.FIELD.w, S.FIELD.d), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let shown = null, mapGroup = null, drift = [], ripples = [];
+  const PROPS = {
+    rock: g => { mesh(ball, 0x8d968c, 1, .75, .85, 0, .3, 0, g); mesh(ball, 0xaab3a6, .62, .5, .5, -.2, .72, .1, g); mesh(ball, 0x7a8379, .45, .35, .4, .85, .15, .45, g); },
+    stump: g => { mesh(disc, 0x7a4d28, .85, .75, .85, 0, .35, 0, g); mesh(disc, 0xe0b878, .7, .08, .7, 0, .76, 0, g); mesh(disc, 0xb98548, .38, .1, .38, 0, .78, 0, g); for (const a of [.4, 2.3, 4.4]) mesh(ball, 0x7a4d28, .35, .22, .35, Math.cos(a) * .85, .1, Math.sin(a) * .85, g); },
+    mushroom: (g, glow) => { mesh(disc, 0xf3e6cf, .3, 1.1, .3, 0, .5, 0, g); mesh(ball, glow ? 0x46e6c3 : 0xe0432f, .95, .6, .95, 0, 1.1, 0, g); for (const [x, z, q] of [[.05, .35, .26], [-.55, .25, .18], [.6, .1, .19], [-.15, -.35, .2]]) mesh(ball, 0xffffff, q, .12, q, x, 1.1 + .6 * Math.sqrt(1 - (x * x + z * z) / .9), z, g); mesh(disc, 0xf3e6cf, .18, .6, .18, 1, .3, .4, g); mesh(ball, glow ? 0x46e6c3 : 0xe0432f, .5, .34, .5, 1, .65, .4, g); },
+    reeds: g => { for (const [x, z, h] of [[-.6, 0, 3.4], [.1, .3, 4.2], [.8, -.1, 3]]) { mesh(disc, 0x5e9a3a, .09, h, .09, x, h / 2, z, g); mesh(disc, 0x7b4a25, .24, 1.1, .24, x, h, z, g); } }
+  };
+  function showMap(map) {
+    if (shown === map) return; shown = map;
+    const th = MapArt.THEMES[map.id], css = document.documentElement.style; ['--wood', '--wood2', '--rim'].forEach((k, i) => css.setProperty(k, th.frame[i]));
+    if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.userData.own) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    mapGroup = new T.Group(); scene.add(mapGroup); drift = []; ripples = [];
+    const own = (geo, m) => { const o = new T.Mesh(geo, m); o.userData.own = true; mapGroup.add(o); return o; };
+    for (const s of [0, 1]) {
+      const tex = new T.CanvasTexture(MapArt.canvas(map)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+      if (s) { tex.wrapS = T.RepeatWrapping; tex.repeat.x = -1; }
+      // painted colours as they are, with shadows laid over the top
+      const top = own(flat, new T.MeshBasicMaterial({ map: tex })), shade = own(flat, new T.ShadowMaterial({ opacity: th.shadow }));
+      for (const m of [top, shade]) { m.rotation.x = -Math.PI / 2; m.position.set(wx(s, S.FIELD.w / 2), 0, 0); }
+      shade.position.y = .01; shade.receiveShadow = true;
+      for (const [kind, x, z, size] of map.props) {
+        const glow = map.id === 'marsh', o = model('prop-' + kind + (glow ? '-glow' : '') + size, () => { const g = new T.Group(); PROPS[kind](g, glow); g.scale.setScalar(size); return g; });
+        o.position.set(wx(s, x), 0, wz(z)); mapGroup.add(o);
+      }
+      const eggs = model('eggs' + s, () => {
+        const g = new T.Group();
+        for (const [x, z] of [[-.5, .05], [.5, .05], [0, -.35], [0, .42], [-.72, -.42], [.72, -.42]]) { mesh(ball, s ? 0xffc2ae : 0xe4fbd4, .36, .36, .36, x, .3, z, g); mesh(ball, 0x1d3a2c, .15, .15, .15, x, .57, z + .12, g); }
+        return g;
+      });
+      eggs.position.set(wx(s, map.nest[0]), 0, wz(map.nest[1])); mapGroup.add(eggs);
+      if (calm) continue;
+      for (const [x, z, rx, rz] of map.water) for (let i = 0; i < 3; i++) { const o = own(ringGeo, new T.MeshBasicMaterial({ color: th.water[3], transparent: true, depthWrite: false })); ripples.push({ o, s, x, z, rx, rz, t: i / 3, px: 0, pz: 0 }); }
+      for (let i = 0; i < 9; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: th.drift, transparent: true })); drift.push({ o, s, x: Math.random() * 13, z: Math.random() * 16.8, a: Math.random() * 6, v: .25 + Math.random() * .3 }); }
     }
-    return c;
+    if (!$('hud').hidden || !$('menu').hidden) requestAnimationFrame(fit);
   }
-  const groundCanvas = groundTexture();
-  for (const s of [0, 1]) {
-    const tex = new T.CanvasTexture(groundCanvas); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    if (s) { tex.wrapS = T.RepeatWrapping; tex.repeat.x = -1; }
-    // painted colours as they are, with shadows laid over the top
-    const flat = new T.PlaneGeometry(S.FIELD.w, S.FIELD.d);
-    const top = new T.Mesh(flat, new T.MeshBasicMaterial({ map: tex })), shade = new T.Mesh(flat, new T.ShadowMaterial({ opacity: .28 }));
-    for (const m of [top, shade]) { m.rotation.x = -Math.PI / 2; m.position.set(wx(s, S.FIELD.w / 2), 0, 0); scene.add(m); }
-    shade.position.y = .01; shade.receiveShadow = true;
-    const eggs = model('eggs' + s, () => {
-      const g = new T.Group();
-      for (const [x, z] of [[-.55, 0], [.55, 0], [0, -.45], [0, .4], [-.95, -.45], [.95, -.45]]) { mesh(ball, s ? 0xffc2ae : 0xe4fbd4, .42, .42, .42, x, .35, z, g); mesh(ball, 0x1d3a2c, .17, .17, .17, x, .66, z + .14, g); }
-      return g;
-    });
-    eggs.position.set(wx(s, 3.9), 0, wz(16)); scene.add(eggs);
-    for (const [x, z, r] of [[.1, .3, 1.3], [1.9, -.1, .9], [12.8, .1, 1], [.1, 5.4, .8], [-.1, 15.9, 1.2], [13, 16.6, 1], [13, 10, .8], [6.6, -.2, .8]]) {
-      const b = model('bush' + r, () => { const g = new T.Group(); for (const [a, c, q, col] of [[-.6, .1, .7, 0x3f9a2c], [.6, .15, .65, 0x3f9a2c], [0, -.35, .85, 0x4bb034], [0, .4, .6, 0x5cc440]]) mesh(ball, col, r * q, r * q * .7, r * q, r * a, 0, r * c, g); return g; });
-      b.position.set(wx(s, x), 0, wz(z)); scene.add(b);
+  function ambient(dt) {
+    const kind = shown.id;
+    for (const q of ripples) {
+      if ((q.t += dt * .35) >= 1) { q.t -= 1; q.px = (Math.random() - .5) * q.rx; q.pz = (Math.random() - .5) * q.rz; }
+      q.o.position.set(wx(q.s, q.x + q.px), .02, wz(q.z + q.pz)); q.o.scale.set(.1 + q.t * .6, 1, .1 + q.t * .45); q.o.material.opacity = .55 * (1 - q.t);
+    }
+    for (const q of drift) {
+      q.a += dt; q.x += (kind === 'bog' ? -.8 : Math.sin(q.a) * .4) * q.v * dt * 1.6; q.z += (kind === 'bog' ? 1.6 : Math.cos(q.a * .7) * .5) * q.v * dt * 1.6;
+      if (q.z > 17) q.z = -.3; if (q.x < -.3) q.x = 13; if (q.x > 13.3) q.x = 0; if (q.z < -.5) q.z = 16.8;
+      q.o.position.set(wx(q.s, q.x), 2.2, wz(q.z) + 1.3);
+      if (kind === 'bog') { q.o.scale.set(.2, .03, .11); q.o.rotation.set(Math.sin(q.a * 2) * .7, q.a, 0); } else q.o.scale.setScalar(kind === 'marsh' ? .075 : .05);
+      q.o.material.opacity = kind === 'bog' ? .9 : kind === 'marsh' ? .35 + .65 * Math.max(0, Math.sin(q.a * 2.2)) : .55;
+      if (q.x < .15 || q.x > 12.85) q.o.material.opacity = 0;
     }
   }
 
@@ -129,12 +140,12 @@
   }
 
   // ---------- match state ----------
-  let game = null, bots = [], skill = 'easy', running = false, playing = false, clock = 0, last = 0;
+  let game = null, bots = [], skill = 'easy', mapIndex = 0, running = false, playing = false, clock = 0, last = 0;
   let placing = null, pointer = null, selected = null;
   const actors = new Map(), pool = {}, fx = [];
 
   function start(level) {
-    clearScene(); game = S.createGame(); playing = !!level; skill = level || skill; running = true; clock = 0;
+    clearScene(); game = S.createGame(mapIndex); showMap(game.map); playing = !!level; skill = level || skill; pointer = null; running = true; clock = 0;
     bots = [playing ? null : S.createBot('normal'), S.createBot(level || 'normal')];
     placing = selected = null;
     $('hud').hidden = !playing; $('menu').hidden = playing; $('paused').hidden = $('end').hidden = true;
@@ -151,21 +162,25 @@
     a.seen = true; return a;
   }
 
+  const onWater = (x, z) => game.map.water.some(w => Math.hypot((x - w[0]) / w[2], (z - w[1]) / w[3]) < .98);
+  const padModel = () => model('pad', () => { const g = new T.Group(); mesh(disc, 0x3f9a35, .85, .1, .85, 0, .04, 0, g); mesh(disc, 0x5cbb47, .62, .12, .62, 0, .05, 0, g); return g; });
   function draw(dt, ahead) {
+    ambient(dt);
     for (const a of actors.values()) a.seen = false;
     for (let s = 0; s < 2; s++) {
       const p = game.sides[s];
       for (const f of p.frogs) {
         const a = actor(f.id, 'frog-' + f.type, () => frogModel(f.type)), k = 1 + f.level * .08;
         a.obj.position.set(wx(s, f.x), 0, wz(f.z)); a.obj.scale.setScalar(k);
+        if (onWater(f.x, f.z)) actor('pad' + f.id, 'pad', padModel).obj.position.set(wx(s, f.x), 0, wz(f.z));
         a.kick = Math.max(0, a.kick - dt * 5);
         const b = a.obj.userData.body; b.scale.set(1 + a.kick * .18, 1 - a.kick * .25, 1 + a.kick * .18); b.rotation.y = a.face || 0;
       }
       for (const b of p.bugs) {
         const a = actor(b.id, 'bug-' + b.type, () => bugModel(b.type)), v = b.v;
-        const d = b.d + v * ahead, q = S.pathAt(d), n = S.pathAt(d + .15), x = wx(s, q[0]), z = wz(q[1]);
+        const d = b.d + v * ahead, q = S.pathAt(game.map, d), n = S.pathAt(game.map, d + .15), x = wx(s, q[0]), z = wz(q[1]);
         a.obj.position.set(x, (b.type === 'wasp' ? .1 : 0) + Math.abs(Math.sin(d * 5)) * .07, z);
-        if (d + .15 < S.PATH.length && d > 0) a.obj.rotation.y = Math.atan2(wx(s, n[0]) - x, wz(n[1]) - z);
+        if (d + .15 < game.map.track.length && d > 0) a.obj.rotation.y = Math.atan2(wx(s, n[0]) - x, wz(n[1]) - z);
         
       }
       for (const q of p.shots) {
@@ -179,7 +194,7 @@
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.life) { scene.remove(f.obj); if (f.own) f.own.dispose(); fx.splice(i, 1); } else f.run(f.t / f.life, f.obj); }
   }
 
-  const ringGeo = new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), areaGeo = new T.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
+  const areaGeo = new T.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
   function ring(x, z, r, color, life) {
     const m = new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false }), o = new T.Mesh(ringGeo, m);
     o.position.set(x, .12, z); scene.add(o); fx.push({ obj: o, own: m, t: 0, life, run: k => { o.scale.setScalar(.01 + r * Math.sqrt(k)); m.opacity = 1 - k; } });
@@ -202,7 +217,7 @@
         fx.push({ obj: o, t: 0, life: .35, run: k => { o.position.set(x + Math.cos(a) * v * k, .5 + Math.sin(k * Math.PI) * .6, z + Math.sin(a) * v * k); o.scale.setScalar(.2 * (1 - k)); } });
       }
     } else if (ev.e === 'boom') ring(x, z, ev.r, 0x6b4423, .3);
-    else if (ev.e === 'leak') ring(wx(ev.s, 3.9), wz(16), 2, 0xff4b3a, .45);
+    else if (ev.e === 'leak') { ring(wx(ev.s, game.map.nest[0]), wz(game.map.nest[1]), 2, 0xff4b3a, .45); const el = $('lives' + ev.s).parentNode; el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt'); }
     else if (ev.e === 'round' && playing) { const d = S.SENDS.find(q => q.round === ev.n && ev.n > 1); if (d) hint(d.name + ' unlocked: you can send them now', 3); }
     else if (ev.e === 'end') finish();
   }
@@ -211,7 +226,8 @@
     running = false; stopPlacing(); select(null); $('paused').hidden = true;
     const [a, b] = game.sides, m = Math.floor(game.t / 60), s = String(Math.floor(game.t % 60)).padStart(2, '0');
     $('result').textContent = game.winner === ME ? 'You win' : game.winner === -1 ? 'Draw' : 'You lose';
-    $('stats').textContent = `Round ${game.round}, ${m}:${s}. You popped ${a.popped} and sent ${a.sent}. The bot popped ${b.popped} and sent ${b.sent}.`;
+    $('when').textContent = `${game.map.name}, round ${game.round}, ${m}:${s}`;
+    $('stats').innerHTML = '<tr><th></th><th>You</th><th>Bot</th></tr>' + [['Eggs left', a.lives, b.lives], ['Bugs popped', a.popped, b.popped], ['Bugs sent', a.sent, b.sent], ['Income', a.income, b.income]].map(q => `<tr>${q.map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
     $('end').hidden = false;
   }
 
@@ -285,22 +301,23 @@
   function select(id) { selected = id; range.visible = false; $('frogPanel').hidden = !id; if (id) { buildPanel(); placePanel(); } }
   function buildPanel() {
     const f = chosen(); if (!f) return select(null);
-    const def = S.FROGS[f.type], next = def.levels[f.level + 1];
-    $('frogPanel').innerHTML = `<b>${def.name}</b><p>Level ${f.level + 1} of ${def.levels.length}</p>` +
-      (next ? `<button data-a="upgrade">${next.name}: $${next.cost}</button>` : '<p>Fully upgraded</p>') +
-      `<button class="sell" data-a="sell">Sell for $${Math.floor(f.spent * .7)}</button>`;
+    const def = S.FROGS[f.type], next = def.levels[f.level + 1], coin = '<svg><use href="#i-coin"/></svg> ', after = next ? Object.assign({}, f.st, next) : f.st;
+    // bars: yellow is now, green is what the next upgrade adds
+    const bar = (name, now, then, max) => `<span>${name}</span><u><i class="next" style="width:${Math.min(100, then / max * 100)}%"></i><i style="width:${Math.min(100, now / max * 100)}%"></i></u>`;
+    $('frogPanel').innerHTML = `<div class="p-head"><img alt="" src="${pics[f.type]}"><div><b>${def.name}</b><span class="pips">${def.levels.map((_, i) => `<i class="${i <= f.level ? 'got' : ''}"></i>`).join('')}</span></div><button class="x" data-a="close" aria-label="Close">X</button></div>` +
+      `<div class="stats">${bar('Damage', f.st.dmg * (f.st.targets || f.st.shots || 1), after.dmg * (after.targets || after.shots || 1), 20)}${bar('Speed', 1 / f.st.rate, 1 / after.rate, 3)}${bar('Range', f.st.range, after.range, 5.5)}</div>` +
+      `<div class="ups">${def.levels.slice(1).map((u, i) => i < f.level ? `<div class="done"><span>${u.name}</span><span>Owned</span></div>` : i === f.level ? `<button data-a="upgrade"><span>${u.name}</span><span>${coin}${u.cost}</span></button>` : `<div class="lock"><span>${u.name}</span><span>${coin}${u.cost}</span></div>`).join('')}</div>` +
+      `<button class="sell" data-a="sell">Sell for ${coin}${Math.floor(f.spent * .7)}</button>`;
     range.visible = true; rangeMat.color.set(0xffffff); range.position.set(wx(ME, f.x), .06, wz(f.z)); range.scale.setScalar(f.st.range);
     updateHud();
   }
   function placePanel() {
-    const f = selected && chosen(); if (!f) return;
-    const v = new T.Vector3(wx(ME, f.x), .5, wz(f.z)); camera.updateMatrixWorld(); v.project(camera);
-    const el = $('frogPanel'), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, head = document.querySelector('header').offsetHeight;
-    el.style.left = Math.min(innerWidth - el.offsetWidth - 8, x + view.p * 1.3) + 'px';
-    el.style.top = Math.max(head + 8, Math.min(innerHeight - el.offsetHeight - 8, y - el.offsetHeight / 2)) + 'px';
+    if (!selected) return; const el = $('frogPanel'), top = document.querySelector('header').offsetHeight + 12;
+    el.style.left = view.x + GAP * view.p / 2 + 14 + 'px'; el.style.top = Math.max(top, Math.min(view.y, (innerHeight + top) / 2) - el.offsetHeight / 2) + 'px';
   }
   $('frogPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !live()) return;
+    if (b.dataset.a === 'close') return select(null);
     if (S.command(game, ME, { do: b.dataset.a, frog: selected })) { if (b.dataset.a === 'sell') select(null); else buildPanel(); updateHud(); }
     else hint('Not enough cash', 1.5);
   });
@@ -320,7 +337,7 @@
   function card(parent, img, html, title) { const b = document.createElement('button'); b.className = 'card'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = (img ? `<img alt="" src="${img}">` : '') + `<span class="num">${html}</span>`; $(parent).append(b); return b; }
   const short = n => n >= 1000 ? (n / 1000).toFixed(1) + 'K' : n;
   const frogCards = Object.entries(S.FROGS).map(([type, d], i) => {
-    const cost = d.levels[0].cost, b = card('frogs', pics[type], `<span class="cost">${cost}</span>`, `${d.name}, $${cost}. ${d.info} (key ${i + 1})`);
+    const cost = d.levels[0].cost, b = card('frogs', pics[type], `<span class="cost"><svg><use href="#i-coin"/></svg>${cost}</span>`, `${d.name}, $${cost}. ${d.info} (key ${i + 1})`);
     const pick = () => { if (!live()) return; if (placing === type) stopPlacing(); else if (game.sides[ME].cash < cost) hint('Not enough cash', 1.5); else { beginPlacing(type); hint(`${d.name}: ${d.info}`, 2.5); } };
     b.addEventListener('pointerdown', e => { if (e.button) return; if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); dragStart = [e.clientX, e.clientY]; pick(); });
     b.addEventListener('click', e => { if (e.detail === 0) pick(); });     // keyboard press
@@ -332,25 +349,27 @@
     return { b, id, n: b.querySelector('.num span') };
   });
   const sendCards = S.SENDS.map(d => {
-    const b = card('sends', pics[d.id], `<span>x${d.count}</span><span class="up"></span><span class="cost">${short(d.cost)}</span>`, `${d.name} x${d.count}, $${d.cost}` + (d.income ? `, +$${d.income} income` : ', no income'));
+    const b = card('sends', pics[d.id], `<span>x${d.count}</span><span class="up"><svg><use href="#i-up"/></svg><i style="font-style:normal"></i></span><span class="cost"><svg><use href="#i-coin"/></svg>${short(d.cost)}</span>`, `${d.name} x${d.count}, $${d.cost}` + (d.income ? `, +$${d.income} income` : ', no income'));
     b.addEventListener('click', () => {
       if (!live()) return; const me = game.sides[ME];
       if (S.command(game, ME, { do: 'send', id: d.id })) updateHud();
       else hint(game.round < d.round ? `${d.name} unlock in round ${d.round}` : me.sends.length >= S.MAX_QUEUE ? 'Send queue is full' : 'Not enough cash', 1.5);
     });
-    return { b, d, note: b.querySelector('.up') };
+    return { b, d, note: b.querySelector('.up i') };
   });
+  // empty places for frogs and bugs still to come
+  for (const [id, n] of [['frogs', 4], ['sends', 6]]) while ($(id).children.length < n) { const e = document.createElement('div'); e.className = 'empty'; e.innerHTML = '<svg><use href="#i-lock"/></svg>'; $(id).append(e); }
   let queueKey = '';
   const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   function updateHud() {
     if (!game || !playing) return; const me = game.sides[ME];
     for (const s of [0, 1]) { const n = game.sides[s].lives; text($('lives' + s), String(n)); $('bar' + s).style.clipPath = `inset(0 ${100 - n / S.START_LIVES * 100}% 0 0)`; }
-    text($('round'), game.round ? 'Round ' + game.round : 'Starts in ' + Math.ceil(game.roundT)); text($('cash'), Math.floor(me.cash).toLocaleString('en')); text($('income'), me.income.toLocaleString('en') + ' \u25B2');
-    $('ring').style.background = `conic-gradient(#fff4b8 ${(1 - game.payT / S.PAY_EVERY) * 360}deg, #d99a14 0)`;
+    text($('round'), game.round ? 'Round ' + game.round : 'Starts in ' + Math.ceil(game.roundT)); text($('cash'), Math.floor(me.cash).toLocaleString('en')); text($('income'), me.income.toLocaleString('en'));
+    $('ring').style.background = `conic-gradient(var(--up) ${(1 - game.payT / S.PAY_EVERY) * 360}deg, #0008 0)`;
     for (const c of boostCards) { const on = me[c.id + 'T'] > 0; text(c.n, on ? Math.ceil(me[c.id + 'T']) + 's' : String(me[c.id + 's'])); c.b.classList.toggle('live', on); c.b.classList.toggle('off', !on && !me[c.id + 's']); }
     const key = me.sends.map(q => q.type).join(); if (key !== queueKey) { queueKey = key; $('queue').innerHTML = me.sends.map(q => `<img alt="" src="${pics[q.type]}">`).join(''); }
     for (const c of frogCards) { c.b.classList.toggle('off', me.cash < c.cost); c.b.classList.toggle('on', placing === c.type); }
-    for (const c of sendCards) { const locked = game.round < c.d.round; c.b.classList.toggle('off', locked || me.cash < c.d.cost || me.sends.length >= S.MAX_QUEUE); text(c.note, locked ? 'R' + c.d.round : c.d.income + ' \u25B2'); }
+    for (const c of sendCards) { const locked = game.round < c.d.round; c.b.classList.toggle('off', locked || me.cash < c.d.cost || me.sends.length >= S.MAX_QUEUE); text(c.note, locked ? 'R' + c.d.round : String(c.d.income)); }
     const f = chosen(), up = $('frogPanel').querySelector('[data-a=upgrade]'); if (f && up) up.classList.toggle('off', me.cash < S.FROGS[f.type].levels[f.level + 1].cost);
   }
   let hintT = 0;
@@ -360,7 +379,11 @@
   $('pause').onclick = () => pause(true); $('resume').onclick = () => pause(false);
   $('quit').onclick = $('toMenu').onclick = () => { select(null); start(null); };
   $('again').onclick = () => { select(null); start(skill); };
-  document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => start(b.dataset.play));
+  // menu: the match behind it plays on whichever map is picked
+  S.MAPS.forEach((m, i) => { const b = document.createElement('button'), c = document.createElement('canvas'), src = MapArt.canvas(m); c.width = 520; c.height = 520 * src.height / src.width; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); b.setAttribute('role', 'radio'); b.innerHTML = `<img alt="" src="${c.toDataURL('image/jpeg', .85)}"><b>${m.name}</b><small>${m.info}</small>`; b.onclick = () => { mapIndex = i; menuState(); start(null); }; $('maps').append(b); });
+  document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => { skill = b.dataset.skill; menuState(); });
+  function menuState() { [...$('maps').children].forEach((b, i) => b.setAttribute('aria-checked', i === mapIndex)); document.querySelectorAll('[data-skill]').forEach(b => b.setAttribute('aria-checked', b.dataset.skill === skill)); }
+  menuState(); $('play').onclick = () => start(skill);
   addEventListener('keydown', e => {
     if (!playing) return;
     if (e.key === 'Escape') { if (placing) stopPlacing(); else if (selected) select(null); else pause(running); }

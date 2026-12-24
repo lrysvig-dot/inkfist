@@ -8,37 +8,46 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-coin" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#b8730c"/><circle cx="10" cy="9.3" r="7.6" fill="#ffce38"/><circle cx="10" cy="9.3" r="5.2" fill="#ffe486"/><path d="M8.6 6h2.8v6.6H8.6z" fill="#c98a17"/></symbol>
+  <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 2l8 9h-4.6v7H6.6v-7H2z" fill="#6dff55" stroke="#14261c" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 20 20"><path d="M6 9V6.5a4 4 0 018 0V9" fill="none" stroke="#fff" stroke-width="2.4"/><rect x="3.6" y="8.6" width="12.8" height="9" rx="2.2" fill="#fff"/><circle cx="10" cy="13" r="1.7" fill="#14261c"/></symbol>
+  <symbol id="i-egg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="#f1ffe6" stroke="#14261c" stroke-width="1.6"/><circle cx="10.6" cy="11" r="3.6" fill="#1d3a2c"/><circle cx="7" cy="6.6" r="1.7" fill="#fff"/></symbol>
+</svg>
 <canvas id="view"></canvas>
 <div id="frame"></div><div id="divider"></div>
 
 <div id="hud" hidden>
   <header>
-    <div class="player you"><i id="bar0"></i><b>You</b><span id="lives0"></span></div>
-    <div class="mid"><i id="ring"></i><b id="cash"></b><b id="income"></b><b id="round"></b></div>
-    <div class="player foe"><i id="bar1"></i><span id="lives1"></span><b>Bot</b></div>
+    <div class="player you"><i id="bar0"></i><b>You</b><span class="eggs"><svg><use href="#i-egg"/></svg><span id="lives0"></span></span></div>
+    <div class="mid"><i id="ring"><svg><use href="#i-coin"/></svg></i><b id="cash"></b><b class="inc"><svg><use href="#i-up"/></svg><span id="income"></span></b><b id="round"></b></div>
+    <div class="player foe"><i id="bar1"></i><span class="eggs"><svg><use href="#i-egg"/></svg><span id="lives1"></span></span><b>Bot</b></div>
   </header>
   <aside id="side">
     <div class="towers"><div id="queue" title="Bugs waiting to be sent"></div><div id="frogs"></div></div>
     <div class="grid" id="boosts"></div>
     <div class="grid" id="sends"></div>
   </aside>
-  <button id="pause" aria-label="Pause">II</button>
+  <button id="pause" aria-label="Pause"><i></i><i></i></button>
   <div id="hint" role="status"></div>
   <div id="frogPanel" hidden></div>
 </div>
 
 <div id="menu" class="screen">
   <h1>Frogs <small>vs</small> Bugs</h1>
-  <p>Defend your eggs. Send bugs at the other player. Last one with eggs wins.</p>
-  <div class="buttons"><button data-play="easy">1v1 easy bot</button><button data-play="normal">1v1 normal bot</button></div>
-  <p class="note">Test version with placeholder shapes. Online 1v1 is not in yet.</p>
+  <div id="maps" role="radiogroup" aria-label="Map"></div>
+  <div class="start">
+    <div class="pick" id="skills" role="radiogroup" aria-label="Opponent"><button role="radio" data-skill="easy">Easy bot</button><button role="radio" data-skill="normal">Normal bot</button></div>
+    <button id="play">Battle</button>
+  </div>
 </div>
-<div id="paused" class="screen" hidden><h1>Paused</h1><div class="buttons"><button id="resume">Resume</button><button id="quit">Give up</button></div></div>
-<div id="end" class="screen" hidden><h1 id="result"></h1><p id="stats"></p><div class="buttons"><button id="again">Rematch</button><button id="toMenu">Menu</button></div></div>
+<div id="paused" class="screen" hidden><div class="card-box"><h2>Paused</h2><div class="buttons"><button id="resume">Resume</button><button id="quit">Give up</button></div></div></div>
+<div id="end" class="screen" hidden><div class="card-box"><h1 id="result"></h1><p id="when"></p><table id="stats"></table><div class="buttons"><button id="again">Rematch</button><button id="toMenu">Menu</button></div></div></div>
 <div id="rotate">Turn your phone sideways to play</div>
 
 <script src="vendor/three.min.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/maps.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

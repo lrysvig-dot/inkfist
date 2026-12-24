@@ -8,7 +8,8 @@ This is an early test version: placeholder shapes, and the opponent is a bot. On
 
 ## Where things are
 
-- `js/sim.js`: all the rules and numbers (frogs, bugs, sends, rounds, bot)
+- `js/sim.js`: all the rules and numbers (maps, frogs, bugs, sends, rounds, bot)
+- `js/maps.js`: how each map is painted (colours, water, trees, path)
 - `js/game.js`: drawing, controls and menus
 - `style.css`: look of the panels
 - `vendor/three.min.js`: three.js r159 (MIT licence), used for the 3D view

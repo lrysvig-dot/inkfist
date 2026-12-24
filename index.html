@@ -6108,7 +6108,7 @@ function clashTick(a,b){const C=g.clash;C.t++;for(const[i,f]of[[0,a],[1,b]]){f.h
   if(wi<0){for(const f of[a,b]){f.vx=-Math.sign((f===a?b:a).x-f.x)*9}announce('STALEMATE','',40);sfx('heavy',.6)}
   else{const w=wi?b:a,l=wi?a:b;w.faceTo(l);w.start(w.moves.kick);w.mt=w.move.su;applyHit(w,l,{dmg:60,stun:32,kx:9,ky:9,kd:1,unb:1},w.x,false,[C.x,C.h]);w.meter=Math.min(1000,w.meter+200);announce(w.ch.name+' WINS THE CLASH','',50);g.flash=.4;g.shake=16;sfx('boom')}}}
 function drawClashHUD(){const C=g.clash;if(!C)return;const w=360,x0=W/2-w/2,y=118,lead=C.m[0]-C.m[1],k=clamp(0.5+lead/18,0,1);ctx.save();ctx.fillStyle='rgba(8,4,16,.8)';rr(x0-6,y-6,w+12,24,10);ctx.fill();ctx.fillStyle=C.a.ch.ui||C.a.ch.col;rr(x0,y,w*k,12,6);ctx.fill();ctx.fillStyle=C.b.ch.ui||C.b.ch.col;rr(x0+w*k,y,w*(1-k),12,6);ctx.fill();ctx.fillStyle='#ffffff';ctx.fillRect(x0+w*k-2,y-4,4,20);
- const pul=T%10<5?'#ffffff':'#ffe27a';for(const i of[0,1]){if(g.ai[i]||g.demo)continue;const K=KL[i];text(`MASH [${K.p}]`,i?x0+w:x0,y+32,15,pul,{c:1,al:i?'right':'left',st:4})}ctx.restore()}
+ const pul=T%10<5?'#ffffff':'#ffe27a';for(const i of[0,1]){if(g.ai[i]||g.demo)continue;const K=KL[i];text((TCH.on&&!PADS.last?'MASH ATTACK':`MASH [${K.p}]`),i?x0+w:x0,y+32,15,pul,{c:1,al:i?'right':'left',st:4})}ctx.restore()}
 
 /* ---------------- STAGE TRANSITIONS: a heavy hit at the edge smashes them through into a linked stage ---------------- */
 const TLINK={temple:['bamboo','DOWN THE TEMPLE STAIRS',['#5a3a22','#8a5a32','#c89a5a']],bamboo:['temple','UP THROUGH THE SHRINE GATE',['#3a6a2a','#7aa84a','#c8d890']],neon:['docks','THROUGH THE BILLBOARD',['#9fdcff','#ff3ea5','#3a3e48']],docks:['neon','THROUGH THE CONTAINER',['#c8501a','#3a6a8a','#5a3a22']],
@@ -7583,6 +7583,8 @@ function perfWatch(dt,work){
  const base=Math.min(2,window.devicePixelRatio||1),nat=1/base,floor=(PERF.mode==='fast'?0.5:0.55)/base;
  if(PERF.mode==='fast'){PERF.tier=3;if(PERF.scale>0.7/base)PERF.scale=0.7/base}
  const far=PERF.avg>R*1.55||PERF.work>R*1.3;
+ // a phone that is badly behind goes straight to the light settings: a step at a time would mean seconds of slow motion
+ if(TCH.layout&&PERF.mode==='auto'&&PERF.avg>R*2&&(PERF.tier<3||PERF.scale>nat+0.01)&&++PERF.low>4){PERF.low=0;PERF.high=0;PERF.tier=3;PERF.scale=Math.min(PERF.scale,nat);PERF.lowQ=true;return}
  if(PERF.avg>R*1.09||PERF.work>R*0.84){if(++PERF.low>(far?14:40)){PERF.low=0;
    if(PERF.tier<1)PERF.tier=1;else if(PERF.scale>nat+0.01)PERF.scale=Math.max(nat,PERF.scale-0.15);else if(PERF.tier<3)PERF.tier++;else if(PERF.scale>floor+0.01)PERF.scale=Math.max(floor,PERF.scale-0.1)}}else PERF.low=0;
  // clear headroom for a while: undo the last step (in reverse order)
@@ -10287,11 +10289,11 @@ function tContext(){const z=clamp(Math.min(TCH.R.w,TCH.R.h)/390,0.78,1.6)*[0.86,
 // turn the wish list into places on this particular screen
 function tPlace(C){const{w,h}=TCH.R,[st,sr,sb,sl]=TCH.safe,z=C.z,pt=h>w,cb=TCH.cb||0,fx=x=>TCH.flip?w-x:x,base=pt?Math.max(h-sb-Math.max(18,(h-cb-250*z)*0.42),cb+230*z):h-sb;
  for(const b of C.L){if(b.bar){b.hh=40*clamp(z,0.9,1.25);b.ww=(b.lab.length>6?118:98)*clamp(z,0.9,1.25);const n=b.n*(98*clamp(z,0.9,1.25)+10);b.cx=b.side?w-sr-14-n-b.ww/2:sl+14+n+b.ww/2;b.cy=(pt?Math.min(h-sb-16,cb+100):h-sb-10)-b.hh/2;if(pt&&b.n){b.cx=b.side?w-sr-14-b.ww/2:sl+14+b.ww/2;b.cy+=b.hh+16}continue}
-  b.R=b.r*z;if(b.top){b.cx=b.left?sl+b.x*z:w-sr-b.x*z;b.cy=pt?cb+34*z:st+h*0.235}else{const up=pt&&b.id==='dash';b.cx=fx(w-sr-b.x*z);b.cy=base-(up?174:b.y)*z}}
+  b.R=b.r*z;if(b.top){b.cx=b.left?sl+b.x*z:w-sr-b.x*z;b.cy=pt?cb+34*z:Math.max(st,TCH.ct||0)+(cb-(TCH.ct||0))*0.3+b.R}else{const up=pt&&b.id==='dash';b.cx=fx(w-sr-b.x*z);b.cy=base-(up?174:b.y)*z}}
  C.sr=62*z;C.sx=fx(sl+24*z+C.sr);C.sy=base-26*z-C.sr;return C}
-function tLayout(){if(!TCH.layout){cv.style.cssText='';const r=wrap.getBoundingClientRect(),c=cv.getBoundingClientRect();TCH.R={x:r.left,y:r.top,w:r.width,h:r.height};TCH.cb=c.bottom-r.top;return}
+function tLayout(){if(!TCH.layout){cv.style.cssText='';const r=wrap.getBoundingClientRect(),c=cv.getBoundingClientRect();TCH.R={x:r.left,y:r.top,w:r.width,h:r.height};TCH.cb=c.bottom-r.top;TCH.ct=c.top-r.top;return}
  const r=wrap.getBoundingClientRect(),w=r.width,h=r.height,cs=getComputedStyle(TCH.probe),px=k=>parseFloat(cs[k])||0;TCH.safe=[px('paddingTop'),px('paddingRight'),px('paddingBottom'),px('paddingLeft')];TCH.R={x:r.left,y:r.top,w,h};
- const cw=Math.min(w,h*16/9),ch=cw*9/16,top=h>w?Math.max(TCH.safe[0],Math.min(h*0.1,(h-ch)/2)):(h-ch)/2;cv.style.cssText=`position:absolute;left:${(w-cw)/2}px;top:${top}px;width:${cw}px;height:${ch}px`;TCH.cb=top+ch}
+ const cw=Math.min(w,h*16/9),ch=cw*9/16,top=h>w?Math.max(TCH.safe[0],Math.min(h*0.1,(h-ch)/2)):(h-ch)/2;cv.style.cssText=`position:absolute;left:${(w-cw)/2}px;top:${top}px;width:${cw}px;height:${ch}px`;TCH.cb=top+ch;TCH.ct=top}
 function tShow(on){if(TCH.on===on)return;TCH.on=on;if(!on)tRelease();TCH.sig=''}
 function tNeedsText(){const O=g.online;return g.mode==='wsoSetup'?'wso':g.mode==='title'&&O&&!O.guest&&(O.step==='name'||O.step==='join')?O.step:null}
 function tFocus(){const k=tNeedsText(),i=TCH.tin;if(!k||!i)return;i.value=k==='wso'?g.wsoSetup.cur:g.online.typed||'';i.setAttribute('enterkeyhint',k==='join'?'go':'done');i.focus({preventScroll:true})}
@@ -10304,10 +10306,12 @@ function tFrame(){UIH.length=0;const T0=TCH;
  T0.C=tPlace(C);const sd=tMySide(),me=g.f&&g.f[Math.max(0,sd)],mf=C.stick&&me?clamp(me.meter/1000,0,1):0,pulse=mf>=1?(T>>3)%2:0;
  const sig=[C.key,T0.R.w|0,T0.R.h|0,T0.cb|0,Object.keys(T0.held).join(),T0.tap&&T0.tap.id,Object.keys(T0.dir).filter(k=>T0.dir[k]).join(),T0.knob?(T0.knob[0]|0)+','+(T0.knob[1]|0):'',mf*40|0,pulse,T0.size,T0.flip,document.fonts?document.fonts.status:''].join('|');
  if(sig===T0.sig)return;T0.sig=sig;tDraw(C,mf,pulse)}
-function tBlob(x,y,r,seed){ctx.beginPath();for(let i=0;i<=40;i++){const a=i/40*Math.PI*2,q=r*(1+0.022*Math.sin(a*5+seed)+0.016*Math.sin(a*11+seed*2.3));i?ctx.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q):ctx.moveTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}ctx.closePath()}
+function tBlob(x,y,r){ctx.beginPath();ctx.arc(x,y,Math.max(0.1,r),0,Math.PI*2);ctx.closePath()}
+// a ring laid down like a brush stroke: heavy at the lower right, thin at the upper left
+function tRing(x,y,r,w,c){const o=w*0.42;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r+w*0.5,0,Math.PI*2);ctx.arc(x-o*0.7,y-o*0.7,Math.max(0.1,r-w*0.5),0,Math.PI*2,true);ctx.fill('evenodd')}
 function tDraw(C,mf,pulse){const c=TCH.cv,dp=Math.min(3,window.devicePixelRatio||1),w=TCH.R.w,h=TCH.R.h,sv=ctx;c.style.display='block';if(c.width!==Math.round(w*dp)||c.height!==Math.round(h*dp)){c.width=Math.round(w*dp);c.height=Math.round(h*dp)}
  ctx=c.getContext('2d');try{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(dp,0,0,dp,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';const z=C.z;
-  if(C.stick){const k=TCH.knob,cx=k?k[2]:C.sx,cy=k?k[3]:C.sy,R=C.sr;ctx.globalAlpha=k?0.9:0.7;ctx.fillStyle='rgba(7,4,13,0.62)';tBlob(cx,cy,R,1);ctx.fill();ctx.strokeStyle=k?'#ff3b4f':'rgba(255,255,255,0.28)';ctx.lineWidth=2.5;ctx.stroke();
+  if(C.stick){const k=TCH.knob,cx=k?k[2]:C.sx,cy=k?k[3]:C.sy,R=C.sr;ctx.globalAlpha=k?0.9:0.7;ctx.fillStyle='rgba(7,4,13,0.62)';tBlob(cx,cy,R);ctx.fill();tRing(cx,cy,R,3.6,k?'#ff3b4f':'rgba(255,255,255,0.34)');
    for(const[d,a]of[['right',0],['down',1],['left',2],['up',3]]){const on=TCH.dir[d];ctx.save();ctx.translate(cx,cy);ctx.rotate(a*Math.PI/2);ctx.fillStyle=on?'#ffffff':'rgba(255,255,255,0.4)';ctx.beginPath();ctx.moveTo(R*0.72,-R*0.13);ctx.lineTo(R*0.88,0);ctx.lineTo(R*0.72,R*0.13);ctx.closePath();ctx.fill();ctx.restore()}
    const kx=cx+(k?k[0]:0),ky=cy+(k?k[1]:0);ctx.globalAlpha=k?1:0.85;ctx.fillStyle='#07040d';tBlob(kx+1.5,ky+2.5,R*0.46,3);ctx.fill();const kg=ctx.createLinearGradient(0,ky-R*0.44,0,ky+R*0.44);kg.addColorStop(0,'#ff5a4a');kg.addColorStop(1,'#a00c1c');ctx.fillStyle=kg;tBlob(kx,ky,R*0.42,3);ctx.fill();ctx.globalAlpha=1}
   if(h>w&&!C.stick&&h-TCH.cb>260&&(TITLES.pressed||g.mode!=='title')){const cy=TCH.cb+(h-TCH.cb)*0.66;ctx.save();ctx.translate(w/2,cy);ctx.save();ctx.rotate(-0.5);ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=2.5;rr(-17,-30,34,60,7);ctx.stroke();ctx.fillStyle='rgba(255,59,79,0.8)';rr(-12,-22,24,42,2);ctx.fill();ctx.restore();ctx.strokeStyle='#ff3b4f';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,46,-0.9,0.5);ctx.stroke();ctx.fillStyle='#ff3b4f';ctx.beginPath();ctx.moveTo(46*Math.cos(0.5)-8,46*Math.sin(0.5)-3);ctx.lineTo(46*Math.cos(0.5)+8,46*Math.sin(0.5)+3);ctx.lineTo(46*Math.cos(0.5)-4,46*Math.sin(0.5)+13);ctx.closePath();ctx.fill();text('Turn your phone sideways',0,68,15,'#d8cdea',{c:1,st:3});text('for a bigger picture',0,88,15,'#d8cdea',{c:1,st:3});ctx.restore()}
@@ -10318,7 +10322,7 @@ function tDraw(C,mf,pulse){const c=TCH.cv,dp=Math.min(3,window.devicePixelRatio|
    else{const R=b.R,full=b.meter&&mf>=1;ctx.globalAlpha=dn?1:b.top?0.72:b.meter&&!full?0.6:0.84;ctx.fillStyle='rgba(7,4,13,0.66)';tBlob(0,0,R,b.x||1);ctx.fill();
     if(b.meter&&mf>0&&!full){ctx.save();tBlob(0,0,R*0.93,b.x);ctx.clip();ctx.fillStyle=hexA(b.c,0.55);ctx.fillRect(-R,R-2*R*mf,2*R,2*R*mf);ctx.restore()}
     if(!b.meter||full||dn){const gr=ctx.createLinearGradient(0,-R,0,R),a=dn?1:b.top?0.5:0.78;gr.addColorStop(0,hexA(b.c,a));const m=/\d+/g,q=mix(b.c,'#07040d',0.62).match(m);gr.addColorStop(1,`rgba(${q[0]},${q[1]},${q[2]},${a})`);ctx.fillStyle=gr;tBlob(0,0,R*0.93,b.x||1);ctx.fill()}
-    ctx.strokeStyle=dn||(full&&pulse)?'#ffffff':hexA(b.c,0.95);ctx.lineWidth=full?3.5:2.2;tBlob(0,0,R*0.95,b.x||1);ctx.stroke();
+    tRing(0,0,R*0.95,full?5:3.6,dn||(full&&pulse)?'#ffffff':hexA(b.c,0.95));
     if(b.icon==='pause'){ctx.fillStyle='#ffffff';ctx.fillRect(-R*0.32,-R*0.36,R*0.22,R*0.72);ctx.fillRect(R*0.1,-R*0.36,R*0.22,R*0.72)}
     else{ctx.transform(1,0,-0.14,1,0,0);fitText(b.lab,0,1,b.r>38?17*C.z:b.r>28?15*C.z:12*C.z,'#ffffff',R*1.66,{st:4,sc:'#07040d'})}}
    ctx.restore()}
@@ -10357,7 +10361,7 @@ html.tl,html.tl body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:
  const i=TCH.tin=document.createElement('input');i.id='tin';i.type='text';i.autocomplete='off';i.spellcheck=false;i.setAttribute('autocapitalize','characters');i.setAttribute('autocorrect','off');i.setAttribute('aria-label','Type here');i.tabIndex=-1;wrap.appendChild(i);
  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();tTap('Enter');if(g.mode==='wsoSetup')i.value='';return}e.stopPropagation()});i.addEventListener('keyup',e=>e.stopPropagation());
  i.addEventListener('input',()=>{const k=tNeedsText(),v=i.value.toUpperCase();if(!k)return;let o;if(k==='join'){o=[...v].map(ch=>ch==='O'||ch==='0'?'Q':ch==='I'||ch==='1'?'L':ch).filter(ch=>NCHARS.includes(ch)).join('').slice(0,5);g.online.typed=o}else{o=v.replace(/[^A-Z0-9 _\-!?.]/g,'').slice(0,k==='wso'?12:10);if(k==='wso')g.wsoSetup.cur=o;else g.online.typed=o}i.value=o;sfx('ui')});
- const coarse=matchMedia('(hover:none) and (pointer:coarse)'),apply=()=>{TCH.layout=coarse.matches;document.documentElement.classList.toggle('tl',TCH.layout);tLayout();TCH.sig=''};coarse.addEventListener&&coarse.addEventListener('change',()=>{if(coarse.matches)tShow(true);apply()});if(coarse.matches)TCH.on=true;apply();
+ const coarse=matchMedia('(hover:none) and (pointer:coarse)'),apply=()=>{TCH.layout=coarse.matches;document.documentElement.classList.toggle('tl',TCH.layout);tLayout();TCH.sig=''};coarse.addEventListener&&coarse.addEventListener('change',()=>{if(coarse.matches)tShow(true);apply()});if(coarse.matches){TCH.on=true;if(PERF.mode==='auto'&&(window.devicePixelRatio||1)>1.5)PERF.scale=0.75}apply();
  for(const ev of['resize','orientationchange','fullscreenchange','webkitfullscreenchange'])addEventListener(ev,()=>{tRelease();tLayout();setTimeout(tLayout,250)});if(window.visualViewport)visualViewport.addEventListener('resize',tLayout);document.addEventListener('fullscreenchange',()=>setTimeout(tLayout,60));addEventListener('scroll',tLayout,{passive:true});
  wrap.addEventListener('pointerdown',tDown);addEventListener('pointermove',tMove);for(const ev of['pointerup','pointercancel'])addEventListener(ev,tUp);wrap.addEventListener('click',tClick);wrap.addEventListener('contextmenu',e=>{if(TCH.last==='touch')e.preventDefault()});
  addEventListener('keydown',e=>{if(e.isTrusted&&e.target!==i&&TCH.on&&e.key!=='Unidentified')tShow(false)},true);addEventListener('blur',tRelease);
