@@ -9,8 +9,8 @@
       water: ['#0b7fa8', '#17a9cf', '#45d0ea', '#d5fbff'], bank: ['#7a5a2c', '#a57c42'], leaf: ['#1c6b22', '#2f9127', '#55b52e', '#8edb3f'], flower: [['#ffffff', '#ffc92e'], ['#ff8fc0', '#fff2a8']],
       stone: ['#eef0e4', '#c0c6b8', '#8b9486', '#5e695c'], wood: ['#f0b871', '#cc8740', '#96592a', '#5f3517'], light1: '#fff7a8', edge: '#06281c',
       frame: ['#8a5a2e', '#5c3717', '#ffd45e'], drift: '#ffb3d1', shadow: .34 },
-    bog: { ink: '#3f1b08', ground: '#dd8a1f', dark: '#c77214', darker: '#a9570f', light: '#efa630', bright: '#ffc650', soil: '#4e2a14', soil2: '#6d3d1d',
-      style: 'dirt', path: ['#e9bf52', '#f6d673', '#cf9a35', '#a97424'], slab: ['#d9b98c', '#c9a577', '#e6caa0', '#b8925f'], slabDark: '#8c6638', slabInk: '#50300f', moss: '#a8a82c',
+    bog: { ink: '#3f1b08', ground: '#d9801c', dark: '#c26812', darker: '#a04d0e', light: '#ea9c2a', bright: '#ffc04a', soil: '#4e2a14', soil2: '#6d3d1d',
+      style: 'dirt', path: ['#e8ce92', '#f5dfac', '#cb9a58', '#9c6b3c'], slab: ['#d9b98c', '#c9a577', '#e6caa0', '#b8925f'], slabDark: '#8c6638', slabInk: '#50300f', moss: '#a8a82c',
       water: ['#0d6470', '#1d8f94', '#4dbfae', '#d6fff0'], bank: ['#6b3a18', '#97592a'], leaf: ['#8a1d12', '#c43a17', '#ee6a1c', '#ffa52e'], flower: [['#c7300f', '#ffd9a0'], ['#ffe07a', '#c7300f']],
       stone: ['#ece0cc', '#c2b19a', '#8f7d6a', '#5e4e42'], wood: ['#f2b56a', '#c67d38', '#8e4f24', '#572c12'], light1: '#ffe98a', edge: '#4a0f1e',
       frame: ['#8b4a2c', '#592814', '#ffc24d'], drift: '#ee6a1c', shadow: .36 },
@@ -45,7 +45,7 @@
   function ground(map) {
     const t = THEMES[map.id], W = S.FIELD.w, D = S.FIELD.d, H = S.PATH_HALF, pts = map.track.pts, dist = map.track.dist;
     const make = () => { const c = document.createElement('canvas'); c.width = W * K; c.height = D * K; const g = c.getContext('2d'); g.scale(K, K); g.lineJoin = g.lineCap = 'round'; return [c, g]; };
-    const [c, g] = make(), p = pen(g, 23), { rnd, pick } = p;
+    const [c, g] = make(), p = pen(g, 23), p2 = pen(g, 77), { rnd, pick } = p;   // p2: its own dice, so extras do not move the rest
     const near = (x, y) => { let m = 99; for (let i = 0; i < pts.length; i += 2) m = Math.min(m, Math.hypot(pts[i][0] - x, pts[i][1] - y)); return m; };
     const wet = (x, y, m) => map.water.some(w => Math.hypot((x - w[0]) / (w[2] + m), (y - w[1]) / (w[3] + m)) < 1) || (map.stream && map.stream.pts.some((q, i, a) => i && [0, .33, .66, 1].some(k => Math.hypot(a[i - 1][0] + (q[0] - a[i - 1][0]) * k - x, a[i - 1][1] + (q[1] - a[i - 1][1]) * k - y) < map.stream.width / 2 + m)));
     const stamp = (layer, dy, col) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.shadowColor = col; g.shadowOffsetY = dy * K; g.shadowBlur = 3; g.drawImage(layer, 0, 0); g.restore(); };
@@ -79,7 +79,9 @@
     for (const [x, y, rx, ry] of map.water) {
       g.save(); g.beginPath(); g.ellipse(x, y + .15, rx - .36, ry - .38, 0, 0, 7); g.clip();
       p.ragged(x + rx * .1, y + ry * .3, rx * .75, ry * .6, t.water[0], 2.5);
-      g.globalAlpha = .5; for (let i = 0; i < 4; i++) { const a = x - rx + rx * .5 * i + .3; p.poly([[a, y - ry], [a + rx * .16, y - ry], [a - rx * .3, y + ry], [a - rx * .55, y + ry]], t.water[1]); } g.globalAlpha = 1;   // light through the water
+      g.globalAlpha = .5; for (let i = 0; i < 4; i++) { const a = x - rx + rx * .5 * i + .3; p.poly([[a, y - ry], [a + rx * .16, y - ry], [a - rx * .3, y + ry], [a - rx * .55, y + ry]], t.water[1]); }
+      g.globalAlpha = .3; for (let i = 0; i < rx * ry * 2.4; i++) { const a = p2.rnd() * TAU, d = Math.sqrt(p2.rnd()) * .95, wx = x + Math.cos(a) * rx * d, wy = y + .1 + Math.sin(a) * ry * d, r = .16 + p2.rnd() * .16, q = []; for (let j = 0; j < 6; j++) { const b = j / 6 * TAU + p2.rnd() * .5; q.push([wx + Math.cos(b) * r * 1.5, wy + Math.sin(b) * r * .8]); } g.beginPath(); q.forEach((v, j) => { const w = q[(j + 1) % 6], m = [(v[0] + w[0]) / 2, (v[1] + w[1]) / 2]; j ? g.quadraticCurveTo(v[0], v[1], m[0], m[1]) : g.moveTo(m[0], m[1]); }); g.strokeStyle = t.water[2]; g.lineWidth = .045; g.stroke(); }
+      g.globalAlpha = 1;   // light through the water, and a net of it
       g.restore();
       for (let i = 0; i < rx * ry * 1.6; i++) { const a = rnd() * TAU, d = .25 + rnd() * .5, wx = x + Math.cos(a) * rx * d, wy = y + .1 + Math.sin(a) * ry * d, l = .13 + rnd() * .2; p.curve([[wx - l, wy], [wx, wy - .1], [wx + l, wy]], t.water[3], .05); }
       const pads = Math.max(3, Math.round(rx * 2.4));
@@ -103,6 +105,8 @@
       strokePath(g, H * 2 - .22, t.path[0], .04);
       for (let i = 6; i < pts.length - 6; i += 9) { const [x, y] = pts[i]; p.ragged(x + (rnd() - .5) * .5, y + (rnd() - .5) * .5, .28 + rnd() * .3, .16 + rnd() * .16, t.path[1], 1.4); }
       for (let i = 0; i < pts.length; i += 7) { const a = rnd() * TAU, d = rnd() * .5, x = pts[i][0] + Math.cos(a) * d, y = pts[i][1] + Math.sin(a) * d, r = .035 + rnd() * .05; p.oval(x, y + .02, r * 1.2, r, t.path[3]); if (i % 3 === 0) p.oval(x - .01, y - .01, r * .9, r * .65, t.path[1]); }
+      for (const e of [-1, 1]) { g.save(); g.setLineDash([1.1, .3, .5, .4]); g.strokeStyle = t.path[2] + '90'; g.lineWidth = .1; g.beginPath(); let on = 0; for (let i = 4; i < pts.length - 4; i += 3) { const a = Math.atan2(pts[i + 2][1] - pts[i - 2][1], pts[i + 2][0] - pts[i - 2][0]), x = pts[i][0] - Math.sin(a) * e * .33, y = pts[i][1] + Math.cos(a) * e * .33; g[on++ ? 'lineTo' : 'moveTo'](x, y); } g.stroke(); g.restore(); }
+      for (let i = 14; i < pts.length - 8; i += 17) { const a = Math.atan2(pts[i + 2][1] - pts[i - 2][1], pts[i + 2][0] - pts[i - 2][0]), e = p2.rnd() < .5 ? -1 : 1, x = pts[i][0] - Math.sin(a) * e * .5, y = pts[i][1] + Math.cos(a) * e * .5; for (const [dx, dy, r] of [[0, 0, .15 + p2.rnd() * .06], [.24, .1, .09]]) { p.oval(x + dx, y + dy + .025, r, r * .74, t.path[3], t.ink + '90', .04); p.oval(x + dx - .01, y + dy - .01, r * .92, r * .64, t.slab[Math.floor(p2.rnd() * 4)]); p.oval(x + dx - r * .25, y + dy - r * .2, r * .42, r * .22, '#fff3da'); } }
       for (let i = 10; i < pts.length; i += 26) { const [x, y] = pts[i], a = rnd() * TAU; p.curve([[x, y], [x + Math.cos(a) * .16, y + Math.sin(a) * .1 - .03], [x + Math.cos(a) * .34, y + Math.sin(a) * .18]], t.path[3], .035); }
     } else {
       strokePath(g, H * 2 - .5, t.path[1], .05);
@@ -122,6 +126,7 @@
         d = d1;
       }
     }
+    { const [layer, q] = make(); strokePath(q, H * 2 + .1, t.edge); q.globalCompositeOperation = 'destination-out'; q.save(); q.translate(.09, 0); strokePath(q, H * 2 + .06, '#000', .2); q.restore(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .34; g.drawImage(layer, 0, 0); g.restore(); }   // sunk below the grass: the far edge throws a shadow on it
     fringe(edge.filter(e => !map.bridge || Math.hypot(e[0] - map.bridge[0], e[1] - map.bridge[1]) > map.bridge[2] + .12), q => strokePath(q, (H - .2) * 2, '#000'));
 
     // ---- plank bridge
@@ -149,6 +154,9 @@
     for (let i = 0; i < 9; i++) { const q = free(.6); if (!q) continue; const f = t.flower[i % 2]; for (const [dx, dy, s] of [[0, 0, 1], [.34, .16, .8], [-.22, .27, .7]]) { const x = q[0] + dx, y = q[1] + dy, n = 5; for (const pass of [0, 1]) for (let j = 0; j < n; j++) { const a = j / n * TAU - 1.57; p.oval(x + Math.cos(a) * .1 * s, y + Math.sin(a) * .09 * s, .085 * s, .075 * s, f[0], pass ? null : t.ink, .06); } p.oval(x, y, .055 * s, .05 * s, f[1]); } }
     for (let i = 0; i < 8; i++) { const q = free(.5); if (!q) continue; for (const [dx, dy, r] of [[0, 0, .14], [.24, .08, .09]]) { const x = q[0] + dx, y = q[1] + dy; p.oval(x, y + .03, r, r * .75, t.stone[2], t.ink, .06); p.oval(x - r * .15, y - .01, r * .75, r * .5, t.stone[0]); } }
 
+    const LITTER = { pond: ['#d9f06a', '#ffb3d1', '#2f8a14'], bog: ['#d8371a', '#ff7a1f', '#ffd04a', '#8f2a10'], marsh: ['#7a5fd6', '#38c8b0', '#46309a'] }[map.id];
+    for (let i = 0; i < (map.id === 'bog' ? 95 : 34); i++) { const x = .3 + p2.rnd() * (W - .6), y = .3 + p2.rnd() * (D - .6), on = near(x, y); if (on < H + .05 && p2.rnd() < .7 || on >= H + .05 && on < H + .3 || wet(x, y, .1)) continue; const s = .1 + p2.rnd() * .07, a = p2.rnd() * TAU, col = p2.pick(LITTER); g.save(); g.translate(x, y); g.rotate(a); for (const [dy, k, f] of [[.035, 1.12, t.edge + '60'], [0, 1, col]]) { g.beginPath(); g.moveTo(-s * 1.3 * k, dy); g.quadraticCurveTo(0, -s * 1.1 * k + dy, s * 1.3 * k, dy); g.quadraticCurveTo(0, s * 1.1 * k + dy, -s * 1.3 * k, dy); g.fillStyle = f; g.fill(); } p.curve([[-s * 1.5, 0], [s * .8, 0]], t.ink + '70', .025); g.restore(); }
+
     // ---- hard cartoon shadows under the props
     for (const [kind, x, y, s] of map.props) { const w = { house: 1.65, log: 0, gate: 0, statue: 0, reeds: 0, lantern: .55, hay: 1.25 }[kind]; if (w === 0) continue; p.oval(x + s * .22, y + s * .1, s * (w || 1.15), s * (w || 1.15) * .5, t.edge + '77'); }
 
@@ -170,11 +178,16 @@
       }
     }
 
+    const FRUIT = { pond: ['#ffd3e6', '#ff8fc0'], bog: ['#ffd04a', '#ff9a1f'], marsh: ['#8dfff0', '#3fd8ff'] }[map.id];
+    for (const [x, y, r] of trees) for (let i = 0; i < r * 5; i++) { const a = p2.rnd() * TAU, d = p2.rnd() * r * .72, X = x + Math.cos(a) * d - r * .1, Y = y + Math.sin(a) * d - r * .16; if (i % 3) p.oval(X, Y, .06, .045, t.leaf[3]); else { const n = map.id === 'pond' ? 5 : 1; if (n > 1) { for (const line of [1, 0]) for (let j = 0; j < 5; j++) { const b = j / 5 * TAU; p.oval(X + Math.cos(b) * .075, Y + Math.sin(b) * .065, .06, .055, FRUIT[0], line ? t.ink : null, .05); } p.oval(X, Y, .04, .035, FRUIT[1]); } else { p.oval(X, Y, .085, .08, FRUIT[1], t.ink, .055); p.oval(X - .025, Y - .03, .035, .03, '#ffffff'); } } }
+
     // ---- light: bright middle, dark edges, coloured glows
     g.globalCompositeOperation = 'soft-light'; let q = g.createRadialGradient(W * .45, D * .42, 1, W * .5, D * .5, D * .62); q.addColorStop(0, t.light1 + (map.id === 'marsh' ? '55' : 'aa')); q.addColorStop(.55, t.light1 + '22'); q.addColorStop(1, t.edge + 'aa'); g.fillStyle = q; g.fillRect(0, 0, W, D);
     g.globalCompositeOperation = 'multiply'; q = g.createRadialGradient(W * .5, D * .48, D * .3, W * .5, D * .5, D * .68); q.addColorStop(0, '#ffffff'); q.addColorStop(1, map.id === 'marsh' ? '#7f86b8' : '#b9b49a'); g.fillStyle = q; g.fillRect(0, 0, W, D);
+    if (map.id !== 'marsh') { g.globalCompositeOperation = 'soft-light'; for (const [x, w, a] of [[1.2, 1.5, '60'], [1.4, 1.1, '38'], [4.1, .8, '48'], [6.4, 2, '48'], [6.7, 1.4, '30'], [10, 1.1, '48']]) { q = g.createLinearGradient(x, 0, x + 5, D * .8); q.addColorStop(0, '#fffbe0' + a); q.addColorStop(1, '#fffbe000'); p.poly([[x, 0], [x + w, 0], [x + w * 1.7 + 6.5, D * .85], [x + 6, D * .85]], q); } }   // beams of sun from the top left
     g.globalCompositeOperation = 'screen';
-    for (const [kind, x, y, s] of map.props) { const col = { lantern: '#ff9a2e', mushroom: map.id === 'marsh' ? '#1fd6b4' : null, crystal: '#9a4dff', house: '#ff9f2e' }[kind]; if (!col) continue; const r = kind === 'lantern' ? 2.3 : kind === 'house' ? 1.7 : s * 2.6, yy = kind === 'house' ? y + .5 : y; q = g.createRadialGradient(x, yy, 0, x, yy, r); q.addColorStop(0, col + 'cc'); q.addColorStop(.4, col + '55'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(x - r, yy - r, r * 2, r * 2); }
+    for (const [kind, x, y, s] of map.props) { const col = {  mushroom: map.id === 'marsh' ? '#1fd6b4' : null, crystal: '#9a4dff', house: '#ff9f2e' }[kind]; if (!col) continue; const r = kind === 'house' ? 1.7 : s * 2.6, yy = kind === 'house' ? y + .5 : y; q = g.createRadialGradient(x, yy, 0, x, yy, r); q.addColorStop(0, col + 'cc'); q.addColorStop(.4, col + '55'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(x - r, yy - r, r * 2, r * 2); }
+    for (const [kind, x, y] of map.props) if (kind === 'lantern') for (const [mode, r, a, b] of [['soft-light', 2.7, '#fff0b0ff', '#ffe08a70'], ['overlay', 1.7, '#ffd070c0', '#ffc05a40'], ['screen', 1.35, '#b8620ad0', '#8a440a60']]) { g.globalCompositeOperation = mode; q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, a); q.addColorStop(.5, b); q.addColorStop(1, b.slice(0, 7) + '00'); g.save(); g.translate(0, y * .3); g.scale(1, .7); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
     g.globalCompositeOperation = 'source-over';
     return c;
   }

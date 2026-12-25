@@ -5,14 +5,16 @@
   'use strict';
   const { P, at, oval, sheet } = window.UpgradeArt.tools, { ramp, inside, blob, poly } = window.HeroArt.brush, made = {};
   // light, body, shade, outline
-  const RED = ['#ff8b83', '#f8404a', '#d3202f', '#6d0b18'], LEAF = ['#c6f56a', '#7fd62f', '#4a9e1c', '#1d4a0e'], NUT = ['#ffd79a', '#e09a4c', '#a8622a', '#4f2810'], BLUE = ['#9fdcff', '#3a9cff', '#1c62d0', '#0c2c74'],
+  const RED = ['#ff8b83', '#f8404a', '#d3202f', '#6d0b18'], LEAF = ['#c6f56a', '#7fd62f', '#4a9e1c', '#1d4a0e'], NUT = ['#ffd79a', '#e09a4c', '#a8622a', '#4f2810'],
     IRON = ['#f4f8fc', '#b9c6d3', '#78889a', '#303c4a'], GOLD = ['#fff3a0', '#ffc928', '#e08a0c', '#7a3f04'], GEM = ['#e6bcff', '#a94dff', '#6a22cc', '#32086e'], CAMO = ['#c2d179', '#8ea548', '#5f7a2c', '#26340f'], STEEL = ['#93a5b8', '#5c6d80', '#39485a', '#161f2b'];
+  // his own skin under what he wears, a colour for every strength, as in ant.js; and his legs
+  const SKIN = [RED, ['#e4ff9a', '#a6e04a', '#6cb02a', '#24480e'], ['#ffe6bb', '#f3bd77', '#c98744', '#4a270d'], ['#c4eaff', '#66bdff', '#2f86da', '#0f2f70'], ['#a9b5c4', '#6b788a', '#46525f', '#1b222b'], ['#ffd08a', '#ff9422', '#d8680c', '#5e2604'], ['#b890ff', '#7a48d0', '#48229a', '#23084e'], CAMO, RED, CAMO], CAPNUT = ['#c98250', '#8a4a1e', '#5f3010', '#331603'], DEEPBLUE = ['#7fb8ff', '#2673ea', '#174fb4', '#0a2360'];
   const line = (g, d, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(typeof d === 'string' ? P(d) : d); };
   const solid = (g, path, c, y0, y1, on) => { line(g, path, 9, c[3]); g.fillStyle = ramp(g, -20, y0, 24, y1, c[0], c[1], c[1], c[2]); g.fill(path); if (on) inside(g, path, on); };
   const HEAD = oval(0, 0, 62, 58), CAP = P('M-66 4C-74 -46 -40 -70 0 -70C40 -70 74 -46 66 4C48 -20 22 -24 0 -8C-22 -24 -48 -20 -66 4Z');
   const spots = g => { for (const [x, y, a, b, q, c] of [[-40, -34, 21, 14, -.5, '#4c6420'], [16, -46, 22, 12, .2, '#5d3f1c'], [52, -8, 14, 19, .2, '#4c6420'], [-54, 14, 13, 18, .2, '#5d3f1c'], [30, 42, 22, 11, -.3, '#4c6420'], [-14, -14, 11, 8, .4, '#33451a']]) { g.fillStyle = c; g.fill(oval(x, y, a, b, q)); } };
   function bug(g, n, look) {                                    // look: how far his face is turned to the side
-    const camo = n === 7 || n === 9, plate = n === 8 || n === 9, c = camo ? CAMO : n === 6 ? GEM : RED, W = [null, LEAF, NUT, BLUE, IRON, GOLD, GEM, null, STEEL, STEEL][n], limb = n === 6 ? '#32086e' : camo ? '#26340f' : '#5a0a14';
+    const camo = n === 7 || n === 9, plate = n === 8 || n === 9, c = SKIN[n], W = [null, LEAF, CAPNUT, DEEPBLUE, IRON, GOLD, GEM, null, STEEL, STEEL][n], limb = c[3];
     // feelers, and stubby legs under him where a bloon has its knot
     for (const e of [-1, 1]) { line(g, `M${e * 20} -46Q${e * 28} -82 ${e * 50} -84`, 9, limb); blob(g, e * 52, -84, 13, 13, limb); blob(g, e * 52, -85, 8.500, 8.500, c[1]); blob(g, e * 52 - 2, -88, 3.500, 3, '#ffffffc0'); }
     line(g, 'M-26 50L-34 72M0 56V78M26 50L34 72', 13, limb);
@@ -25,8 +27,8 @@
       if (n === 4) solid(g, P('M-15 -60L0 -100 15 -60Z'), IRON, -100, -60);
       if (n === 5) { solid(g, P('M-42 -52L-52 -98 -22 -78 0 -106 22 -78 52 -98 42 -52Z'), GOLD, -100, -50); for (const [x, y] of [[-50, -98], [0, -106], [50, -98]]) blob(g, x, y, 7, 7, '#ff4b57'); }
       solid(g, CAP, W, -70, 0, () => {
-        if (n === 2) line(g, 'M-60 -30Q0 -58 60 -30M-40 -60L-22 -14M40 -60L22 -14M0 -66V-10', 4, NUT[2]);
-        if (n === 3) { line(g, 'M0 -70V-6', 5, BLUE[3]); for (const [x, y, r] of [[-36, -44, 9], [36, -44, 9], [-46, -18, 6], [46, -18, 6]]) blob(g, x, y, r, r, '#c9efff'); }
+        if (n === 2) line(g, 'M-60 -30Q0 -58 60 -30M-40 -60L-22 -14M40 -60L22 -14M0 -66V-10', 4, CAPNUT[3]);
+        if (n === 3) { line(g, 'M0 -70V-6', 5, DEEPBLUE[3]); for (const [x, y, r] of [[-36, -44, 9], [36, -44, 9], [-46, -18, 6], [46, -18, 6]]) blob(g, x, y, r, r, '#c9efff'); }
         if (n === 4) { line(g, 'M0 -70V-6', 5, IRON[2]); for (const x of [-46, -24, 24, 46]) blob(g, x, -30, 4.500, 4.500, IRON[3]); }
         if (plate) { if (n === 9) spots(g); g.fillStyle = '#ffc42e'; g.fillRect(-7, -72, 14, 70); }
       });
@@ -36,7 +38,7 @@
     // the shine, always at the same place
     line(g, 'M34 -46Q50 -36 54 -18', 9, '#ffffffe8'); blob(g, 55, -2, 4.500, 5, '#ffffffe8');
     // eyes under a frown, and the jaws
-    g.translate(look || 0, 0); for (const e of [-1, 1]) { const E = oval(e * 22, 6, 19, 22); line(g, E, 8, limb); g.fillStyle = n === 6 ? '#fff48a' : '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 17, 11, 9.500, 11.500, '#170a10'); blob(g, e * 17 - 3, 6, 3.500, 4, '#fff'); at(g, e * 22, 6, 0, e, () => { poly(g, limb, -26, -30, 26, -30, 26, -18, -26, 0); poly(g, W && !camo && n !== 1 ? W[1] : c[1], -26, -34, 26, -34, 26, -24, -26, -6); }); }); }
+    g.translate(look || 0, 0); for (const e of [-1, 1]) { const E = oval(e * 22, 6, 19, 22); line(g, E, 8, limb); g.fillStyle = n === 6 ? '#fff48a' : '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 17, 11, 9.500, 11.500, '#170a10'); blob(g, e * 17 - 3, 6, 3.500, 4, '#fff'); at(g, e * 22, 6, 0, e, () => { poly(g, limb, -26, -30, 26, -30, 26, -18, -26, 0); poly(g, c[2], -26, -34, 26, -34, 26, -24, -26, -6); }); }); }
     for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => { g.fillStyle = limb; g.fill(P('M6 38C26 34 34 48 22 62C20 52 12 48 4 48Z')); });
   }
   // the boss: one big round ball with a horn, orange bands and wing cases

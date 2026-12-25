@@ -132,7 +132,7 @@
   }
   /* The Red Ant from the front corner, in the armour of look n (see LOOKS in ant.js). About 260 wide around 0, 0. */
   function bigAnt(g, n) {
-    const L = window.AntArt.LOOKS[n], css = c => '#' + c.toString(16).padStart(6, '0'), night = n === 6, camo = n === 7 || n === 9, plate = n === 8 || n === 9, c = night ? ['#6b3fb0', '#3f2280'] : camo ? ['#9fb052', '#66782f'] : ['#f5422f', '#b01d17'], A = [css(L.shell), css(L.trim)], leg = night ? '#2a1548' : camo ? '#33401a' : '#5a1210'; if (plate) A[1] = n === 9 ? '#36441c' : '#2c3744'; const blots = q => { for (const [x, y, rx, ry, k] of q) { g.fillStyle = k ? '#6b4a24' : '#37491c'; g.fill(oval(x, y, rx, ry, k ? .4 : -.3)); } };
+    const L = window.AntArt.LOOKS[n], css = c => '#' + c.toString(16).padStart(6, '0'), night = n === 6, camo = n === 7 || n === 9, plate = n === 8 || n === 9, c = [css(L.body), css(L.deep)], A = [css(L.shell), css(L.trim)], leg = css(L.leg); if (n === 2) A.splice(0, 2, '#a35a26', '#6b3414'); if (plate) A[1] = n === 9 ? '#36441c' : '#2c3744'; const blots = q => { for (const [x, y, rx, ry, k] of q) { g.fillStyle = k ? '#6b4a24' : '#37491c'; g.fill(oval(x, y, rx, ry, k ? .4 : -.3)); } };
     const stroke = (d, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(P(d)); }, limbs = ds => { for (const [w, col] of [[21, INK], [10, leg]]) for (const d of ds) stroke(d, w, col); };
     limbs(['M-34 22L-74 34 -92 78', 'M-14 30L-34 60 -36 98', 'M14 30L4 66 14 100', 'M40 22L62 84 80 98']);
     cel(g, oval(-72, -16, 58, 50, -.2), n ? A[0] : c[0], n ? A[1] : c[1], '#ffffffb0', { dash: [40, 14, 12, 900], off: -210, inside() {

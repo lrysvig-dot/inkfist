@@ -124,6 +124,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
         const F = MapArt.FRAME, w = (F.l + F.r) * size, h = (F.up + F.down) * size, k = Math.sin(TILT), art = new T.CanvasTexture(MapArt.sprite(kind, map)); art.colorSpace = T.SRGBColorSpace; art.anisotropy = 4;
         const o = own(card3d, new T.MeshBasicMaterial({ map: art, alphaTest: .4, alphaToCoverage: true, side: T.DoubleSide })), up = (F.up - F.down) / 2 * size * k, front = kind === 'log' ? .95 : 0;
         o.quaternion.copy(camera.quaternion); o.scale.set(s ? -w : w, h * k, 1); o.position.set(at(s, x), 0, wz(z + front)).addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), up).addScaledVector(new T.Vector3(0, 0, 1).applyQuaternion(camera.quaternion), kind === 'log' || kind === 'gate' ? 1.6 : size * .6);
+        if (kind === 'reeds' && !calm) life.push({ kind: 'sway', o, s, a: x + z, at: o.position.clone(), up: new T.Vector3(), tall: up });   // they bend in the wind
       }
       const eggs = model('eggs' + s, () => {
         const g = new T.Group();
@@ -143,23 +144,30 @@ setTimeout(function () {                    // a moment later, so the loading sc
       }
       if (map.id === 'marsh') for (let i = 0; i < 4; i++) { const o = own(flat, new T.MeshBasicMaterial({ map: mist, transparent: true, depthWrite: false, opacity: .3 })); o.rotation.x = -Math.PI / 2; o.scale.set(.5, .16, 1); life.push({ kind: 'mist', o, s, x: i * 4, z: 2.5 + i * 4.1, v: .25 + i * .07, a: i * 2 }); }
       if (map.stream) for (let i = 0; i < 6; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: th.water[3], transparent: true })); o.scale.set(.16, .01, .035); life.push({ kind: 'flow', o, s, t: i / 6, off: (i % 3 - 1) * .24 }); }
+      for (const w of map.water) for (let i = 0; i < 4; i++) { const o = own(card3d, new T.MeshBasicMaterial({ map: glintTex, color: map.id === 'marsh' ? 0xbfe4ff : 0xffffff, transparent: true, opacity: 0, depthWrite: false })); o.rotation.x = -Math.PI / 2; o.scale.setScalar(.01); life.push({ kind: 'glint', o, s, w, t: i / 4 }); }
       for (const [x, z, rx, rz] of map.water) for (let i = 0; i < 3; i++) { const o = own(ringGeo, new T.MeshBasicMaterial({ color: th.water[3], transparent: true, depthWrite: false })); ripples.push({ o, s, x, z, rx, rz, t: i / 3, px: 0, pz: 0 }); }
       for (let i = 0; i < 9; i++) { const o = own(ball, new T.MeshBasicMaterial({ color: th.drift, transparent: true })); if (map.id === 'marsh') shine(o); drift.push({ o, s, x: Math.random() * 13, z: Math.random() * 16.8, a: Math.random() * 6, v: .25 + Math.random() * .3 }); }
     }
     if (!$('hud').hidden || !$('menu').hidden) requestAnimationFrame(fit);
   }
   const mist = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 64); q.addColorStop(0, '#dff4ffcc'); q.addColorStop(.5, '#cfe8ff55'); q.addColorStop(1, '#cfe8ff00'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
+  // the glint of the sun on water
+  const glintTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.translate(32, 32); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 5 : 30; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.fill(); return new T.CanvasTexture(c); })();
+  // a slim body in rings, and four thin glassy wings
   function dragonfly(i) {
-    const c = i ? 0xff5fa2 : 0x2f7df0, g = model('dragonfly' + i, () => { const g = new T.Group(); mesh(ball, c, .07, .07, .34, 0, 0, -.1, g); mesh(ball, c, .11, .1, .11, 0, 0, .26, g); return g; }), w = new T.Group();
-    for (const [x, z] of [[-1, .1], [1, .1], [-1, -.1], [1, -.1]]) { const q = mesh(ball, 0xeafcff, .3, .015, .08, x * .3, .05, z, w); q.rotation.y = x * z * 2; }
-    const o = new T.Group(); o.add(g, w); o.userData.wings = w; return o;
+    const c = i ? 0xff6aa8 : 0x2f8df0, dark = i ? 0xa31c5c : 0x14489c, g = model('dragonfly' + i, () => { const g = new T.Group(); for (let k = 0; k < 6; k++) mesh(ball, k % 2 ? dark : c, .042 - k * .003, .042, .06, 0, 0, -.02 - k * .085, g); mesh(ball, c, .075, .07, .1, 0, .01, .1, g); mesh(ball, dark, .07, .065, .06, 0, .01, .23, g); for (const e of [-1, 1]) mesh(ball, 0xffffff, .035, .035, .035, e * .045, .035, .26, g); return g; }), w = new T.Group();
+    const m = new T.MeshBasicMaterial({ color: i ? 0xffe2ef : 0xd8f4ff, transparent: true, opacity: .62, depthWrite: false }); for (const e of [-1, 1]) for (const [z, turn, l] of [[.12, .22, .26], [0, -.3, .22]]) { const q = new T.Mesh(ball, m), h = new T.Group(); q.scale.set(l, .008, .06); q.position.x = e * l; h.position.set(e * .04, .06, z); h.rotation.y = -e * turn; q.userData.own = true; h.add(q); w.add(h); }
+    const o = new T.Group(); o.add(g, w); o.scale.setScalar(.92); o.userData.wings = w; return o;
   }
+  const SPIN = new T.Quaternion(), OUT = new T.Vector3(0, 0, 1);
   function ambient(dt) {
     const kind = shown.id;
     for (const q of life) {
       const m = q.s ? -1 : 1;
       if (q.kind === 'fish') { q.a += q.v * dt; const r = q.r + Math.sin(q.a * 3) * .12; q.o.position.set(at(q.s, 6.5 + Math.cos(q.a) * r), .015, wz(7.6 + Math.sin(q.a) * r)); q.o.rotation.y = Math.atan2(-Math.sin(q.a) * m * q.v, Math.cos(q.a) * q.v) + Math.sin(q.a * 22) * .18; }
-      else if (q.kind === 'fly') { q.a += dt; const x = 6.5 + Math.sin(q.a * .7) * 4.2 + Math.sin(q.a * 2.3) * .6, z = 7 + Math.cos(q.a * .53) * 4.4, px = at(q.s, x), pz = wz(z); q.o.rotation.y = Math.atan2(px - q.o.position.x, pz - q.o.position.z); q.o.position.set(px, 2 + Math.sin(q.a * 3) * .15, pz); blob(px, pz, q.o.rotation.y, .1, .34, 2); q.o.userData.wings.rotation.z = Math.sin(q.a * 60) * .5; }
+      else if (q.kind === 'fly') { q.a += dt; const x = 6.5 + Math.sin(q.a * .7) * 1.7 + Math.sin(q.a * 2.3) * .3, z = 7.7 + Math.cos(q.a * .53) * 1.6, px = at(q.s, x), pz = wz(z); q.o.rotation.y = Math.atan2(px - q.o.position.x, pz - q.o.position.z); q.o.position.set(px, 1 + Math.sin(q.a * 3) * .12, pz); blob(px, pz, q.o.rotation.y, .07, .24, 1); q.o.userData.wings.rotation.z = Math.sin(q.a * 60) * .5; }
+      else if (q.kind === 'sway') { q.a += dt; const w = Math.sin(q.a * 1.3) * .05 + Math.sin(q.a * 3.1) * .018; q.o.quaternion.copy(camera.quaternion).multiply(SPIN.setFromAxisAngle(OUT, w)); q.o.position.copy(q.at).addScaledVector(q.up.set(-Math.sin(w), Math.cos(w) - 1, 0).applyQuaternion(camera.quaternion), q.tall); }
+      else if (q.kind === 'glint') { if ((q.t += dt * .55) >= 1) { q.t -= 1; const a = Math.random() * 6.283, r = .3 + Math.random() * .55, [x, z, rx, rz] = q.w; q.o.position.set(at(q.s, x + Math.cos(a) * rx * r), .03, wz(z + Math.sin(a) * rz * r)); } const k = Math.max(0, Math.sin(q.t * Math.PI * 2)); q.o.scale.setScalar(.01 + k * .5); q.o.rotation.z = q.t * 1.2; q.o.material.opacity = k * .9; }
       else if (q.kind === 'duck') { q.a += dt * .3; const [cx, cz, rx, rz] = shown.water[0], f = a => [at(q.s, cx + Math.cos(a) * rx * .6), wz(cz + Math.sin(a) * rz * .55)], [px, pz] = f(q.a), [nx, nz] = f(q.a + .05); q.o.position.set(px, Math.sin(q.a * 9) * .02, pz); q.o.rotation.y = Math.atan2(nx - px, nz - pz); blob(px, pz, q.o.rotation.y, .32, .46, .1); }
       else if (q.kind === 'smoke') { if ((q.t += dt * .28) >= 1) q.t -= 1; const h = shown.props.find(p => p[0] === 'house'); q.o.position.set(at(q.s, h[1] + .84) + q.t * .5, 5.6 + q.t * 1.8, wz(h[2])); q.o.scale.setScalar(.12 + q.t * .28); q.o.material.opacity = .75 * (1 - q.t); }
       else if (q.kind === 'mist') { q.a += dt; q.x += q.v * dt; if (q.x > 12.9) q.x = 0; q.o.position.set(at(q.s, q.x), .9, wz(q.z + Math.sin(q.a * .3) * .6)); q.o.material.opacity = .5 * Math.sin(Math.min(1, q.x / 12.9) * Math.PI); }
