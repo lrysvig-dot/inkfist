@@ -5,7 +5,7 @@
    Net.host / Net.join / Net.leave run the connection, the `on` functions tell game.js what happened. */
 (function () {
   'use strict';
-  const S = window.Sim, VERSION = 3, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
+  const S = window.Sim, VERSION = 6, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
   const GONE = 30000, QUIET = 4000, CHECK = 60;     // ms without a word before giving up, and before dialling again; steps between checks
   let peer = null, conn = null, role = null, code = '', on = {}, met = null, timer = 0, dialled = 0, heard = 0, shown = false, secret = '';
   let m = null;                                     // the match: see begin()
@@ -46,7 +46,7 @@
     const old = conn; conn = c; heard = now(); if (old && old !== c) try { old.close(); } catch (e) { /* gone already */ }
     c.on('data', t => { if (conn !== c) return; heard = now(); let o; try { o = JSON.parse(t); } catch (e) { return; } if (o && typeof o === 'object') hear(o); });
     c.on('close', () => { if (conn === c) heard = Math.min(heard, now() - QUIET); });
-    say({ k: 'hi', v: VERSION, name: on.name, hero: on.hero(), secret, got: m ? m.theirs : 0, g: rounds });
+    say({ k: 'hi', v: VERSION, name: on.name, hero: on.hero(), team: on.team(), secret, got: m ? m.theirs : 0, g: rounds });
   }
 
   function hear(o) {
@@ -54,9 +54,9 @@
     if (o.k === 'hi') {
       if (o.v !== VERSION) return fail('You and your friend have different versions of the game. Both refresh the page and try again.');
       if (role === 'guest' && !met) secret = String(o.secret || '');
-      const again = met; met = { name: tidyName(o.name), hero: heroIn(o.hero) };
+      const again = met; met = { name: tidyName(o.name), hero: heroIn(o.hero), team: S.teamIn(o.team) };
       if (!again) { on.met(met.name); if (role === 'host') begin(on.map()); }
-      else if (role === 'host' && o.g !== rounds) { say({ k: 'start', g: rounds, map: m.map, heroes: m.heroes }); resend(0); }      // it missed the start
+      else if (role === 'host' && o.g !== rounds) { say({ k: 'start', g: rounds, map: m.map, heroes: m.heroes, teams: m.teams }); resend(0); }      // it missed the start
       if (m && again && o.g === rounds) { resend(o.got | 0); if (wants[0]) say({ k: 'again' }); }
       return;
     }
@@ -66,7 +66,7 @@
     if (o.k === 'bye') { const f = on.left; close(); f('left'); return; }
     if (o.k === 'say') { if (Number.isInteger(o.i)) on.say(o.i); return; }
     if (o.k === 'again') { wants[1] = true; if (!rematch()) on.again(); return; }
-    if (o.k === 'start' && role === 'guest') { if (S.MAPS[o.map] && o.g > rounds) begin(o.map, o.g, Array.isArray(o.heroes) ? [heroIn(o.heroes[0]), heroIn(o.heroes[1])] : null); return; }
+    if (o.k === 'start' && role === 'guest') { if (S.MAPS[o.map] && o.g > rounds) begin(o.map, o.g, Array.isArray(o.heroes) ? [heroIn(o.heroes[0]), heroIn(o.heroes[1])] : null, Array.isArray(o.teams) ? [S.teamIn(o.teams[0]), S.teamIn(o.teams[1])] : null); return; }
     if (!m || o.g !== rounds) return;
     if (o.k === 'go') {
       if (Array.isArray(o.c)) for (const q of o.c) if (Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= m.theirs) book(m.b, q[0], q[1]);
@@ -83,12 +83,12 @@
   const book = (log, n, c) => { if (!log.has(n)) log.set(n, []); log.get(n).push(c); };
   /* n: the step about to run. mine/theirs: moves are known for every step before these.
      a, b: my moves and the other player's, by step. at, when: how far the other side was, and when it said so. */
-  function begin(map, g, heroes) {
-    heroes = heroes || [on.hero(), met.hero];                                      // by seat; the host decides both
+  function begin(map, g, heroes, teams) {
+    heroes = heroes || [on.hero(), met.hero]; teams = teams || [S.teamIn(on.team()), met.team];   // by seat; the host decides both
     rounds = g || rounds + 1; wants = [false, false];
-    m = { map, heroes, n: 0, mine: 0, theirs: 0, a: new Map(), b: new Map(), unsent: [], at: 0, when: now(), fixes: 0, parts: '', check: { mine: new Map(), theirs: new Map() }, tell: null, over: false };
-    if (role === 'host') say({ k: 'start', g: rounds, map, heroes });
-    on.start(map, heroes); flush();
+    m = { map, heroes, teams, n: 0, mine: 0, theirs: 0, a: new Map(), b: new Map(), unsent: [], at: 0, when: now(), fixes: 0, parts: '', check: { mine: new Map(), theirs: new Map() }, tell: null, over: false };
+    if (role === 'host') say({ k: 'start', g: rounds, map, heroes, teams });
+    on.start(map, heroes, teams); flush();
   }
   const delay = () => Math.max(3, Math.min(15, Math.ceil((lag / 2 + 45) / STEP) + 1));
   function flush() {
@@ -136,7 +136,7 @@
 
   window.Net = Object.assign(Match, {
     CODE, clean, tidyName, leave: close, get able() { return !!(window.Peer && window.RTCPeerConnection); },
-    /* `hooks`: name, map() -> map number, code(text), met(name), hero(), start(map, heroes), say(i), again(), fix(match), left('left' | 'lost'), fail(text) */
+    /* `hooks`: name, map() -> map number, code(text), met(name), hero(), team(), start(map, heroes, teams), say(i), again(), fix(match), left('left' | 'lost'), fail(text) */
     host(hooks) { close(); on = hooks; role = 'host'; secret = fresh() + fresh() + fresh(); start(); },
     join(text, hooks) { close(); on = hooks; role = 'guest'; code = clean(text); secret = ''; open(); const mine = peer; peer.on('open', () => { if (peer === mine && !met) dial(); }); }
   });

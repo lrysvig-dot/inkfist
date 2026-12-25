@@ -39,8 +39,20 @@
     g.translate(look || 0, 0); for (const e of [-1, 1]) { const E = oval(e * 22, 6, 19, 22); line(g, E, 8, limb); g.fillStyle = n === 6 ? '#fff48a' : '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 17, 11, 9.500, 11.500, '#170a10'); blob(g, e * 17 - 3, 6, 3.500, 4, '#fff'); at(g, e * 22, 6, 0, e, () => { poly(g, limb, -26, -30, 26, -30, 26, -18, -26, 0); poly(g, W && !camo && n !== 1 ? W[1] : c[1], -26, -34, 26, -34, 26, -24, -26, -6); }); }); }
     for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => { g.fillStyle = limb; g.fill(P('M6 38C26 34 34 48 22 62C20 52 12 48 4 48Z')); });
   }
+  // the boss: one big round ball with a horn, orange bands and wing cases
+  const NAVY = ['#8fb0ff', '#4467c8', '#25408f', '#101a45'], HOT = ['#ffd58a', '#ff9527', '#d9600c', '#5a2204'];
+  function beetle(g) {
+    for (const e of [-1, 1]) { line(g, `M${e * 48} 32L${e * 74} 26L${e * 78} 48M${e * 40} 48L${e * 58} 56L${e * 60} 74`, 15, NAVY[3]); for (const [x, y] of [[74, 26], [58, 56]]) blob(g, e * x, y, 6, 6, HOT[1]); }
+    solid(g, P('M-26 -46C-26 -74 -18 -90 16 -106C12 -88 24 -76 28 -46Z'), HOT, -106, -46, () => line(g, 'M-13 -56C-12 -72 -7 -82 2 -90', 6, '#ffffffa0'));
+    solid(g, oval(0, 0, 70, 64), NAVY, -64, 62, () => {
+      line(g, 'M-74 -20L-54 -34 -36 -24 -18 -38 0 -28 18 -38 36 -24 54 -34 74 -20', 17, HOT[1]); line(g, 'M-74 -12L-54 -26 -36 -16 -18 -30 0 -20 18 -30 36 -16 54 -26 74 -12', 4, HOT[2]); line(g, 'M0 -70V-10', 5, NAVY[3]);
+    });
+    line(g, 'M40 -48Q56 -36 60 -18', 9, '#ffffffe8'); blob(g, 61, -2, 4.500, 5, '#ffffffe8');
+    for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => solid(g, P('M8 40C34 34 46 50 28 74C27 62 18 54 6 56Z'), HOT, 36, 74));
+    for (const e of [-1, 1]) { const E = oval(e * 25, 8, 21, 24); line(g, E, 9, NAVY[3]); g.fillStyle = '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 19, 13, 12, 14, HOT[1]); blob(g, e * 18, 14, 7, 9, '#170a10'); blob(g, e * 18 - 3, 9, 3.500, 4, '#fff'); at(g, e * 25, 8, 0, e, () => { poly(g, NAVY[3], -30, -34, 30, -34, 30, -17, -30, 3); poly(g, NAVY[2], -30, -40, 30, -40, 30, -23, -30, -4); }); }); }
+  }
   const url = (k, w, h, f) => made[k] || (made[k] = sheet(w, h, f).toDataURL());
-  UpgradeArt.oneBug = n => url('o' + n, 220, 240, g => at(g, 110, 134, 0, 1.15, () => bug(g, n)));
+  UpgradeArt.oneBug = n => n >= BeetleArt.FIRST ? url('boss', 226, 240, g => at(g, 113, 137, 0, 1.22, () => beetle(g))) : url('o' + n, 220, 240, g => at(g, 110, 134, 0, 1.15, () => bug(g, n)));
   UpgradeArt.bug = n => url('p' + n, 226, 226, g => { at(g, 77, 125, 0, 1.13, () => bug(g, n, -15)); at(g, 149, 127, 0, 1.13, () => bug(g, n)); });
   // the bug boost: one in a hurry, with the blur he leaves behind
   const boost = UpgradeArt.boost; UpgradeArt.boost = kind => kind !== 'bug' ? boost(kind) : url('boost', 226, 226, g => { [[74, .25], [98, .5], [149, 1]].forEach(([x, a]) => { g.globalAlpha = a; g.drawImage(sheet(220, 240, q => at(q, 110, 134, 0, 1.13, () => bug(q, 0))), x - 110, -7, 220, 240); }); g.globalAlpha = 1; });

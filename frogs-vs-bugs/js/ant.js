@@ -108,5 +108,5 @@
     hang(head, .2, Math.sin(step) * .09, Math.sin(step * 2) * .07, Math.sin(step * 2) * .025); hang(back, -.2, -Math.sin(step) * .13, Math.sin(step * 2 + 1) * .06, Math.sin(step * 2 + 1) * .03);
     g.userData.edge = .085; return g;
   }
-  window.AntArt = { LOOKS, FRAMES, look, build };
+  window.AntArt = { LOOKS, FRAMES, look, build, tools: { wear, stick, mark, line, stand, once, small, ball, dot8, cone } };
 })();
