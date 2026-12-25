@@ -14,7 +14,7 @@
 
   // Characters in the game right now. The others are still defined below, just switched off:
   // add a name here to bring one back (frogs: tongue, bubble, dart, drum, farmer, toad, ice; bugs: red, blue, green, wasp, snail, beetle).
-  const ENABLED = { frogs: ['tongue', 'ninja', 'bubble', 'dart', 'chopper', 'jet', 'drum', 'farmer'], bugs: ['red', 'wasp', 'beetle'] };
+  const ENABLED = { frogs: ['tongue', 'wizard', 'ninja', 'bubble', 'dart', 'chopper', 'jet', 'drum', 'farmer'], bugs: ['red', 'wasp', 'beetle'] };
 
   /* Maps. Positions are on one player's field; the other player's is a mirror image.
      path: corners, rounded off by `bend`. trees and props block building, water does not. */
@@ -224,6 +224,27 @@
           { cost: 3300, name: 'Flying saucer', info: 'No more attack runs: he hovers over the bugs, burns them and slows them down', add: { dmg: 1, targets: 10 }, set: { hover: 1, beam: { r: 1.25, every: .4, slow: .75 } } },
           { cost: 5600, name: 'Storm saucer', info: 'Lightning jumps from his light to 3 more bugs. Ability: he flashes through the 12 toughest', add: { dmg: 3 }, set: { arc: 3, ability: { name: 'Warp strike', air: 'warp', n: 12, dmg: 130, wait: 40 } } },
           { cost: 21000, name: 'Mothership', info: 'A giant light, lightning to 6 more bugs, warps through 7 every 5 s. Ability: a black hole', add: { dmg: 12 }, set: { arc: 6, boss: 2, beam: { r: 1.7, every: .4, slow: .55 }, super: { kind: 'warp', every: 5, n: 7, dmg: 130 }, ability: { name: 'Black hole', air: 'hole', r: 4, time: 4, dmg: 30, end: 400, wait: 50 } } }]] },
+    /* The Wizard Frog has three schools of magic that have nothing in common but the bolt they start with (see magic).
+       Fire: blast (his bolts explode), wall (a wall of fire on the path), breath (no more bolts: he breathes fire at everything in front of him),
+       drake (a little dragon that shoots for itself). Time: echo (every bolt hits again a moment later, that many times), zone (a bubble of slow time).
+       Tricks: hex (turns the toughest bug into a snail: slow, bare, and with a good part of its health gone). Abilities (wiz): meteor, stop, hex. */
+    wizard: { name: 'Wizard Frog', color: 0x6a3ad8, info: 'Learns one of three schools: fire, time or tricks', cost: 850,
+      base: { magic: 1, rate: 1, range: 2.9, dmg: 2, targets: 1 }, paths: [
+        [{ cost: 475, name: 'Fireball', info: 'His bolts explode and hit every bug around', set: { blast: .85 } },
+          { cost: 775, name: 'Wall of fire', info: 'Puts a wall of fire across the path every 5 s', set: { wall: { every: 5, time: 4, dmg: 2, r: .85 } } },
+          { cost: 4000, name: 'Dragon breath', info: 'Breathes fire at every bug in front of him, and burns through armour', add: { range: .2 }, set: { breath: 1, rate: .2, dmg: 2, breaks: 1 } },
+          { cost: 7800, name: 'Dragon friend', info: 'A little dragon fights at his side. Ability: a meteor on the biggest group', add: { dmg: 2 }, set: { drake: { every: .8, dmg: 12, r: .9 }, wall: { every: 5, time: 4, dmg: 7, r: 1 }, ability: { name: 'Meteor', wiz: 'meteor', n: 1, r: 2.8, dmg: 160, burn: 8, wait: 60 } } },
+          { cost: 31000, name: 'Dragon lord', info: 'Becomes a dragon himself, and calls down 3 meteors every 5 s', add: { dmg: 15, range: .6 }, set: { drake: { every: .6, dmg: 55, r: 1.2 }, wall: { every: 4, time: 4, dmg: 28, r: 1.1 }, super: { kind: 'meteors', every: 5, n: 3, r: 1.5, dmg: 190 }, ability: { name: 'Meteor storm', wiz: 'meteor', n: 12, r: 2.3, dmg: 260, burn: 40, wait: 60 } } }],
+        [{ cost: 425, name: 'Quick spells', info: 'Casts 25% faster', mul: { rate: .8 } },
+          { cost: 900, name: 'Echo', info: 'Every bolt hits a second time a moment later', set: { echo: 1 } },
+          { cost: 4400, name: 'Time bubble', info: 'Bugs in his bubble of slow time can hardly move, even bees', add: { dmg: 1, range: .2 }, set: { zone: { every: 11, time: 2.5, r: 1.4, slow: .55 } } },
+          { cost: 9100, name: 'Clock stopper', info: 'Bolts echo twice. Ability: time stands still for every bug', add: { dmg: 3 }, set: { echo: 2, breaks: 1, zone: { every: 10, time: 2.8, r: 1.5, slow: .5 }, ability: { name: 'Stop the clock', wiz: 'stop', time: 1.8, soft: 1.1, dmg: 0, wait: 60 } } },
+          { cost: 31000, name: 'Lord of time', info: 'Turns time back every 6 s: the bugs furthest along start again further back', add: { dmg: 16, targets: 1 }, set: { echo: 2, zone: { every: 9, time: 3, r: 1.8, slow: .45, soft: 1.2 }, super: { kind: 'rewind', every: 6, n: 7, dmg: 90, back: 4 }, ability: { name: 'End of time', wiz: 'stop', time: 3, soft: 1.3, dmg: 380, wait: 60 } } }],
+        [{ cost: 425, name: 'Crystal ball', info: 'Sees camo bugs and reaches further', add: { range: .4 }, set: { sees: 1 } },
+          { cost: 850, name: 'Star wand', info: 'Two bolts at once, and they break armour', add: { targets: 1 }, set: { breaks: 1 } },
+          { cost: 4000, name: 'Hocus pocus', info: 'Turns the toughest bug into a snail and takes 40% of its health', add: { dmg: 1 }, set: { hex: { every: 6, n: 1, time: 4, boss: 60 } } },
+          { cost: 7900, name: 'Abracadabra', info: 'Three snails at a time. Ability: every bug is a snail', add: { dmg: 5, targets: 1 }, set: { hex: { every: 7, n: 3, time: 4.5, boss: 130 }, ability: { name: 'Snail party', wiz: 'hex', time: 4, dmg: 120, wait: 60 } } },
+          { cost: 29000, name: 'Grand magician', info: 'A giant hat swallows a whole group every 5 s', add: { dmg: 17, targets: 2 }, mul: { rate: .85 }, set: { hex: { every: 6, n: 5, time: 4.5, boss: 300 }, super: { kind: 'hat', every: 5, n: 1, r: 2, dmg: 340 }, ability: { name: 'Snail parade', wiz: 'hex', time: 8, dmg: 700, wait: 60 } } }]] },
     /* The Ninja Frog leaves his mat: he leaps to a bug in range, cuts it, and leaps on to the next one within `leap` of where he is, each cut faster than
        the last, up to `hops` cuts. Then he is back home and rests. So a row of bugs carries him far past his range (see ninja). twins: shadows that
        each cut one more bug with him. fin: the last cut of a chain is that many times harder, and hits everything within `arc`. star: throwing stars
@@ -598,6 +619,7 @@
     } else if (c.do === 'place') {
       const cost = FROGS[c.type].cost, tiers = FROGS[c.type].paths.map(() => 0), f = { id: g.nextId++, type: c.type, x: c.x, z: c.z, tiers, st: statsFor(c.type, tiers), cd: .5, spent: cost, aim: 0, licks: 0, pops: 0, wait: 0, rushT: 0, rush: null };
       if (f.st.flies) Object.assign(f, { hx: f.x, hz: f.z, park: null, rcd: 0, gcd: 0, wing: [] }); if (f.st.jet) Object.assign(f, { ux: s ? 1 : -1, uz: 0, go: null, bcd: 0 });
+      if (f.st.magic) Object.assign(f, { mcd: 1, dcd: 0 });
       if (f.st.hops) Object.assign(f, { hx: f.x, hz: f.z, chain: 0, cut: [], scd: 0 });
       if (f.st.grows) Object.assign(f, { cd: 0, crop: 0, grown: 0, earned: 0, bank: 0 });
       me.cash -= cost; me.frogs.push(f); tune(me); g.events.push({ e: 'place', s, id: f.id, x: f.x, z: f.z });
@@ -640,6 +662,7 @@
       if (!g.sudden) me.lilies.push({ id: g.nextId++, by: frog.id, x, z, fx: x, fz: z, n: q.crate, t: 20, life: 20, crate: 1, half: .5, sky: 1 });
       if (q.storm) for (const b of me.bugs) if (!b.dead && !BUGS[b.type].boss) { b.push = Math.max(b.push || 0, q.storm); b.wind = 3; }
     } else if (c.do === 'ability' && frog.st.ability.air) { frog.wait = frog.st.ability.wait; airstrike(g, s, frog, frog.st.ability);
+    } else if (c.do === 'ability' && frog.st.ability.wiz) { frog.wait = frog.st.ability.wait; spell(g, s, frog, frog.st.ability);
     } else if (c.do === 'ability' && frog.st.ability.nin) { frog.wait = frog.st.ability.wait; trick(g, s, frog, frog.st.ability);
     } else if (c.do === 'ability' && frog.st.ability.roll) {          // everybody on his side, wherever they stand
       const q = frog.st.ability; frog.wait = q.wait; me.roll = Math.max(me.rollT > 0 ? me.roll : 1, q.roll); me.rollT = Math.max(me.rollT, q.time); g.events.push({ e: 'ability', s, id: frog.id, x: frog.x, z: frog.z });
@@ -748,7 +771,7 @@
     if (bug.bubble) popBubble(g, s, bug);                             // the bubble goes with it, and may burst over the others
     if (def.into) for (let i = 0; i < def.into[0]; i++) {
       addBug(g, side, def.into[1], Math.max(0, bug.d - i * .45), bug.mod);
-      const kid = side.bugs[side.bugs.length - 1]; kid.slow = bug.slow; kid.slowT = bug.slowT; kid.from = bug.from || bug.id; kid.sent = bug.sent; if (bug.pois) kid.pois = Object.assign({}, bug.pois); if (bug.wind > 0) { kid.wind = bug.wind; kid.turn = bug.turn || 0; }
+      const kid = side.bugs[side.bugs.length - 1]; kid.slow = bug.slow; kid.slowT = bug.slowT; kid.from = bug.from || bug.id; kid.sent = bug.sent; if (bug.pois) kid.pois = Object.assign({}, bug.pois); if (bug.wind > 0) { kid.wind = bug.wind; kid.turn = bug.turn || 0; } if (bug.hex > 0) kid.hex = bug.hex; if (bug.wiz) kid.wiz = bug.wiz; if (bug.rew) kid.rew = bug.rew;
       if (over > 0) hurt(g, s, kid, over, by, breaks, false, true);
     }
   }
@@ -823,17 +846,21 @@
     if (q.len) {
       let best = 0; const l = all.slice().sort(hard).slice(0, 14); for (const b of l) { const d = off(b); if (d < .1 || d > q.len) continue; const ux = (b.x - at.x) / d, uz = (b.z - at.z) / d, got = all.filter(o => { const X = o.x - at.x, Z = o.z - at.z, k = X * ux + Z * uz; return k > -.3 && k < q.len && Math.abs(X * uz - Z * ux) < q.w; }), v = got.length * 3 + (b === l[0] ? 4 : 0); if (v > best) { best = v; hit = got; to = { x: at.x + ux * q.len, z: at.z + uz * q.len }; } }
     } else if (q.n && q.r) {
-      const left = all.slice(), first = f.type !== 'bubble' && f.type !== 'dart' || q.top; while (spots.length < q.n && left.length) { let best = null, v = -1; if (first) best = left.slice().sort(hard)[0]; else for (const b of left) { const n = left.filter(o => far(o.x - b.x, o.z - b.z) < q.r).length; if (n > v) { v = n; best = b; } } spots.push([best.x, best.z]); for (let i = left.length - 1; i >= 0; i--) if (far(left[i].x - best.x, left[i].z - best.z) < q.r) hit.push(left.splice(i, 1)[0]); }
-    } else if (q.n) hit = all.sort(hard).slice(0, q.n); else hit = all.filter(b => off(b) < q.r);
+      const left = all.slice(), first = f.type !== 'bubble' && f.type !== 'dart' && f.type !== 'wizard' || q.top; while (spots.length < q.n && left.length) { let best = null, v = -1; if (first) best = left.slice().sort(hard)[0]; else for (const b of left) { const n = left.filter(o => far(o.x - b.x, o.z - b.z) < q.r).length; if (n > v) { v = n; best = b; } } spots.push([best.x, best.z]); for (let i = left.length - 1; i >= 0; i--) if (far(left[i].x - best.x, left[i].z - best.z) < q.r) hit.push(left.splice(i, 1)[0]); }
+    } else if (q.kind === 'rewind') hit = all.sort((a, b) => b.d - a.d || a.id - b.id).slice(0, q.n);
+    else if (q.n) hit = all.sort(hard).slice(0, q.n); else hit = all.filter(b => off(b) < q.r);
     if (!hit.length) return; f.sup = q.every; const top = q.top && hit.slice().sort(hard)[0];
-    g.events.push({ e: 'super', s, id: f.id, kind: q.kind, x: at.x, z: at.z, tx: to ? to.x : hit[0].x, tz: to ? to.z : hit[0].z, r: q.r || 0, at: (spots.length ? spots : hit.map(b => [b.x, b.z])).slice(0, 12) });
+    g.events.push({ e: 'super', s, id: f.id, kind: q.kind, x: at.x, z: at.z, tx: to ? to.x : hit[0].x, tz: to ? to.z : hit[0].z, r: q.r || 0, back: q.kind === 'rewind' ? hit.map(b => { const p = pathAt(g.map, rewound(b, q.back)); return [p[0], p[1]]; }) : 0, at: (spots.length ? spots : hit.map(b => [b.x, b.z])).slice(0, 12) });
     for (const b of hit) {
       if (b.dead) continue; const boss = BUGS[b.type].boss;
-      if (!boss) { if (q.stun) b.daze = Math.max(b.daze || 0, q.stun); if (q.back) b.push = Math.max(b.push || 0, q.back); if (q.hold) trap(b, f, q.hold, 0); }
+      if (!boss) { if (q.stun) b.daze = Math.max(b.daze || 0, q.stun); if (q.kind === 'rewind') { b.d = rewound(b, q.back); b.rew = Math.min(2, (b.rew || 0) + 1); const p = pathAt(g.map, b.d); b.x = p[0]; b.z = p[1]; } else if (q.back) b.push = Math.max(b.push || 0, q.back); if (q.hold) trap(b, f, q.hold, 0); }
       if (q.kind === 'acid') { b.soft = Math.max(b.softT > 0 ? b.soft : 1, 1.5); b.softT = 3; }
       if (q.kind === 'plague') sting(g, s, b, f, f.st); if (!b.dead) hurt(g, s, b, (b === top ? q.top : q.dmg) * (boss && f.st.boss ? f.st.boss : 1), f, true);
     }
   }
+
+  // where a bug is thrown back to: twice in its life at most, and never a boss
+  const rewound = (b, back) => BUGS[b.type].boss || b.rew > 1 ? b.d : tidy(Math.max(.6, b.d - back));
 
   // the bugs he can aim at, best one first
   function sights(side, f, p) {
@@ -916,6 +943,7 @@
   }
   // a bug that has lost its way walks back; not again for a while after that, and never a boss
   function lost(b, time, strip) { if (strip) b.mod = 0; if (BUGS[b.type].boss || b.trap > 0 || b.wind > 0) return; b.turn = Math.max(b.turn || 0, tidy(time)); b.wind = tidy(b.turn + 3.5); }
+  const SNAIL = .45;                                                  // how fast a bug is as a snail
   const HARDEST = (a, b) => b.hp - a.hp || b.d - a.d || a.id - b.id;
   function trick(g, s, f, q) {
     const side = g.sides[s], live = side.bugs.filter(b => !b.dead && b.d > .5), shot = o => side.shots.push(Object.assign({ id: g.nextId++, by: f.id, t: 0, dmg: q.dmg }, o)); g.events.push({ e: 'nin', s, id: f.id, kind: q.nin, x: f.x, z: f.z, at: q.nin === 'vanish' ? live.slice(0, 30).map(b => [b.x, b.z]) : [] });
@@ -924,6 +952,41 @@
     else if (q.nin === 'cuts') { shot({ kind: 'cuts', T: CUTS }); for (const b of live) if (!BUGS[b.type].boss) b.daze = Math.max(b.daze || 0, CUTS); }
     else for (const b of live) { b.wind = 0; lost(b, q.time * Math.max(.5, grip(b)), q.strip); hurt(g, s, b, q.dmg, f, true); }
   }
+  /* The wizard. mcd: until the next wall, bubble or snail. dcd: until his dragon shoots again. */
+  function magic(g, s, f, quick) {
+    const side = g.sides[s], st = f.st, off = b => far(b.x - f.x, b.z - f.z), near = sights(side, f, f).filter(b => off(b) <= st.range), burst = (o, r, n) => { for (const b of side.bugs.slice()) if (!b.dead && b.d > .5 && (b === o || far(b.x - o.x, b.z - o.z) < r)) hurt(g, s, b, n, f); };
+    f.mcd = Math.max(0, f.mcd - DT * quick); f.dcd = Math.max(0, f.dcd - DT * quick); f.cd = Math.max(0, f.cd - DT * quick); if (!near.length) return;
+    const shot = o => side.shots.push(Object.assign({ id: g.nextId++, by: f.id, t: 0 }, o)), thickest = r => { let best = near[0], v = 0; for (const b of near) { const n = near.filter(o => far(o.x - b.x, o.z - b.z) < r).length; if (n > v) { v = n; best = b; } } return best; };
+    if (f.mcd <= 0 && (st.wall || st.zone || st.hex)) {
+      const q = st.wall || st.zone || st.hex;
+      if (st.hex && !st.zone) {                                       // the toughest first; the same bug only loses health that way once
+        const l = near.filter(b => !(b.hex > 0) && !b.wiz).sort(HARDEST).slice(0, q.n); if (l.length) { f.mcd = q.every; g.events.push({ e: 'hex', s, id: f.id, x: f.x, z: f.z, at: l.map(b => [b.x, b.z]) }); for (const b of l) snail(g, s, b, f, q.time, q.boss); }
+      } else if (st.zone) { const b = thickest(q.r); f.mcd = q.every; shot({ kind: 'zone', tx: b.x, tz: b.z, r: q.r, T: q.time, slow: q.slow, soft: q.soft || 0 }); g.events.push({ e: 'zone', s, id: f.id, x: b.x, z: b.z, r: q.r }); }
+      else { const b = near[0], p = pathAt(g.map, Math.min(g.map.track.length - .5, b.d + .8)); f.mcd = q.every; shot({ kind: 'wall', d: b.d + .8, tx: p[0], tz: p[1], r: q.r, T: q.time, next: .2, dmg: q.dmg }); g.events.push({ e: 'wall', s, id: f.id, x: p[0], z: p[1], r: q.r }); }
+    }
+    if (st.drake && f.dcd <= 0) { const b = near[Math.min(near.length - 1, 1 + near.length >> 1)]; f.dcd = st.drake.every; g.events.push({ e: 'drake', s, id: f.id, x: f.x, z: f.z, tx: b.x, tz: b.z, r: st.drake.r }); burst(b, st.drake.r, st.drake.dmg); }
+    if (f.cd > 0) return; f.cd += st.rate; const b = near.find(o => !o.dead); if (!b) return;
+    const ev = { e: 'fire', s, id: f.id, type: 'wizard', x: f.x, z: f.z, tx: b.x, tz: b.z };
+    if (st.breath) {
+      const l = off(b) || 1, ux = (b.x - f.x) / l, uz = (b.z - f.z) / l, reach = st.range + .3; g.events.push(Object.assign(ev, { breath: reach }));
+      for (const o of side.bugs.slice()) { const m = off(o); if (!o.dead && o.d > .5 && (st.sees || !(o.mod & CAMO)) && m <= reach && (m < .5 || ((o.x - f.x) * ux + (o.z - f.z) * uz) / m > .88)) hurt(g, s, o, st.dmg, f); } return;
+    }
+    const hit = near.filter(o => !o.dead).slice(0, st.targets); g.events.push(Object.assign(ev, { r: st.blast || 0, at: hit.map(o => [o.x, o.z]) }));
+    for (const o of hit) { if (st.echo) for (let i = 1; i <= st.echo; i++) shot({ kind: 'echo', to: o.id, T: tidy(i * .4), dmg: Math.ceil(st.dmg * .6) }); if (st.blast) burst(o, st.blast, st.dmg); else hurt(g, s, o, st.dmg, f); }
+  }
+  // a boss is too big for it: it hurts instead
+  function snail(g, s, b, f, time, n) { if (BUGS[b.type].boss) { b.wiz = 1; return hurt(g, s, b, n, f, true); } b.hex = Math.max(b.hex || 0, time); b.mod = 0; if (!b.wiz) { b.wiz = 1; b.hp = Math.ceil(b.hp * .6); } }
+  function meteor(g, s, f, x, z, T, q) { g.sides[s].shots.push({ id: g.nextId++, kind: 'meteor', by: f.id, tx: tidy(x), tz: tidy(z), r: q.r, t: 0, T: tidy(T), dmg: q.dmg, burn: q.burn || 0 }); }
+  function spell(g, s, f, q) {
+    const side = g.sides[s], live = side.bugs.filter(b => !b.dead && b.d > .5); g.events.push({ e: 'wiz', s, id: f.id, kind: q.wiz, x: f.x, z: f.z, time: q.time || 0, best: q.n > 1 || q.dmg > 400 ? 1 : 0, at: live.slice(0, 30).map(b => [b.x, b.z]) });
+    if (q.wiz === 'stop') side.shots.push({ id: g.nextId++, kind: 'stop', by: f.id, t: 0, T: q.time, soft: q.soft, dmg: q.dmg });
+    else if (q.wiz === 'hex') for (const b of live) snail(g, s, b, f, q.time, q.dmg);
+    else {                                                            // one on the thickest group, or a dozen from one end of the row to the other
+      if (q.n === 1) { const p = thick(side); meteor(g, s, f, p.x, p.z, .9, q); }
+      else { const l = live.sort((a, b) => b.d - a.d || a.id - b.id); for (let i = 0; i < q.n; i++) { const b = l[Math.floor(i * l.length / q.n)], p = b ? [b.x, b.z] : pathAt(g.map, g.map.track.length * (i + .5) / q.n); meteor(g, s, f, p[0], p[1], .7 + i * .16, q); } }
+    }
+  }
+
   const CUTS = 1.5, MOON = 15;                                        // how long he is gone before they all fall, and how fast the moon runs
 
   // up in the air: after a bug or to the place he was sent, shooting whatever is close
@@ -990,7 +1053,7 @@
       }
       for (const b of side.bugs) {
         if (b.dead) continue;                                         // a neighbour's bubble got it
-        if (b.slowT > 0) b.slowT -= DT; if (b.softT > 0) b.softT -= DT; if (b.wet > 0) b.wet -= DT; if (b.nap > 0) b.nap -= DT; if (b.wind > 0) b.wind -= DT;
+        if (b.slowT > 0) b.slowT -= DT; if (b.softT > 0) b.softT -= DT; if (b.wet > 0) b.wet -= DT; if (b.nap > 0) b.nap -= DT; if (b.wind > 0) b.wind -= DT; if (b.hex > 0) b.hex -= DT;
         if (b.pois) {
           const q = b.pois; q.left -= DT; if ((q.next -= DT) <= 0) { q.next += POIS_EVERY; hurt(g, s, b, q.dmg + Math.ceil(b.hp * q.bite), owner(side, q.by), true, true); if (b.dead) continue; }
           if (q.left <= -.001) b.pois = null;
@@ -999,7 +1062,7 @@
           const q = b.bubble; b.v = 0; if (q.spikes && (q.next -= DT) <= 0) { q.next += SPIKE_EVERY; hurt(g, s, b, q.spikes, owner(side, q.by), q.breaks); }
           if (!b.dead && (b.trap -= DT) <= 0) popBubble(g, s, b); continue;
         }
-        b.v = b.speed * (b.slowT > 0 ? b.slow : 1) * (BUGS[b.type].air && b.hp <= b.full / 2 ? ANGRY : 1) * (b.sent && foe.bugBoostT > 0 ? BUG_BOOST : 1); if (b.daze > 0) { b.daze -= DT; b.v = 0; if (b.daze <= 0) b.dance = 0; }   // speed right now
+        b.v = b.speed * (b.slowT > 0 ? b.slow : 1) * (BUGS[b.type].air && b.hp <= b.full / 2 ? ANGRY : 1) * (b.sent && foe.bugBoostT > 0 ? BUG_BOOST : 1) * (b.hex > 0 ? SNAIL : 1); if (b.daze > 0) { b.daze -= DT; b.v = 0; if (b.daze <= 0) b.dance = 0; }   // speed right now
         if (b.push > 0) { const k = Math.min(b.push, KNOCK * DT, Math.max(0, b.d - .6)); b.d -= k; b.push = k > 0 ? b.push - k : 0; b.v = 0; } else if (b.turn > 0) { b.turn = Math.max(0, b.turn - DT); b.d -= Math.min(b.v * DT, Math.max(0, b.d - .6)); } else b.d += b.v * DT;
         const p = pathAt(g.map, b.d); b.x = p[0]; b.z = p[1];
         if (b.d >= g.map.track.length) { b.dead = true; side.lives = Math.max(0, side.lives - BUGS[b.type].leak); g.events.push({ e: 'leak', s, id: b.id }); }
@@ -1014,6 +1077,7 @@
         if (f.shift > 0) f.shift -= DT;
         if (f.st.grows) { f.wait = Math.max(0, f.wait - DT); if (!g.sudden) grow(g, s, f); continue; }
         if (f.st.flies) { f.wait = Math.max(0, f.wait - DT); f.rushT = Math.max(0, f.rushT - DT); (f.st.hover ? hover : f.st.jet ? jet : fly)(g, s, f, play * (f.rushT > 0 ? f.rush.speed : 1)); continue; }
+        if (f.st.magic) { f.wait = Math.max(0, f.wait - DT); magic(g, s, f, play); continue; }
         if (f.st.hops) { f.wait = Math.max(0, f.wait - DT); f.scd = Math.max(0, f.scd - DT); ninja(g, s, f, play); continue; }
         if (f.st.foam) for (const b of side.bugs) if (!b.dead && b.d > .5 && (f.st.sees || !(b.mod & CAMO)) && far(b.x - f.x, b.z - f.z) <= f.st.range) if (!slick(b, f.st)) slowDown(b, soapy(b, f.st.foam), .2);
         f.wait = Math.max(0, f.wait - DT); f.rushT = Math.max(0, f.rushT - DT);
@@ -1044,6 +1108,18 @@
           const f = owner(side, q.by), end = q.t >= q.T, tick = (q.next -= DT) <= 0; if (tick) q.next += .5;
           for (const b of side.bugs.slice()) { if (b.dead || b.d <= .5) continue; const boss = BUGS[b.type].boss, l = far(b.x - q.tx, b.z - q.tz); if (l > q.r) continue; if (!boss) { if (b.d > q.d) b.d = Math.max(q.d, b.d - 5 * DT); if (Math.abs(b.d - q.d) < .6) b.push = Math.max(b.push || 0, .004); } if (tick || end) hurt(g, s, b, end ? q.end : q.dmg, f, true); }
           if (end) { q.dead = true; g.events.push({ e: 'collapse', s, x: q.tx, z: q.tz, r: q.r }); }
+        } else if (q.kind === 'echo') {
+          if (q.t < q.T) continue; q.dead = true; const b = side.bugs.find(o => o.id === q.to && !o.dead); if (b) { g.events.push({ e: 'echo', s, id: b.id, x: b.x, z: b.z }); hurt(g, s, b, q.dmg, owner(side, q.by)); }
+        } else if (q.kind === 'wall') {
+          if (q.t >= q.T) q.dead = true; if ((q.next -= DT) <= 0) { q.next += .5; const f = owner(side, q.by); for (const b of side.bugs.slice()) if (!b.dead && b.d > .5 && far(b.x - q.tx, b.z - q.tz) < q.r) hurt(g, s, b, q.dmg, f); }
+        } else if (q.kind === 'zone') {                               // time itself is slow in there, so it is slow for everything, in the air as well
+          if (q.t >= q.T) q.dead = true; for (const b of side.bugs) if (!b.dead && far(b.x - q.tx, b.z - q.tz) < q.r) { const to = BUGS[b.type].boss ? (1 + q.slow) / 2 : q.slow; b.slow = b.slowT > 0 ? Math.min(b.slow, to) : to; b.slowT = Math.max(b.slowT, .15); if (q.soft) { b.soft = Math.max(b.softT > 0 ? b.soft : 1, q.soft); b.softT = Math.max(b.softT || 0, .2); } }
+        } else if (q.kind === 'stop') {
+          const end = q.t >= q.T; for (const b of side.bugs.slice()) { if (b.dead || b.d <= .5) continue; if (end) { if (q.dmg) hurt(g, s, b, q.dmg, owner(side, q.by), true); continue; } if (BUGS[b.type].boss) { b.slow = b.slowT > 0 ? Math.min(b.slow, .4) : .4; b.slowT = Math.max(b.slowT, .15); } else b.daze = Math.max(b.daze || 0, .1); b.soft = Math.max(b.softT > 0 ? b.soft : 1, q.soft); b.softT = Math.max(b.softT || 0, .2); }
+          if (end) { q.dead = true; g.events.push({ e: 'tick', s, id: q.by, big: q.dmg ? 1 : 0, at: q.dmg ? side.bugs.filter(b => b.d > .5).slice(0, 24).map(b => [b.x, b.z]) : [] }); }
+        } else if (q.kind === 'meteor') {
+          if (q.t < q.T) continue; q.dead = true; g.events.push({ e: 'meteor', s, x: q.tx, z: q.tz, r: q.r }); const f = owner(side, q.by); for (const b of side.bugs.slice()) if (!b.dead && b.d > .5 && far(b.x - q.tx, b.z - q.tz) < q.r) hurt(g, s, b, q.dmg, f, true);
+          if (q.burn) side.shots.push({ id: g.nextId++, kind: 'fire', by: q.by, tx: q.tx, tz: q.tz, r: Math.min(1.3, q.r * .5), t: 0, T: 3, next: .5, dmg: q.burn });
         } else if (q.kind === 'swarm') {
           if (q.t < q.T) continue; q.dead = true; const hit = side.bugs.filter(b => !b.dead && b.d > .5).sort(HARDEST).slice(0, q.n), f = owner(side, q.by); if (hit.length) g.events.push({ e: 'super', s, id: q.by, kind: 'swarm', x: hit[0].x, z: hit[0].z, tx: hit[0].x, tz: hit[0].z, r: 0, at: hit.map(b => [b.x, b.z]) }); for (const b of hit) hurt(g, s, b, q.dmg, f, true);
         } else if (q.kind === 'cuts') {
@@ -1077,7 +1153,7 @@
     }
     m.spots.sort((a, b) => b.cover - a.cover);
   }
-  const ORDER = ['tongue', 'ninja', 'dart', 'tongue', 'chopper', 'jet', 'toad', 'ice', 'tongue', 'bubble', 'dart', 'toad', 'tongue', 'dart', 'toad', 'tongue'].filter(f => FROGS[f]);
+  const ORDER = ['tongue', 'wizard', 'ninja', 'dart', 'tongue', 'chopper', 'jet', 'toad', 'ice', 'tongue', 'bubble', 'dart', 'toad', 'tongue', 'dart', 'toad', 'tongue'].filter(f => FROGS[f]);
   // the practice opponent's team: Tongue Frogs, and two of the others
   const botTeam = random => { const rest = Object.keys(FROGS).filter(k => k !== 'tongue'); while (rest.length > TEAM - 1) rest.splice(Math.floor((random || Math.random)() * rest.length), 1); return ['tongue', ...rest]; };
   const MIXES = [[0, 2], [2, 0], [1, 2], [1, 0]];   // main and side path of each new frog: between them they see camo and break armour
@@ -1146,7 +1222,7 @@
   function check(g) {
     let h = 7; const add = v => { h = (Math.imul(h, 31) + Math.floor(v * 1000)) | 0; };
     add(g.t); add(g.round); add(g.nextId); add(g.since); add(g.winner === null ? 9 : g.winner);
-    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d + (p.hero.run.twice ? 99 : 0) : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.turn || 0); add(b.slowT); } add(p.debt); add(p.rollT); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); if (f.st.jet) add(f.ux * 3 + f.uz + (f.go ? f.go.x : 0)); for (const w of f.wing) add(w.x + w.z * 7); } if (f.st.hops) { add(f.hx); add(f.hz); add(f.chain); add(f.cd); } if (f.army) { add(f.next); for (const u of f.army) { add(u.id); add(u.d); add(u.hits); add(u.cd); } } if (f.type === 'robo') add(f.form * 9 + f.shift + f.snap * 50); for (const t of f.tiers) add(t); } }
+    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d + (p.hero.run.twice ? 99 : 0) : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.turn || 0); add(b.hex || 0); add(b.slowT); } add(p.debt); add(p.rollT); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); if (f.st.jet) add(f.ux * 3 + f.uz + (f.go ? f.go.x : 0)); for (const w of f.wing) add(w.x + w.z * 7); } if (f.st.magic) { add(f.mcd); add(f.dcd); add(f.cd); } if (f.st.hops) { add(f.hx); add(f.hz); add(f.chain); add(f.cd); } if (f.army) { add(f.next); for (const u of f.army) { add(u.id); add(u.d); add(u.hits); add(u.cd); } } if (f.type === 'robo') add(f.form * 9 + f.shift + f.snap * 50); for (const t of f.tiers) add(t); } }
     return h;
   }
   const save = g => JSON.stringify(Object.assign({}, g, { map: MAPS.indexOf(g.map), events: [] }));
