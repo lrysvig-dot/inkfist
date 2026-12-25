@@ -82,7 +82,7 @@
 
   /* Any bug can also be camo, armoured, or both. Only frogs that see camo can aim at a camo bug (a smash still
      catches one by luck), and licks bounce off an armoured one unless the frog breaks armour. */
-  const CAMO = 1, ARMOUR = 2, CAMO_FROM = 15, ARMOUR_FROM = 20, BOTH_FROM = 45, BOSS_FROM = 25, WASP_FROM = 10, ANGRY = 1.35;
+  const CAMO = 1, ARMOUR = 2, CAMO_FROM = 15, ARMOUR_FROM = 20, BOTH_FROM = 45, BOSS_FROM = 25, WASP_FROM = 5, ANGRY = 1.35;
 
   // Bugs. A dead bug turns into `into` (count, type): that is the shell-shedding.
   // leak = eggs lost if it gets through. boss: slow and huge, and it shrugs off bubbles, soap, sleep and shoves, and half of any other slow.
@@ -207,23 +207,23 @@
        bomb: every so often, with a bug under him, he lets one fall. lock: his rockets reach the toughest bugs, wherever they are. hover, beam: no
        runs any more, a saucer with a light that burns what is under it (see hover). burn: where a bomb falls the ground burns on, `dmg` twice a second. mates: wingmen at his side, so his strip is
        wider. arc: lightning jumps from what the laser hits to so many bugs near it. Each path has an ability of its own (air): carpet, nuke, squad, warp, hole. */
-    jet: { name: 'Fighter Jet Frog', color: 0x3f8cf4, info: 'Roars over the bugs in fast attack runs', cost: 950,
+    jet: { name: 'Fighter Jet Frog', color: 0x3f8cf4, info: 'Roars over the bugs in fast attack runs', cost: 1150,
       base: { flies: 5.2, jet: 1, rate: .22, range: 1.3, dmg: 1, targets: 3 }, paths: [
         [{ cost: 300, name: 'Bigger shells', info: 'Every hit does more damage', add: { dmg: 1 } },
           { cost: 600, name: 'Bomb rack', info: 'Drops bombs on the bugs below him', set: { bomb: { every: .5, dmg: 3, splash: .9 } } },
-          { cost: 2700, name: 'Heavy bomber', info: 'A huge four engine bomber. Where his bombs fall, the ground burns', add: { dmg: 1 }, set: { bomb: { every: .36, dmg: 6, splash: 1.15, burn: { time: 1.6, dmg: 1 } } } },
+          { cost: 3200, name: 'Heavy bomber', info: 'A huge four engine bomber. Where his bombs fall, the ground burns', add: { dmg: 1 }, set: { bomb: { every: .36, dmg: 6, splash: 1.15, burn: { time: 1.6, dmg: 1 } } } },
           { cost: 5200, name: 'Carpet bombing', info: 'Six engines and hotter fire. Ability: bombers set the whole row alight', add: { dmg: 1 }, set: { bomb: { every: .32, dmg: 12, splash: 1.25, burn: { time: 2, dmg: 3 } }, ability: { name: 'Carpet bombing', air: 'carpet', n: 18, dmg: 45, splash: 1.3, wait: 45 } } },
           { cost: 22000, name: 'Stealth bomber', info: 'Heavy bombs on the 2 thickest groups every 5 s. Ability: The Big One', add: { dmg: 6 }, set: { bomb: { every: .28, dmg: 30, splash: 1.4, burn: { time: 2.4, dmg: 8 } }, super: { kind: 'stealth', every: 5, n: 2, r: 1.8, dmg: 120 }, ability: { name: 'The Big One', air: 'nuke', dmg: 900, wait: 60 } } }],
         [{ cost: 250, name: 'Afterburner', info: 'Flies and shoots faster', add: { flies: 1 }, mul: { rate: .75 } },
           { cost: 350, name: 'Radar', info: 'Sees camo bugs and hits a wider strip', add: { range: .3 }, set: { sees: 1 } },
-          { cost: 2500, name: 'Falcon', info: 'A bird of prey. Its missiles find the toughest bugs, anywhere', add: { dmg: 1 }, set: { rocket: { n: 2, dmg: 8, splash: .8, every: 1.4 }, lock: 1 } },
+          { cost: 3000, name: 'Falcon', info: 'A bird of prey. Its missiles find the toughest bugs, anywhere', add: { dmg: 1 }, set: { rocket: { n: 2, dmg: 8, splash: .8, every: 1.4 }, lock: 1 } },
           { cost: 4900, name: 'Thunder flock', info: 'Two young falcons fly with him. Ability: five jets sweep the whole map', add: { dmg: 1, targets: 2, range: .3 }, set: { mates: 2, rocket: { n: 3, dmg: 14, splash: .9, every: 1.3 }, ability: { name: 'Squadron', air: 'squad', dmg: 60, waves: 1, wait: 45 } } },
           { cost: 20000, name: 'Golden eagle', info: 'Six missiles, and sonic booms every 5 s. Ability: jets, then a giant eagle of fire', add: { dmg: 7, flies: 1, targets: 2 }, set: { rocket: { n: 6, dmg: 28, splash: 1.1, every: 1.2 }, super: { kind: 'sonic', every: 5, r: 3.4, dmg: 90, back: 1.2 }, ability: { name: 'Eagle strike', air: 'squad', dmg: 220, waves: 3, wait: 50 } } }],
         [{ cost: 300, name: 'Double cannons', info: 'Hits 3 more bugs with every shot', add: { targets: 3 } },
           { cost: 450, name: 'Hot rounds', info: 'Breaks armour and hits harder', add: { dmg: 1 }, set: { breaks: 1 } },
-          { cost: 2800, name: 'Flying saucer', info: 'No more attack runs: he hovers over the bugs, burns them and slows them down', add: { dmg: 1, targets: 10 }, set: { hover: 1, beam: { r: 1.25, every: .4, slow: .75 } } },
-          { cost: 5000, name: 'Storm saucer', info: 'Lightning jumps from his light to 3 more bugs. Ability: he flashes through the 12 toughest', add: { dmg: 3 }, set: { arc: 3, ability: { name: 'Warp strike', air: 'warp', n: 12, dmg: 130, wait: 40 } } },
-          { cost: 21000, name: 'Mothership', info: 'A giant light, lightning to 6 more bugs, warps through 7 every 5 s. Ability: a black hole', add: { dmg: 12 }, set: { arc: 6, boss: 2, beam: { r: 1.8, every: .35, slow: .55 }, super: { kind: 'warp', every: 5, n: 7, dmg: 130 }, ability: { name: 'Black hole', air: 'hole', r: 4, time: 4, dmg: 30, end: 400, wait: 50 } } }]] },
+          { cost: 3300, name: 'Flying saucer', info: 'No more attack runs: he hovers over the bugs, burns them and slows them down', add: { dmg: 1, targets: 10 }, set: { hover: 1, beam: { r: 1.25, every: .4, slow: .75 } } },
+          { cost: 5600, name: 'Storm saucer', info: 'Lightning jumps from his light to 3 more bugs. Ability: he flashes through the 12 toughest', add: { dmg: 3 }, set: { arc: 3, ability: { name: 'Warp strike', air: 'warp', n: 12, dmg: 130, wait: 40 } } },
+          { cost: 21000, name: 'Mothership', info: 'A giant light, lightning to 6 more bugs, warps through 7 every 5 s. Ability: a black hole', add: { dmg: 12 }, set: { arc: 6, boss: 2, beam: { r: 1.7, every: .4, slow: .55 }, super: { kind: 'warp', every: 5, n: 7, dmg: 130 }, ability: { name: 'Black hole', air: 'hole', r: 4, time: 4, dmg: 30, end: 400, wait: 50 } } }]] },
     /* The Ninja Frog leaves his mat: he leaps to a bug in range, cuts it, and leaps on to the next one within `leap` of where he is, each cut faster than
        the last, up to `hops` cuts. Then he is back home and rests. So a row of bugs carries him far past his range (see ninja). twins: shadows that
        each cut one more bug with him. fin: the last cut of a chain is that many times harder, and hits everything within `arc`. star: throwing stars
@@ -529,7 +529,7 @@
     if (ONE_BUG) {
       // every so often part of the wave is camo, armoured or both, and that part grows
       const bosses = r >= BOSS_FROM && r % 5 === 0 ? (1 + Math.floor((r - BOSS_FROM) / 40)) * (r > ROUNDS ? 2 : 1) : 0,
-        n0 = Math.round(8 + r * .32) * (r > ROUNDS ? 3 : 1) - bosses * 6, wasps = r >= WASP_FROM && r % 6 === 4 ? Math.round(n0 * .35) : 0, n = n0 - wasps, part = Math.round(n * (.2 + r * .002)), out = [];
+        n0 = Math.round(8 + r * .32) * (r > ROUNDS ? 3 : 1) - bosses * 6, wasps = r >= WASP_FROM && r % 3 === 2 ? Math.round(n0 * .35) : 0, n = n0 - wasps, part = Math.round(n * (.2 + r * .002)), out = [];
       if (r >= CAMO_FROM && r % 3 === 0) out.push([part, CAMO]);
       if (r >= ARMOUR_FROM && r % 4 === 0) out.push([part, ARMOUR]);
       if (r >= BOTH_FROM && r % 10 === 5) out.push([Math.round(part / 2), CAMO | ARMOUR]);

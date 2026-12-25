@@ -34,6 +34,6 @@ Before each match you pick a team: one hero and three of the eight frogs (Tongue
 
 ## Bugs
 
-Wasps come from round 10, every sixth round: fast, nothing slows them, and a hurt one gets angry and faster (bubbles, sleep and shoves still work). Ants get tougher every round, and some rounds bring camo or armoured ones. From round 25, every fifth round also brings a Beetle (two from round 65): slow, as tough as seven ants, and it bursts into four when it goes down. A Beetle can be sent too, but it does not raise your income.
+Wasps come from round 5, every third round: fast, nothing slows them, and a hurt one gets angry and faster (bubbles, sleep and shoves still work). Ants get tougher every round, and some rounds bring camo or armoured ones. From round 25, every fifth round also brings a Beetle (two from round 65): slow, as tough as seven ants, and it bursts into four when it goes down. A Beetle can be sent too, but it does not raise your income.
 
 Both players of an online match need the same `VERSION` in `js/net.js`; raise it whenever the rules in `js/sim.js` change.
