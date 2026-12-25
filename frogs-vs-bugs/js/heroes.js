@@ -207,7 +207,7 @@
   const NEXT = [['Baron Bullfrog', g => { front(g, { arms: 0, over: () => { cel(g, P('M-44 -66V-138H44V-66Z'), '#fff', '#fff'); cel(g, P('M-78 -60H78V-78H-78Z'), '#fff', '#fff'); } }); }], ['Swamp Witch', g => { front(g, { arms: 0, over: () => { cel(g, P('M-52 -62C-30 -104 -16 -132 34 -160C22 -124 34 -96 52 -62Z'), '#fff', '#fff'); cel(g, oval(0, -62, 104, 17), '#fff', '#fff'); } }); }], ['General Hopps', g => { front(g, { arms: 0, over: () => { cel(g, P('M-92 -58C-86 -112 86 -112 92 -58Q0 -84 -92 -58Z'), '#fff', '#fff'); cel(g, oval(0, -100, 20, 22), '#fff', '#fff'); } }); }]];
   window.HeroArt = { brush: { SKIN, PIC, EDGE, FIRE, ramp, poly, inside, edge, darker, shard, flare, crescent, form, blob, foot, fist, finish } };
   const ART = { croaks: CROAKS }, made = {}, once2 = (k, w, h, f, jpg) => made[k] || (made[k] = jpg ? sheet(w, h, f).toDataURL('image/jpeg', .92) : sheet(w, h, f).toDataURL());
-  window.HeroArt = { brush: window.HeroArt.brush, PIVOT, look, parts: (type, n, team) => MODELS[type](n, team),
+  window.HeroArt = { brush: window.HeroArt.brush, PIVOT, look, add: (type, q) => { MODELS[type] = q.parts; ART[type] = q.art; EMBLEM[type] = q.emblem; }, parts: (type, n, team) => MODELS[type](n, team),
     portrait: (type, n, team) => once2('p' + type + n + (team || ''), 260, 260, g => ART[type].portrait(g, n, team)), whole: (type, n, team) => once2('w' + type + n + (team || ''), 700, 700, g => ART[type].whole(g, n, team)), emblem: (type, id) => once2('e' + type + id, 260, 260, g => EMBLEM[type][id](g)), icon: (type, id) => once2('i' + type + id, 400, 300, g => ART[type][id](g), true),
     next: NEXT.map(([name, f], i) => ({ name, get pic() { return once2('n' + i, 260, 260, g => at(g, 130, 172, 0, .98, () => f(g))); } })) };
 })();

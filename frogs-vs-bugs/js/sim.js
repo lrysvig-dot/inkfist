@@ -14,7 +14,7 @@
 
   // Characters in the game right now. The others are still defined below, just switched off:
   // add a name here to bring one back (frogs: tongue, bubble, dart, farmer, toad, ice; bugs: red, blue, green, wasp, snail, beetle).
-  const ENABLED = { frogs: ['tongue', 'bubble', 'dart', 'farmer'], bugs: ['red', 'beetle'] };
+  const ENABLED = { frogs: ['tongue', 'bubble', 'dart', 'chopper', 'farmer'], bugs: ['red', 'beetle'] };
 
   /* Maps. Positions are on one player's field; the other player's is a mirror image.
      path: corners, rounded off by `bend`. trees and props block building, water does not. */
@@ -101,17 +101,17 @@
           { cost: 200, name: 'Forked tongue', info: 'Licks 1 more bug and breaks armour', add: { targets: 1 }, set: { breaks: 1 } },
           { cost: 650, name: 'Wrecking tongue', info: 'Smashes whole groups', add: { dmg: 1 }, mul: { rate: 1.05 }, set: { splash: 1.1 } },
           { cost: 2200, name: 'Boulder tongue', info: 'A bigger, much heavier smash', add: { dmg: 5 }, set: { splash: 1.4 } },
-          { cost: 12000, name: 'Earthshaker', info: 'Huge smashes slow bugs', add: { dmg: 16 }, mul: { rate: .8 }, set: { splash: 2, slow: .4, slowFor: 1 } }],
+          { cost: 12000, name: 'Earthshaker', info: 'Huge smashes, and an earthquake that stuns every 5 s', add: { dmg: 16 }, mul: { rate: .8 }, set: { super: { kind: 'quake', every: 5, r: 4.2, dmg: 70, stun: .8 }, splash: 2, slow: .4, slowFor: 1 } }],
         [{ cost: 110, name: 'Quick lick', info: 'Licks 20% faster', mul: { rate: 1 / 1.2 } },
           { cost: 160, name: 'Rapid lick', info: 'Licks 25% faster again', mul: { rate: .8 } },
           { cost: 550, name: 'Triple lick', info: 'Two extra tongues, each hitting harder', add: { targets: 2, dmg: 1 } },
           { cost: 2400, name: 'Dinner rush', info: 'Ability: nearby frogs lick twice as fast', add: { dmg: 2 }, mul: { rate: .75 }, set: { ability: { name: 'Dinner rush', near: 6, time: 10, wait: 45, speed: 2, dmg: 0 } } },
-          { cost: 13000, name: 'Golden buffet', info: 'Three more tongues, stronger ability', add: { dmg: 9, targets: 3 }, set: { ability: { name: 'Golden buffet', near: 14, time: 14, wait: 40, speed: 2.5, dmg: 4 } } }],
+          { cost: 13000, name: 'Golden buffet', info: 'Three more tongues, and one giant golden tongue sweeps round every 4 s', add: { dmg: 9, targets: 3 }, set: { super: { kind: 'feast', every: 4, r: 4.2, dmg: 45 }, ability: { name: 'Golden buffet', near: 14, time: 14, wait: 40, speed: 2.5, dmg: 4 } } }],
         [{ cost: 90, name: 'Long tongue', info: 'Reaches further', add: { range: .5 } },
           { cost: 190, name: 'Keen eyes', info: 'Sees camo bugs, hits harder', add: { range: .4, dmg: 1 }, set: { sees: 1 } },
           { cost: 600, name: 'Harpoon tongue', info: 'Long reach and big damage', add: { range: .7, dmg: 4 } },
           { cost: 2200, name: 'Bullseye', info: 'Every 4th lick hits 4x harder', add: { dmg: 6 }, mul: { rate: .7 }, set: { crit: 4, critBy: 4 } },
-          { cost: 13000, name: 'Bug hunter', info: 'Enormous damage and reach', add: { dmg: 28, range: 1 }, mul: { rate: .7 }, set: { crit: 3 } }]] },
+          { cost: 13000, name: 'Bug hunter', info: 'Enormous damage, and shadow frogs strike 8 bugs anywhere every 4 s', add: { dmg: 28, range: 1 }, mul: { rate: .7 }, set: { super: { kind: 'shadow', every: 4, n: 8, dmg: 110 }, crit: 3 } }]] },
     /* The Farmer works like the Banana Farm: he never fights, he grows gold lilies that have to be picked up before they wilt.
        grows a round, worth each, lasts in seconds. The first two tiers of each path cost and give what theirs do; the later ones
        are toned down, because a match here is 100 rounds long. foot: his size on the ground. limit: how many a player can own. */
@@ -121,17 +121,17 @@
           { cost: 550, name: 'Full pond', info: 'Grows 2 more lilies again', add: { grows: 2 } },
           { cost: 2750, name: 'Lily plantation', info: 'Two ponds: 15 lilies every round', set: { grows: 11 } },
           { cost: 8500, name: 'Greenhouse', info: 'Grows 5 big crates worth $230 each', set: { grows: 1, worth: 230, crate: 1 } },
-          { cost: 24000, name: 'Golden dome', info: 'His crates are worth $490 each', set: { worth: 490 } }],
+          { cost: 24000, name: 'Golden dome', info: 'His crates are worth $680 each', set: { worth: 680 } }],
         [{ cost: 200, name: 'Long bloom', info: 'Lilies last twice as long', add: { lasts: 15 } },
           { cost: 700, name: 'Rich lilies', info: 'Everything he grows is worth 25% more', mul: { worth: 1.25 } },
           { cost: 3300, name: 'Lily bank', info: 'Saves it all up and adds 15% every round. Empty it when you like', set: { bank: 5000, extra: 250 } },
           { cost: 6000, name: 'Big loan', info: 'Ability: $6,000 now, paid back out of half your income', set: { bank: 8000, extra: 450, ability: { name: 'Big loan', loan: 6000, debt: 1, wait: 90 } } },
-          { cost: 20000, name: 'Golden vault', info: 'The money is a gift now, and the bank holds twice as much', set: { bank: 16000, extra: 900, ability: { name: 'Golden gift', loan: 6000, wait: 60 } } }],
+          { cost: 20000, name: 'Golden vault', info: 'The money is a gift now and much more of it, and the bank holds twice as much', set: { bank: 16000, extra: 1300, ability: { name: 'Golden gift', loan: 9000, wait: 60 } } }],
         [{ cost: 400, name: 'Good soil', info: 'His other two paths cost 20% less', set: { cheaper: .8 } },
           { cost: 240, name: 'Second harvest', info: 'Wilted lilies still pay half, and he sells for more', set: { salvage: .5 }, add: { resale: .1 } },
           { cost: 2800, name: 'Market stall', info: 'Sells 13 lilies a round for you, no picking up', set: { grows: 13, market: 1 } },
           { cost: 7500, name: 'Grand market', info: 'Every sale brings in $75', set: { worth: 75 } },
-          { cost: 21000, name: 'Frog exchange', info: 'Pays a $1,300 bonus after every round', set: { bonus: 1300 } }]] },
+          { cost: 21000, name: 'Frog exchange', info: 'Pays a $2,000 bonus after every round', set: { bonus: 2000 } }]] },
     /* The Bubble Frog has the Ice Monkey's job. Every breath traps up to `holds` free bugs for `trap` seconds; a trapped bug hangs still, and
        when its bubble pops it takes `dmg`. Then it is too slippery to be trapped again for WET seconds, so nothing can be held for good.
        after: slowed to this for `afterFor`. burst: damage to its neighbours, `splash` wide. soft: takes this many times the damage from
@@ -143,17 +143,17 @@
           { cost: 350, name: 'Slippery soap', info: 'Sees camo bugs and breaks armour', set: { sees: 1, breaks: 1 } },
           { cost: 1500, name: 'Splash pop', info: 'Bubbles burst and hurt every bug close by', add: { dmg: 2 }, set: { burst: 1, splash: .9 } },
           { cost: 2700, name: 'Thin skin', info: 'Trapped bugs take 25% more damage from all your frogs', add: { dmg: 4 }, set: { burst: 3, splash: .95, soft: 1.25 } },
-          { cost: 16000, name: 'Acid bubbles', info: 'They take 50% more damage, and the bursts are huge', add: { dmg: 24 }, set: { burst: 10, splash: 1.2, soft: 1.5 } }],
+          { cost: 16000, name: 'Acid bubbles', info: 'Bursts are huge, and acid rains on 4 groups every 5 s', add: { dmg: 24 }, set: { super: { kind: 'acid', every: 5, n: 4, r: 1.5, dmg: 55 }, burst: 10, splash: 1.2, soft: 1.5 } }],
         [{ cost: 225, name: 'Quick breath', info: 'Blows 33% faster, and bubbles last longer', add: { trap: .3 }, mul: { rate: .75 } },
           { cost: 350, name: 'Strong soap', info: 'Traps 6 more bugs, for longer', add: { holds: 6, trap: .4 } },
           { cost: 2300, name: 'Foam bath', info: 'Every bug in reach walks much slower', add: { holds: 10, range: .4, dmg: 3 }, set: { foam: .6 } },
           { cost: 3000, name: 'Giant bubble', info: 'Ability: traps every bug on your side', add: { dmg: 5 }, set: { ability: { name: 'Giant bubble', hold: 4, wait: 45 } } },
-          { cost: 17000, name: 'Bubble king', info: 'Traps for much longer, and the foam is thicker', add: { holds: 20, range: .5, trap: .5, dmg: 24 }, set: { foam: .45, ability: { name: 'Royal bubble', hold: 7, wait: 40 } } }],
+          { cost: 17000, name: 'Bubble king', info: 'Thicker foam, and a royal bubble traps everything near him every 7 s', add: { holds: 20, range: .5, trap: .5, dmg: 24 }, set: { super: { kind: 'royal', every: 7, r: 5, dmg: 40, hold: 1.6 }, foam: .45, ability: { name: 'Royal bubble', hold: 7, wait: 40 } } }],
         [{ cost: 100, name: 'Long breath', info: 'Blows bubbles further', add: { range: .5 } },
           { cost: 220, name: 'Heavy bubbles', info: 'Bubbles hit harder when they pop', add: { dmg: 2 } },
           { cost: 1300, name: 'Bubble cannon', info: 'Shoots big bubbles a long way, and they hit at once', add: { range: 1.2, dmg: 1 }, mul: { rate: .5 }, set: { cannon: .95 } },
           { cost: 2400, name: 'Spiky bubbles', info: 'The spikes keep hurting trapped bugs', add: { dmg: 5 }, set: { spikes: 2 } },
-          { cost: 14500, name: 'Bubble blaster', info: 'Shoots twice as fast and hits enormously hard', add: { dmg: 22, range: .6 }, mul: { rate: .5 }, set: { spikes: 7, cannon: 1.2 } }]] },
+          { cost: 14500, name: 'Bubble blaster', info: 'Shoots twice as fast, and a giant water jet every 5 s', add: { dmg: 22, range: .6 }, mul: { rate: .5 }, set: { super: { kind: 'jet', every: 5, len: 15, w: .9, dmg: 90, back: 2 }, spikes: 7, cannon: 1.2 } }]] },
     /* The Dart Frog has the job of the Glue Gunner's acid. A dart does `dmg`, then its poison does `pois` twice a second for `lasts` seconds.
        Poison soaks through armour, but it never adds up: the strongest dose on a bug counts, so he looks for one that is still clean.
        bite: this share of what the bug has left, on top. spread: when a poisoned bug dies its poison jumps to so many bugs near it, `jumps`
@@ -165,21 +165,42 @@
           { cost: 300, name: 'Slow burn', info: 'Poison lasts 50% longer', add: { lasts: 1 } },
           { cost: 1200, name: 'Boiling venom', info: 'Much stronger poison, and he shoots faster', mul: { rate: .9 }, add: { pois: 3, dmg: 1 } },
           { cost: 2800, name: 'Deadly dose', info: 'The tougher the bug, the more it hurts', add: { pois: 6 }, set: { bite: .03 } },
-          { cost: 15500, name: 'Golden venom', info: 'The deadliest poison there is', add: { pois: 32, lasts: 1 }, mul: { rate: .8 }, set: { bite: .05 } }],
+          { cost: 15500, name: 'Golden venom', info: 'The deadliest poison, and a golden dart crushes the toughest bug every 5 s', add: { pois: 32, lasts: 1 }, mul: { rate: .8 }, set: { super: { kind: 'midas', every: 5, n: 1, r: 1.5, dmg: 140, top: 1000 }, bite: .05 } }],
         [{ cost: 130, name: 'Quick puff', info: 'Shoots 25% faster', mul: { rate: .8 } },
           { cost: 320, name: 'Double dart', info: 'Poisons 2 bugs at once', add: { targets: 1 } },
           { cost: 1400, name: 'Catching poison', info: 'When a poisoned bug dies, its poison jumps to 2 others', add: { pois: 2 }, set: { spread: 2, jumps: 2, leap: 1.6 } },
           { cost: 3000, name: 'Toxic rain', info: 'Ability: poisons every bug on your side', add: { pois: 3 }, set: { ability: { name: 'Toxic rain', rain: 3, time: 5, wait: 45 } } },
-          { cost: 16000, name: 'Plague', info: 'Poison jumps to 4 bugs, again and again, and the rain is far stronger', add: { pois: 16, targets: 2 }, set: { spread: 4, jumps: 5, leap: 2.2, ability: { name: 'Plague storm', rain: 4, time: 7, wait: 40 } } }],
+          { cost: 16000, name: 'Plague', info: 'Poison keeps jumping, and a cloud of death rolls over a group every 6 s', add: { pois: 16, targets: 2 }, set: { super: { kind: 'plague', every: 6, n: 1, r: 3, dmg: 90 }, spread: 4, jumps: 5, leap: 2.2, ability: { name: 'Plague storm', rain: 4, time: 7, wait: 40 } } }],
         [{ cost: 110, name: 'Long pipe', info: 'Shoots further', add: { range: .7 } },
           { cost: 230, name: 'Night eyes', info: 'Sees camo bugs, and his darts hit harder', add: { range: .3, dmg: 1 }, set: { sees: 1 } },
           { cost: 1300, name: 'Big blowpipe', info: 'Heavy darts with a long reach that go through 3 bugs', add: { range: 1.8, dmg: 5 }, set: { heavy: 1, through: 2 } },
           { cost: 2600, name: 'Sleepy darts', info: 'Darts stop bugs for a moment, and go through 4', add: { dmg: 10 }, mul: { rate: .85 }, set: { stun: .7, through: 3 } },
-          { cost: 14500, name: 'Golden blowpipe', info: 'Enormous damage through 6 bugs, and longer sleep', add: { dmg: 40, range: 1 }, mul: { rate: .65 }, set: { stun: 1, through: 5 } }]] },
+          { cost: 14500, name: 'Golden blowpipe', info: 'Enormous damage, and a golden shot through the whole map every 4 s', add: { dmg: 40, range: 1 }, mul: { rate: .65 }, set: { super: { kind: 'sniper', every: 4, len: 22, w: 1.1, dmg: 260, stun: 1 }, stun: 1, through: 5 } }]] },
+    /* The Chopper Frog has the job of the Heli Pilot. He lands on his pad only to be bought: he flies `flies` a second over the whole map, after the
+       bug he is aiming at or to where he was sent, and shoots `targets` bugs within `range` of himself. rocket: `n` of them `every` so often.
+       gust: his rotors blow the bugs below back. boss: damage against a boss, times this. wings: small ones that fly along, each after its own bug.
+       crate: the ability drops a crate worth this. storm: and blows every bug so far back. */
+    chopper: { name: 'Chopper Frog', color: 0xffb81f, info: 'Flies after bugs, anywhere on the map', cost: 950,
+      base: { flies: 3.2, rate: .62, range: 2.1, dmg: 1, targets: 2 }, paths: [
+        [{ cost: 350, name: 'Quad guns', info: 'Shoots 2 more bugs at once', add: { targets: 2 } },
+          { cost: 600, name: 'Armour rounds', info: 'Breaks armour and hits harder', add: { dmg: 1 }, set: { breaks: 1 } },
+          { cost: 2600, name: 'Attack gunship', info: 'An armoured gunship that fires rockets into groups', add: { dmg: 1 }, set: { rocket: { n: 2, dmg: 4, splash: 1, every: 1.8 } } },
+          { cost: 5000, name: 'Thunder gunship', info: 'More rockets, bigger blasts', add: { dmg: 2, targets: 1 }, set: { rocket: { n: 3, dmg: 9, splash: 1.1, every: 1.6 } } },
+          { cost: 21000, name: 'Dragon gunship', info: 'Six rockets at a time, and it breathes fire every 4 s', add: { dmg: 10 }, set: { super: { kind: 'dragon', every: 4, len: 5.5, w: 1.1, dmg: 80 }, rocket: { n: 6, dmg: 26, splash: 1.4, every: 1.5 } } }],
+        [{ cost: 250, name: 'Big engine', info: 'Flies 50% faster and shoots a bit faster', add: { flies: 1.2 }, mul: { rate: .85 } },
+          { cost: 300, name: 'Night goggles', info: 'Sees camo bugs and shoots further', add: { range: .4 }, set: { sees: 1 } },
+          { cost: 2200, name: 'Storm carrier', info: 'Two giant rotors that blow bugs back down the path', add: { targets: 1, dmg: 1 }, set: { gust: { every: 4, r: 1.7, back: 1.5 } } },
+          { cost: 3800, name: 'Supply drop', info: 'Ability: drops a crate worth $900', add: { dmg: 2 }, set: { ability: { name: 'Supply drop', crate: 900, wait: 60 } } },
+          { cost: 18000, name: 'Hurricane', info: 'Lightning strikes 7 bugs every 5 s. Ability: blows every bug far back', add: { dmg: 8, targets: 3 }, set: { super: { kind: 'storm', every: 5, n: 7, dmg: 70, back: 1.5 }, gust: { every: 3.5, r: 2.2, back: 2 }, ability: { name: 'Hurricane', crate: 2000, storm: 8, wait: 60 } } }],
+        [{ cost: 300, name: 'Fast guns', info: 'Shoots 40% faster', mul: { rate: .7 } },
+          { cost: 400, name: 'Long barrels', info: 'Shoots further and hits harder', add: { range: .7, dmg: 1 } },
+          { cost: 2600, name: 'Stealth drone', info: 'Four quiet rotors and lasers, twice as strong against Beetles', add: { dmg: 2, flies: .6 }, set: { boss: 2 } },
+          { cost: 4800, name: 'Wingmen', info: 'Two small drones hunt on their own', add: { dmg: 3 }, set: { wings: 2, wingDmg: 4, wingRate: .7 } },
+          { cost: 20000, name: 'Drone swarm', info: 'Six drones, and a laser from space every 5 s that melts Beetles', add: { dmg: 11 }, set: { super: { kind: 'orbital', every: 5, n: 1, r: 1.7, dmg: 120 }, wings: 6, wingDmg: 11, wingRate: .5, boss: 3 } }]] },
     toad: { name: 'Mud Toad', color: 0xa9743f, info: 'Slow mud bombs, hits groups', levels: [
       { cost: 480, rate: 1.9, range: 4.2, dmg: 1, splash: 1.1 },
       { cost: 380, name: 'Bigger bombs', splash: 1.5 },
-      { cost: 950, name: 'Heavy mud', dmg: 3, rate: 1.6 },
+      { cost: 900, name: 'Heavy mud', dmg: 3, rate: 1.6 },
       { cost: 2800, name: 'Mudslide', dmg: 9, splash: 2.1, rate: 1.3 }] },
     ice: { name: 'Ice Frog', color: 0x8be3f2, info: 'Slows every bug nearby', levels: [
       { cost: 380, rate: 2, range: 2.7, dmg: 0, slow: .55, slowFor: 1.3 },
@@ -212,13 +233,39 @@
         { info: 'Royal charge is ready sooner' },
         { info: 'Hits much harder', add: { dmg: 7 } },
         { info: 'Longer reach, hits 2 more bugs', add: { targets: 2, range: .4 } },
-        { info: 'Champion: everything he does is stronger', add: { dmg: 14 }, mul: { rate: .85 } }],
+        { info: 'Champion: much stronger, and giant swords fall from the sky every 5 s', add: { dmg: 14 }, mul: { rate: .85 }, set: { super: { kind: 'blades', every: 5, n: 3, r: 1.5, dmg: 110 } } }],
       abilities: [
         { id: 'bash', name: 'Shield bash', level: 3, first: 12, info: 'Knocks every bug near him back down the path', at: n => ({ wait: n >= 13 ? 30 : 40, near: 3.2, dmg: n, push: 3 + n * .1 }) },
-        { id: 'charge', name: 'Royal charge', level: 10, first: 20, info: 'He runs the whole path from your eggs, smashing every bug he meets', at: n => ({ wait: n >= 17 ? 45 : 60, dmg: n * n }) }] }
+        { id: 'charge', name: 'Royal charge', level: 10, first: 20, info: 'He runs the whole path from your eggs, smashing every bug he meets', at: n => ({ wait: n >= 17 ? 45 : 60, dmg: n * n }) }] },
+    // his lightning jumps from bug to bug: `targets` bugs, each at most `hop` from the one before
+    rocky: { name: 'Rocky Ribbit', color: 0xff3d9a, info: 'A rock star whose lightning jumps from bug to bug', cost: 500,
+      base: { rate: .95, range: 3.2, dmg: 1, targets: 4, hop: 1.8 },
+      levels: [
+        { info: 'Longer reach', add: { range: .25 } },
+        { info: 'New ability: Dance party' },
+        { info: 'Sees camo bugs', set: { sees: 1 } },
+        { info: 'His lightning jumps to 1 more bug', add: { targets: 1 } },
+        { info: 'Hits harder', add: { dmg: 2 } },
+        { info: 'His lightning breaks armour', set: { breaks: 1 } },
+        { info: 'Hits harder', add: { dmg: 1 } },
+        { info: 'Plays faster', mul: { rate: .85 } },
+        { info: 'New ability: Monster solo' },
+        { info: 'His lightning jumps to 2 more bugs', add: { targets: 2 } },
+        { info: 'Hits much harder', add: { dmg: 2 } },
+        { info: 'Dance party is ready sooner' },
+        { info: 'Longer reach, and longer jumps', add: { range: .35, hop: .4 } },
+        { info: 'Hits much harder', add: { dmg: 6 } },
+        { info: 'His lightning jumps to 2 more bugs', add: { targets: 2 } },
+        { info: 'Monster solo is ready sooner' },
+        { info: 'Plays faster', mul: { rate: .85 } },
+        { info: 'Hits much harder', add: { dmg: 5 } },
+        { info: 'Rock legend: much stronger, and a wall of sound every 5 s', add: { dmg: 9, targets: 2 }, set: { super: { kind: 'encore', every: 5, r: 4.6, dmg: 90, back: 1.2 } } }],
+      abilities: [
+        { id: 'party', name: 'Dance party', level: 3, first: 12, info: 'Every bug near him stops to dance, and gets hurt doing it', at: n => ({ wait: n >= 13 ? 32 : 42, near: 3.9, dmg: n * 3, time: 2.5 + n * .08 }) },
+        { id: 'solo', name: 'Monster solo', level: 10, first: 20, info: 'Lightning strikes all over the map, and all your frogs attack faster while he plays', at: n => ({ wait: n >= 17 ? 48 : 62, dmg: Math.round(n * n * .29), n: n >= 17 ? 12 : 9, time: 6 }) }] }
   };
   const HERO_XP = [170, 240, 380, 540, 700, 980, 1280, 1540, 1620, 1760, 1780, 1830, 1820, 1890, 1860, 1830, 1920, 1880, 1960], TOP_LEVEL = 20;   // to level 2, 3 ... 20
-  const roundXp = r => Math.min(440, 90 + 22 * r), LEAP = .4, CHARGE = 11, KNOCK = 13;   // the leap to and from the path in seconds, then speeds
+  const roundXp = r => Math.min(440, 90 + 22 * r), LEAP = .4, SOLO = 1.45, CHARGE = 11, KNOCK = 13;   // the leap to and from the path in seconds, then speeds
   const HERO_NEEDS = HERO_XP.reduce((a, n) => a.concat(a[a.length - 1] + n), [0]);   // all the XP a level takes
   const heroXp = (side, f) => side.hero.got + f.bought;
   const levelCost = (side, f) => f.level >= TOP_LEVEL ? 0 : HERO_NEEDS[f.level] - heroXp(side, f);
@@ -261,7 +308,7 @@
     else { const p = AROUND[f.grown++ % AROUND.length], x = Math.max(.4, Math.min(FIELD.w - .4, f.x + p[0])), z = Math.max(.4, Math.min(FIELD.d - .4, f.z + p[1])); side.lilies.push({ id: g.nextId++, by: f.id, x, z, fx: f.x, fz: f.z, n, t: st.lasts, life: st.lasts, crate: st.crate || 0, half: st.salvage || 0 }); g.events.push({ e: 'grow', s, id: f.id, x: f.x, z: f.z }); }
   }
   // a lily picked up, or the half that a wilted one still brings
-  function pick(g, s, q, share, how) { const side = g.sides[s], n = Math.floor(q.n * share), f = side.frogs.find(f => f.id === q.by); q.gone = true; if (f) f.earned += n; gain(side, n); g.events.push({ e: 'earn', s, id: q.id, x: q.x, z: q.z, n, how }); }
+  function pick(g, s, q, share, how) { const side = g.sides[s], n = Math.floor(q.n * share), f = side.frogs.find(f => f.id === q.by); q.gone = true; if (f && f.st.grows) f.earned += n; gain(side, n); g.events.push({ e: 'earn', s, id: q.id, x: q.x, z: q.z, n, how }); }
   // between two rounds: the bank's interest, the exchange's bonus, and a new crop
   function harvest(g, s) {
     for (const f of g.sides[s].frogs) if (f.st.grows) {
@@ -326,7 +373,7 @@
 
   const ONE_BUG = !ENABLED.bugs.includes('blue');                      // the ants wear armour instead of there being many kinds of bugs
   // How many times tougher bugs are in a round: a steady climb over all 100 rounds.
-  const toughness = r => tidy(1 + (ONE_BUG ? TOUGH : 15) * Math.pow(Math.max(0, r - 1) / (ROUNDS - 1), CURVE));
+  const toughness = r => tidy(1 + (ONE_BUG ? TOUGH : 15) * Math.pow(Math.max(0, r - 1) / (ROUNDS - 1), CURVE) + 2500 * Math.pow(Math.max(0, r - 1) / (ROUNDS - 1), 6));   // the last part is for the final upgrades
   // What a send costs and earns now: sent bugs are as tough as the round's own, so the price climbs too.
   function sendPrice(d, r) { const k = Math.sqrt(Math.sqrt(toughness(r))); return { cost: Math.round(d.cost * k * k * k / 5) * 5, income: d.income ? d.income + Math.floor(r / 10) : 0 }; }
   function wave(r) {
@@ -375,6 +422,7 @@
       case 'upgrade': { const p = c.path || 0; if (!frog || frog.level || !Number.isInteger(p) || p < 0 || p >= frog.tiers.length) return false; const next = upgradeOn(g, s, frog, p).next; return !!next && me.cash >= next.cost; }
       case 'sell': return !!frog;
       case 'aim': return !!frog && !frog.st.grows;
+      case 'fly': return !!frog && !!frog.st.flies && (c.x === null || Number.isFinite(c.x) && Number.isFinite(c.z) && c.x >= 0 && c.z >= 0 && c.x <= FIELD.w && c.z <= FIELD.d);
       case 'grab': return Array.isArray(c.ids) && c.ids.length < 60 && c.ids.some(id => me.lilies.some(q => q.id === id));
       case 'empty': return !!frog && frog.bank > 0;
       case 'level': return !!frog && frog.level > 0 && frog.level < TOP_LEVEL && me.cash >= levelCost(me, frog);
@@ -397,6 +445,7 @@
     } else if (c.do === 'camo') { frog.camo = !frog.camo;
     } else if (c.do === 'place') {
       const cost = FROGS[c.type].cost, tiers = FROGS[c.type].paths.map(() => 0), f = { id: g.nextId++, type: c.type, x: c.x, z: c.z, tiers, st: statsFor(c.type, tiers), cd: .5, spent: cost, aim: 0, licks: 0, pops: 0, wait: 0, rushT: 0, rush: null };
+      if (f.st.flies) Object.assign(f, { hx: f.x, hz: f.z, park: null, rcd: 0, gcd: 0, wing: [] });
       if (f.st.grows) Object.assign(f, { cd: 0, crop: 0, grown: 0, earned: 0, bank: 0 });
       me.cash -= cost; me.frogs.push(f); g.events.push({ e: 'place', s, id: f.id, x: f.x, z: f.z });
     } else if (c.do === 'grab') { for (const q of me.lilies) if (c.ids.includes(q.id)) pick(g, s, q, 1, 'pick'); me.lilies = me.lilies.filter(q => !q.gone);
@@ -410,9 +459,12 @@
       me.cash += sellFor(frog); me.frogs.splice(me.frogs.indexOf(frog), 1); if (frog.level) me.hero.run = null; g.events.push({ e: 'sell', s, id: frog.id, x: frog.x, z: frog.z });
     } else if (c.do === 'aim') {                                      // which bug to go for: the next choice, or the one before
       frog.aim = (frog.aim + (c.by === -1 ? AIMS.length - 1 : 1)) % AIMS.length;
+    } else if (c.do === 'fly') { frog.park = c.x === null ? null : { x: tidy(c.x), z: tidy(c.z) };
     } else if (c.do === 'ability' && frog.level) {
       const q = HEROES[frog.type].abilities[c.n], now = q.at(frog.level); me.hero.wait[c.n] = now.wait; g.events.push({ e: q.id, s, id: frog.id, x: frog.x, z: frog.z });
       if (q.id === 'bash') for (const b of me.bugs.slice()) { if (b.dead || far(b.x - frog.x, b.z - frog.z) > now.near) continue; if (!BUGS[b.type].boss) b.push = now.push; hurt(g, s, b, now.dmg, frog, true); }
+      else if (q.id === 'party') { for (const b of me.bugs.slice()) { if (b.dead || far(b.x - frog.x, b.z - frog.z) > now.near) continue; if (!BUGS[b.type].boss && !(b.trap > 0)) { b.daze = Math.max(b.daze || 0, tidy(now.time * grip(b))); b.dance = 1; } hurt(g, s, b, now.dmg, frog, true); } }
+      else if (q.id === 'solo') me.hero.run = { solo: 1, d: now.time, next: .3, dmg: now.dmg, n: now.n };
       else me.hero.run = { lead: LEAP, d: g.map.track.length, back: 0, dmg: now.dmg, hit: [] };
     } else if (c.do === 'ability' && frog.st.ability.loan) {
       const q = frog.st.ability; frog.wait = q.wait; me.cash += q.loan; if (q.debt) me.debt = q.loan; g.events.push({ e: 'earn', s, id: frog.id, x: frog.x, z: frog.z, n: q.loan, how: 'loan' });
@@ -422,6 +474,10 @@
     } else if (c.do === 'ability' && frog.st.ability.rain) {          // a stronger dose for every bug, camo ones too
       const q = frog.st.ability; frog.wait = q.wait; g.events.push({ e: 'rain', s, id: frog.id, x: frog.x, z: frog.z });
       for (const b of me.bugs) if (!b.dead) poison(b, frog.id, Object.assign(dose(frog.st), { dmg: frog.st.pois * q.rain, left: q.time }));
+    } else if (c.do === 'ability' && frog.st.ability.crate) {
+      const q = frog.st.ability, x = Math.max(.6, Math.min(FIELD.w - .6, frog.hx)), z = Math.max(.6, Math.min(FIELD.d - .6, frog.hz)); frog.wait = q.wait; g.events.push({ e: 'drop', s, id: frog.id, x, z });
+      if (!g.sudden) me.lilies.push({ id: g.nextId++, by: frog.id, x, z, fx: x, fz: z, n: q.crate, t: 20, life: 20, crate: 1, half: .5, sky: 1 });
+      if (q.storm) for (const b of me.bugs) if (!b.dead && !BUGS[b.type].boss) { b.push = Math.max(b.push || 0, q.storm); b.wind = 3; }
     } else if (c.do === 'ability') {
       const q = frog.st.ability, gap = f => far(f.x - frog.x, f.z - frog.z); frog.wait = q.wait;
       const near = me.frogs.filter(f => f !== frog && f.type === frog.type && Math.max(...f.tiers) < 4).sort((a, b) => gap(a) - gap(b) || a.id - b.id).slice(0, q.near);
@@ -450,6 +506,13 @@
     if (q.d <= .3) { q.back += DT; if (q.back >= LEAP) me.hero.run = null; return; }
     const from = q.d; q.d = Math.max(.3, q.d - CHARGE * DT);
     for (const b of me.bugs.slice()) { if (b.dead || b.d > from + .6 || b.d < q.d - .6 || q.hit.includes(b.id) || q.hit.includes(b.from)) continue; q.hit.push(b.id, b.from || b.id); hurt(g, s, b, q.dmg, f, true); if (!b.dead && !BUGS[b.type].boss) b.push = Math.max(b.push || 0, .8); }
+  }
+
+  // The solo: he plays on where he stands, and every .4 s lightning comes down on the bugs furthest along, camo or not.
+  function solo(g, s, f) {
+    const me = g.sides[s], q = me.hero.run; if ((q.d -= DT) <= 0) { me.hero.run = null; return; } if ((q.next -= DT) > 0) return; q.next = .4;
+    const hit = me.bugs.filter(b => !b.dead && b.d > .5).sort((a, b) => (BUGS[b.type].boss ? 1 : 0) - (BUGS[a.type].boss ? 1 : 0) || b.d - a.d || a.id - b.id).slice(0, q.n); if (!hit.length) return;
+    g.events.push({ e: 'strike', s, id: f.id, x: f.x, z: f.z, at: hit.map(b => [b.x, b.z]) }); for (const b of hit) hurt(g, s, b, q.dmg, f, true);
   }
 
   function addBug(g, side, type, d, mod) {
@@ -493,6 +556,10 @@
       return true;
     }
     const b = near[0], ev = { e: 'fire', s, id: f.id, type: f.type, x: f.x, z: f.z, tx: b.x, tz: b.z };
+    if (f.type === 'rocky') {                                         // lightning that jumps on to the next bug
+      const hit = [b], can = side.bugs.filter(o => !o.dead && o.d > .5 && (st.sees || !(o.mod & CAMO))); while (hit.length < st.targets) { const last = hit[hit.length - 1]; let next = null, l = st.hop; for (const o of can) { const k = far(o.x - last.x, o.z - last.z); if (k < l && !hit.includes(o)) { l = k; next = o; } } if (!next) break; hit.push(next); }
+      g.events.push(Object.assign(ev, { at: hit.map(o => [o.x, o.z]) })); for (const t of hit) hurt(g, s, t, st.dmg, f); return true;
+    }
     if (f.level) {                                                    // one swing through several bugs
       g.events.push(Object.assign(ev, { reach: st.range })); for (const t of near.slice(0, st.targets)) hurt(g, s, t, st.dmg, f); return true;
     }
@@ -520,6 +587,54 @@
       side.shots.push({ id: g.nextId++, kind: 'mud', sx: f.x, sz: f.z, tx: aim[0], tz: aim[1], x: f.x, z: f.z, t: 0, T, dmg: st.dmg, splash: st.splash });
     }
     return true;
+  }
+
+  /* A final upgrade's own move, every few seconds and by itself. Who it hits goes by what it has: `len` a line from him through a bug;
+     `n` with `r` that many spots, on the thickest groups; `n` alone that many of the toughest bugs, wherever they are; `r` alone all round him.
+     It sees camo and breaks armour. */
+  function superMove(g, s, f) {
+    const q = f.st.super; if ((f.sup = Math.max(0, (f.sup === undefined ? 1.5 : f.sup) - DT)) > 0) return;
+    const side = g.sides[s], all = side.bugs.filter(b => !b.dead && b.d > .5), at = f.st.flies ? { x: f.hx, z: f.hz } : f, off = b => far(b.x - at.x, b.z - at.z), hard = (a, b) => b.hp - a.hp || b.d - a.d || a.id - b.id; if (!all.length) return;
+    let hit = [], spots = [], to = null;
+    if (q.len) {
+      let best = 0; const l = all.slice().sort(hard).slice(0, 14); for (const b of l) { const d = off(b); if (d < .1 || d > q.len) continue; const ux = (b.x - at.x) / d, uz = (b.z - at.z) / d, got = all.filter(o => { const X = o.x - at.x, Z = o.z - at.z, k = X * ux + Z * uz; return k > -.3 && k < q.len && Math.abs(X * uz - Z * ux) < q.w; }), v = got.length * 3 + (b === l[0] ? 4 : 0); if (v > best) { best = v; hit = got; to = { x: at.x + ux * q.len, z: at.z + uz * q.len }; } }
+    } else if (q.n && q.r) {
+      const left = all.slice(), first = f.type !== 'bubble' && f.type !== 'dart' || q.top; while (spots.length < q.n && left.length) { let best = null, v = -1; if (first) best = left.slice().sort(hard)[0]; else for (const b of left) { const n = left.filter(o => far(o.x - b.x, o.z - b.z) < q.r).length; if (n > v) { v = n; best = b; } } spots.push([best.x, best.z]); for (let i = left.length - 1; i >= 0; i--) if (far(left[i].x - best.x, left[i].z - best.z) < q.r) hit.push(left.splice(i, 1)[0]); }
+    } else if (q.n) hit = all.sort(hard).slice(0, q.n); else hit = all.filter(b => off(b) < q.r);
+    if (!hit.length) return; f.sup = q.every; const top = q.top && hit.slice().sort(hard)[0];
+    g.events.push({ e: 'super', s, id: f.id, kind: q.kind, x: at.x, z: at.z, tx: to ? to.x : hit[0].x, tz: to ? to.z : hit[0].z, r: q.r || 0, at: (spots.length ? spots : hit.map(b => [b.x, b.z])).slice(0, 12) });
+    for (const b of hit) {
+      if (b.dead) continue; const boss = BUGS[b.type].boss;
+      if (!boss) { if (q.stun) b.daze = Math.max(b.daze || 0, q.stun); if (q.back) b.push = Math.max(b.push || 0, q.back); if (q.hold) trap(b, f, q.hold, 0); }
+      if (q.kind === 'acid') { b.soft = Math.max(b.softT > 0 ? b.soft : 1, 1.5); b.softT = 3; }
+      if (q.kind === 'plague') sting(g, s, b, f, f.st); if (!b.dead) hurt(g, s, b, (b === top ? q.top : q.dmg) * (boss && f.st.boss ? f.st.boss : 1), f, true);
+    }
+  }
+
+  // up in the air: after a bug or to the place he was sent, shooting whatever is close
+  function fly(g, s, f, quick) {
+    const side = g.sides[s], st = f.st, aim = AIMS[f.aim], stuck = b => !st.breaks && b.mod & ARMOUR ? 1 : 0, plain = b => f.camo && !(b.mod & CAMO) ? 1 : 0;
+    const towards = (o, x, z, v) => { const l = far(x - o.x, z - o.z), k = l > v * DT ? v * DT / l : 1; o.x += (x - o.x) * k; o.z += (z - o.z) * k; };
+    const list = p => { const off = b => far(b.x - p.x, b.z - p.z); return side.bugs.filter(b => !b.dead && b.d > .5 && (st.sees || !(b.mod & CAMO))).sort((a, b) => stuck(a) - stuck(b) || plain(a) - plain(b) || (aim === 'Last' ? a.d - b.d : aim === 'Close' ? off(a) - off(b) : aim === 'Strong' ? b.hp - a.hp : 0) || b.d - a.d || a.id - b.id); };
+    const me = { x: f.hx, z: f.hz }, all = list(me), nth = side.frogs.filter(o => o.st.flies && o.id < f.id).length, turn = nth * 2.4, wide = nth ? 1.15 : 0,
+      goal = f.park || (all[0] ? { x: all[0].x + tidy(Math.cos(turn)) * wide, z: all[0].z + tidy(Math.sin(turn)) * wide } : f), shoot = (b, n) => hurt(g, s, b, n * (st.boss && BUGS[b.type].boss ? st.boss : 1), f);
+    if (f.park || !all[0] || nth || far(goal.x - me.x, goal.z - me.z) > 1.15) towards(me, goal.x, goal.z, st.flies); f.hx = me.x; f.hz = me.z;
+    const near = all.filter(b => far(b.x - me.x, b.z - me.z) <= st.range); f.cd -= DT * quick;
+    if (f.cd <= 0) {
+      if (!near.length) f.cd = 0; else { const hit = near.slice(0, st.targets); f.cd += st.rate; g.events.push({ e: 'fire', s, id: f.id, type: f.type, x: me.x, z: me.z, tx: hit[0].x, tz: hit[0].z, at: hit.map(b => [b.x, b.z]) }); for (const b of hit) shoot(b, st.dmg + (f.rushT > 0 ? f.rush.dmg : 0)); }
+    }
+    if (st.rocket && (f.rcd = Math.max(0, f.rcd - DT * quick)) <= 0) {
+      const live = near.filter(b => !b.dead); if (live.length) { f.rcd = st.rocket.every; for (let i = 0; i < st.rocket.n; i++) { const b = live[i % live.length], T = Math.max(.18, tidy(far(b.x - me.x, b.z - me.z) / 9)) + (i >> 1) * .1, to = pathAt(g.map, b.d + (b.trap > 0 ? 0 : b.v * T)); side.shots.push({ id: g.nextId++, kind: 'rocket', by: f.id, n: i, sx: me.x, sz: me.z, tx: to[0], tz: to[1], t: 0, T, dmg: st.rocket.dmg, splash: st.rocket.splash }); } g.events.push({ e: 'rockets', s, id: f.id, x: me.x, z: me.z }); }
+    }
+    if (st.gust && (f.gcd = Math.max(0, f.gcd - DT)) <= 0) {
+      const live = side.bugs.filter(b => !b.dead && !(b.wind > 0) && !BUGS[b.type].boss && b.d > .5 && far(b.x - me.x, b.z - me.z) <= st.gust.r); if (live.length) { f.gcd = st.gust.every; for (const b of live) { b.push = Math.max(b.push || 0, st.gust.back); b.wind = 5; } g.events.push({ e: 'gust', s, id: f.id, x: me.x, z: me.z, r: st.gust.r }); }
+    }
+    while (f.wing.length < (st.wings || 0)) f.wing.push({ x: me.x, z: me.z, cd: f.wing.length * .07 });
+    f.wing.forEach((w, i) => {
+      const live = all.filter(b => !b.dead), b = live.length ? live[(i + 1) % live.length] : null, a = i * 6.283 / f.wing.length, to = b || { x: me.x + tidy(Math.cos(a)) * 1.3, z: me.z + tidy(Math.sin(a)) * 1.3 };
+      if (!b || far(b.x - w.x, b.z - w.z) > .8) towards(w, to.x, to.z, st.flies * 1.25); w.cd = Math.max(0, w.cd - DT * quick);
+      if (b && w.cd <= 0 && far(b.x - w.x, b.z - w.z) < 1.8) { w.cd = st.wingRate; g.events.push({ e: 'zap', s, id: f.id, x: w.x, z: w.z, tx: b.x, tz: b.z }); shoot(b, st.wingDmg); }
+    });
   }
 
   function startRound(g) {
@@ -560,7 +675,7 @@
       }
       for (const b of side.bugs) {
         if (b.dead) continue;                                         // a neighbour's bubble got it
-        if (b.slowT > 0) b.slowT -= DT; if (b.softT > 0) b.softT -= DT; if (b.wet > 0) b.wet -= DT; if (b.nap > 0) b.nap -= DT;
+        if (b.slowT > 0) b.slowT -= DT; if (b.softT > 0) b.softT -= DT; if (b.wet > 0) b.wet -= DT; if (b.nap > 0) b.nap -= DT; if (b.wind > 0) b.wind -= DT;
         if (b.pois) {
           const q = b.pois; q.left -= DT; if ((q.next -= DT) <= 0) { q.next += POIS_EVERY; hurt(g, s, b, q.dmg + Math.ceil(b.hp * q.bite), owner(side, q.by), true, true); if (b.dead) continue; }
           if (q.left <= -.001) b.pois = null;
@@ -569,18 +684,21 @@
           const q = b.bubble; b.v = 0; if (q.spikes && (q.next -= DT) <= 0) { q.next += SPIKE_EVERY; hurt(g, s, b, q.spikes, owner(side, q.by), q.breaks); }
           if (!b.dead && (b.trap -= DT) <= 0) popBubble(g, s, b); continue;
         }
-        b.v = b.speed * (b.slowT > 0 ? b.slow : 1) * (b.sent && foe.bugBoostT > 0 ? BUG_BOOST : 1); if (b.daze > 0) { b.daze -= DT; b.v = 0; }   // speed right now
+        b.v = b.speed * (b.slowT > 0 ? b.slow : 1) * (b.sent && foe.bugBoostT > 0 ? BUG_BOOST : 1); if (b.daze > 0) { b.daze -= DT; b.v = 0; if (b.daze <= 0) b.dance = 0; }   // speed right now
         if (b.push > 0) { const k = Math.min(b.push, KNOCK * DT, Math.max(0, b.d - .6)); b.d -= k; b.push = k > 0 ? b.push - k : 0; b.v = 0; } else b.d += b.v * DT;
         const p = pathAt(g.map, b.d); b.x = p[0]; b.z = p[1];
         if (b.d >= g.map.track.length) { b.dead = true; side.lives = Math.max(0, side.lives - BUGS[b.type].leak); g.events.push({ e: 'leak', s, id: b.id }); }
       }
+      const play = (side.frogBoostT > 0 ? FROG_BOOST : 1) * (side.hero.run && side.hero.run.solo ? SOLO : 1);   // how fast this side's frogs work
       side.hero.wait = side.hero.wait.map(w => Math.max(0, w - DT));
       for (const f of side.frogs) {
-        if (f.level && side.hero.run) { charge(g, s, f); continue; }
+        if (f.level && side.hero.run) { if (side.hero.run.solo) solo(g, s, f); else { charge(g, s, f); continue; } }
+        if (f.st.super) superMove(g, s, f);
         if (f.st.grows) { f.wait = Math.max(0, f.wait - DT); if (!g.sudden) grow(g, s, f); continue; }
+        if (f.st.flies) { f.wait = Math.max(0, f.wait - DT); f.rushT = Math.max(0, f.rushT - DT); fly(g, s, f, play * (f.rushT > 0 ? f.rush.speed : 1)); continue; }
         if (f.st.foam) for (const b of side.bugs) if (!b.dead && b.d > .5 && (f.st.sees || !(b.mod & CAMO)) && far(b.x - f.x, b.z - f.z) <= f.st.range) if (!slick(b, f.st)) slowDown(b, soapy(b, f.st.foam), .2);
         f.wait = Math.max(0, f.wait - DT); f.rushT = Math.max(0, f.rushT - DT);
-        if ((f.cd -= DT * (side.frogBoostT > 0 ? FROG_BOOST : 1) * (f.rushT > 0 ? f.rush.speed : 1)) <= 0) f.cd = fire(g, s, f) ? f.cd + f.st.rate : 0;   // carry the remainder, so small speed-ups count
+        if ((f.cd -= DT * play * (f.rushT > 0 ? f.rush.speed : 1)) <= 0) f.cd = fire(g, s, f) ? f.cd + f.st.rate : 0;   // carry the remainder, so small speed-ups count
       }
       for (const q of side.lilies) if ((q.t -= DT) <= 0) { if (q.half && !g.sudden) pick(g, s, q, q.half, 'half'); q.gone = true; }
       side.lilies = side.lilies.filter(q => !q.gone);
@@ -590,6 +708,9 @@
           const k = Math.min(1, q.t / q.T); q.x = q.sx + (q.tx - q.sx) * k; q.z = q.sz + (q.tz - q.sz) * k; if (k < 1) continue;
           q.dead = true; g.events.push({ e: 'splash', s, x: q.x, z: q.z, r: q.big }); let free = q.st.holds; const f = owner(side, q.by) || { id: q.by, st: q.st, pops: 0 };
           for (const b of side.bugs.slice()) if (!b.dead && far(b.x - q.x, b.z - q.z) < q.big) { if (free > 0 && trap(b, { id: q.by, st: q.st }, q.st.trap, 0)) free--; hurt(g, s, b, q.st.dmg, f, q.st.breaks); }
+        } else if (q.kind === 'rocket') {
+          if (q.t < q.T) continue; q.dead = true; g.events.push({ e: 'blast', s, x: q.tx, z: q.tz, r: q.splash }); const f = owner(side, q.by);
+          for (const b of side.bugs.slice()) if (!b.dead && far(b.x - q.tx, b.z - q.tz) < q.splash) hurt(g, s, b, q.dmg, f, true);
         } else if (q.kind === 'mud') {
           const k = Math.min(1, q.t / q.T); q.x = q.sx + (q.tx - q.sx) * k; q.z = q.sz + (q.tz - q.sz) * k;
           if (k >= 1) { q.dead = true; g.events.push({ e: 'boom', s, x: q.x, z: q.z, r: q.splash });
@@ -617,7 +738,7 @@
     }
     m.spots.sort((a, b) => b.cover - a.cover);
   }
-  const ORDER = ['tongue', 'dart', 'tongue', 'toad', 'ice', 'tongue', 'bubble', 'dart', 'toad', 'tongue', 'dart', 'toad', 'tongue'].filter(f => FROGS[f]);
+  const ORDER = ['tongue', 'dart', 'tongue', 'chopper', 'toad', 'ice', 'tongue', 'bubble', 'dart', 'toad', 'tongue', 'dart', 'toad', 'tongue'].filter(f => FROGS[f]);
   // the practice opponent's team: Tongue Frogs, and two of the others
   const botTeam = random => { const rest = Object.keys(FROGS).filter(k => k !== 'tongue'); while (rest.length > TEAM - 1) rest.splice(Math.floor((random || Math.random)() * rest.length), 1); return ['tongue', ...rest]; };
   const MIXES = [[0, 2], [2, 0], [1, 2], [1, 0]];   // main and side path of each new frog: between them they see camo and break armour
@@ -643,7 +764,7 @@
       if (skill !== 'easy' && me.sends.length >= 3) command(g, s, { do: 'bugBoost' });
       const ripe = me.lilies.filter(q => q.life - q.t > 1).map(q => q.id).slice(0, 40); if (ripe.length) command(g, s, { do: 'grab', ids: ripe });
       if (farmer(g, s, danger)) return;
-      for (const f of me.frogs) if (f.st.ability && !f.st.grows && !f.wait && (danger || me.bugs.length > 25)) command(g, s, { do: 'ability', frog: f.id });
+      for (const f of me.frogs) if (f.st.ability && !f.st.grows && !f.wait && (danger || me.bugs.length > 25 || f.st.ability.crate && !f.st.ability.storm)) command(g, s, { do: 'ability', frog: f.id });
       const hero = heroOf(me);
       if (hero && !me.hero.run) HEROES[hero.type].abilities.forEach((q, n) => { if (me.bugs.length > 5 && (danger || n && me.bugs.length > 18 || !n && me.bugs.filter(b => far(b.x - hero.x, b.z - hero.z) < 3).length > 5)) command(g, s, { do: 'ability', frog: hero.id, n }); });
       if (!hero && me.frogs.length > (skill === 'easy' ? 2 : 0) && me.cash >= HEROES[me.hero.type].cost) {
@@ -678,7 +799,7 @@
   function check(g) {
     let h = 7; const add = v => { h = (Math.imul(h, 31) + Math.floor(v * 1000)) | 0; };
     add(g.t); add(g.round); add(g.nextId); add(g.since); add(g.winner === null ? 9 : g.winner);
-    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.slowT); } add(p.debt); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); for (const t of f.tiers) add(t); } }
+    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.slowT); } add(p.debt); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); for (const w of f.wing) add(w.x + w.z * 7); } for (const t of f.tiers) add(t); } }
     return h;
   }
   const save = g => JSON.stringify(Object.assign({}, g, { map: MAPS.indexOf(g.map), events: [] }));
