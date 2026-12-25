@@ -5,7 +5,7 @@
    Net.host / Net.join / Net.leave run the connection, the `on` functions tell game.js what happened. */
 (function () {
   'use strict';
-  const S = window.Sim, VERSION = 17, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
+  const S = window.Sim, VERSION = 19, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
   const GONE = 30000, QUIET = 4000, CHECK = 60;     // ms without a word before giving up, and before dialling again; steps between checks
   let peer = null, conn = null, role = null, code = '', on = {}, met = null, timer = 0, dialled = 0, heard = 0, shown = false, secret = '';
   let m = null;                                     // the match: see begin()
@@ -68,7 +68,9 @@
     if (o.k === 'again') { wants[1] = true; if (!rematch()) on.again(); return; }
     if (o.k === 'start' && role === 'guest') { if (S.MAPS[o.map] && o.g > rounds) begin(o.map, o.g, Array.isArray(o.heroes) ? [heroIn(o.heroes[0]), heroIn(o.heroes[1])] : null, Array.isArray(o.teams) ? [S.teamIn(o.teams[0]), S.teamIn(o.teams[1])] : null); return; }
     if (!m || o.g !== rounds) return;
+    if (o.k === 'need') { resend(o.got | 0); return; }
     if (o.k === 'go') {
+      if (o.from > m.theirs) { need(); return; }       // something before this never came: ask for it, or its moves would be skipped
       if (Array.isArray(o.c)) for (const q of o.c) if (Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= m.theirs) book(m.b, q[0], q[1]);
       if (Number.isInteger(o.to) && o.to > m.theirs) m.theirs = o.to;
       if (Number.isInteger(o.n)) { m.at = Math.max(m.at, o.n); m.when = now(); }
@@ -86,30 +88,31 @@
   function begin(map, g, heroes, teams) {
     heroes = heroes || [on.hero(), met.hero]; teams = teams || [S.teamIn(on.team()), met.team];   // by seat; the host decides both
     rounds = g || rounds + 1; wants = [false, false];
-    m = { map, heroes, teams, n: 0, mine: 0, theirs: 0, a: new Map(), b: new Map(), unsent: [], at: 0, when: now(), fixes: 0, parts: '', check: { mine: new Map(), theirs: new Map() }, tell: null, over: false };
+    m = { map, heroes, teams, n: 0, mine: 0, theirs: 0, told: 0, asked: 0, a: new Map(), b: new Map(), unsent: [], at: 0, when: now(), fixes: 0, parts: '', check: { mine: new Map(), theirs: new Map() }, tell: null, over: false };
     if (role === 'host') say({ k: 'start', g: rounds, map, heroes, teams });
     on.start(map, heroes, teams); flush();
   }
   const delay = () => Math.max(3, Math.min(15, Math.ceil((lag / 2 + 45) / STEP) + 1));
   function flush() {
     if (!m) return; const to = Math.max(m.mine, m.n + delay()); if (to === m.mine && !m.unsent.length && !m.tell) return;
-    m.mine = to; if (say({ k: 'go', g: rounds, to, n: m.n, c: m.unsent, h: m.tell })) m.tell = null; m.unsent = [];   // anything lost is resent after 'hi'
+    const from = m.told; m.mine = m.told = to; if (say({ k: 'go', g: rounds, from, to, n: m.n, c: m.unsent, h: m.tell })) m.tell = null; m.unsent = [];   // anything lost is resent after 'hi'
   }
-  function resend(from) { const c = []; for (const [n, q] of m.a) if (n >= from) for (const x of q) c.push([n, x]); m.unsent = []; say({ k: 'go', g: rounds, to: m.mine, n: m.n, c }); }
+  function resend(from) { const c = []; for (const [n, q] of m.a) if (n >= from) for (const x of q) c.push([n, x]); m.unsent = []; m.told = m.mine; say({ k: 'go', g: rounds, from, to: m.mine, n: m.n, c }); }
+  function need() { if (now() - m.asked < 400) return; m.asked = now(); say({ k: 'need', g: rounds, got: m.theirs }); }
   function compare(n) {
     const a = m.check.mine.get(n), b = m.check.theirs.get(n); if (a === undefined || b === undefined) return; m.check.mine.delete(n); m.check.theirs.delete(n);
     if (a !== b) m.repair = true;
   }
   const Match = {
     get on() { return !!m; }, get rival() { return met ? met.name : ''; }, get rivalHero() { return met ? met.hero : ''; }, get seat() { return role === 'host' ? 0 : 1; }, get fixes() { return m ? m.fixes : 0; }, get lag() { return lag; }, get step() { return m ? m.n : 0; },
-    order(g, c) { if (!m || m.over || !S.allowed(g, Match.seat, c)) return false; book(m.a, m.mine, c); m.unsent.push([m.mine, c]); m.mine++; say({ k: 'go', g: rounds, to: m.mine, n: m.n, c: m.unsent }); m.unsent = []; return true; },
+    order(g, c) { if (!m || m.over || !S.allowed(g, Match.seat, c)) return false; book(m.a, m.mine, c); m.unsent.push([m.mine, c]); m.mine++; const from = m.told; m.told = m.mine; say({ k: 'go', g: rounds, from, to: m.mine, n: m.n, c: m.unsent }); m.unsent = []; return true; },
     ready: () => m.n < m.theirs,
     /* Runs one step with both players' moves in it, always seat 0's first. */
     run(g) {
       const me = Match.seat; let mine = false;
       m.mine = Math.max(m.mine, m.n + 1);
       for (const s of [0, 1]) for (const c of (s === me ? m.a : m.b).get(m.n) || []) { S.command(g, s, c); if (s === me) mine = true; }
-      S.step(g); m.n++;
+      try { S.step(g); } catch (e) { on.slip(e); } m.n++;   // the same step would fail again and again: go on, and let the check below put both level
       if (m.n % CHECK === 0) { const h = S.check(g); if (role === 'guest') m.tell = [m.n, h, m.fixes]; else { m.check.mine.set(m.n, h); compare(m.n); } }
       if (m.repair) { m.repair = false; m.fixes++; m.check.mine.clear(); m.check.theirs.clear(); const s = S.save(g), of = Math.ceil(s.length / 12000); for (let i = 0; i < of; i++) say({ k: 'fix', g: rounds, f: m.fixes, n: m.n, i, of, s: s.slice(i * 12000, (i + 1) * 12000) }); }
       return mine;
@@ -127,7 +130,7 @@
   function beat() {
     if (!peer) return;
     if (!met) { if (role === 'guest' && now() - heard > 20000) fail('Could not connect to your friend. Some networks block it: try other wifi or mobile data.'); return; }
-    say({ k: 'ping', t: now() }); flush(); const quiet = now() - heard;
+    say({ k: 'ping', t: now() }); flush(); if (m && !m.over && m.n >= m.theirs && now() - m.when > 1000) need(); const quiet = now() - heard;
     if (quiet > GONE) { const f = on.left; close(); f('lost'); return; }
     if (quiet > QUIET && role === 'guest' && now() - dialled > QUIET) dial();
   }

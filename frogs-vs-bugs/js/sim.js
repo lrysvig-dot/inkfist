@@ -355,27 +355,27 @@
         { id: 'solo', name: 'Monster solo', level: 10, first: 20, info: 'Lightning strikes all over the map, and all your frogs attack faster while he plays', at: n => ({ wait: n >= 17 ? 48 : 62, dmg: Math.round(n * n * .29), n: n >= 17 ? 12 : 9, time: n >= 19 ? 9 : 6, fast: n >= 15 ? 1.7 : SOLO }), more: [[15, 'Frogs even faster'], [17, 'Sooner, more strikes'], [19, 'Lasts 3 s longer']] }] },
     // he hardly fights himself: `rise` seconds bring up the next skeleton, `most` can be up at once, `kinds` of BONES are open, `power` is how hard they hit
     mort: { name: 'Mortimer Croak', color: 0x7ee04a, info: 'A necromancer: his skeletons fight for you, and every popped bug brings the next one sooner', cost: 475,
-      base: { rate: 1.3, range: 3, dmg: 1, targets: 1, rise: 7, most: 2, kinds: 1, power: 1 },
+      base: { rate: 1.3, range: 3, dmg: 1, targets: 1, rise: 8, most: 2, kinds: 1, power: 1, moves: 0 },
       levels: [
         { info: 'Raises skeletons faster', mul: { rise: .85 } },
         { info: 'New ability: Raise the dead' },
         { info: 'New skeleton: Bone archer, who shoots from far away', add: { kinds: 1 } },
-        { info: '2 more skeletons at once', add: { most: 2 } },
+        { info: '2 more skeletons at once, and Bone warriors put themselves back together once', add: { most: 2, moves: 1 } },
         { info: 'New skeleton: Bomber, who runs in and blows up', add: { kinds: 1 } },
         { info: 'He and all his skeletons see camo bugs', set: { sees: 1 } },
         { info: 'New skeleton: Bone knight, who breaks armour and shoves bugs back', add: { kinds: 1 } },
-        { info: 'Skeletons hit harder, and Raise the dead brings archers too', add: { power: 1 } },
+        { info: 'Skeletons hit harder, Archers fire a volley at 6 bugs every 5 s, and Raise the dead brings them too', add: { power: 1, moves: 1 } },
         { info: 'New ability: Bone dragon' },
-        { info: '2 more skeletons at once, and they rise faster', add: { most: 2 }, mul: { rise: .8 } },
+        { info: '2 more skeletons at once, they rise faster, and Knights bash bugs back with their shields every 5 s', add: { most: 2, moves: 1 }, mul: { rise: .8 } },
         { info: 'New skeleton: Frost mage, whose ice slows whole groups', add: { kinds: 1 } },
-        { info: 'Raise the dead is ready sooner and brings knights too' },
+        { info: 'Frost mages freeze a whole group every 6 s, and Raise the dead is sooner and brings knights', add: { moves: 1 } },
         { info: 'New skeleton: Bone rider, who charges down the whole path', add: { kinds: 1 } },
         { info: 'Skeletons hit much harder, and bugs burnt by the Bone dragon take 25% more damage', add: { power: 2 } },
         { info: 'All his skeletons break armour, and 2 more at once', add: { most: 2 }, set: { breaks: 1 } },
         { info: 'Bone dragon is ready sooner' },
-        { info: 'New skeleton: Bone giant, who smashes the ground', add: { kinds: 1 } },
+        { info: 'New skeleton: Bone giant, who smashes the ground and leaps for a huge slam every 6 s', add: { kinds: 1, moves: 1 } },
         { info: 'Skeletons hit much harder and rise faster, and two Bone dragons fly at once', add: { power: 2 }, mul: { rise: .8 } },
-        { info: 'Lich King: a bigger, far stronger army, and the Reaper comes every 5 s', add: { power: 3, most: 4, dmg: 20, targets: 3 }, mul: { rise: .7 }, set: { super: { kind: 'reaper', every: 5, n: 6, dmg: 150 } } }],
+        { info: 'Lich King: a bigger, far stronger army, and the Reaper comes every 5 s', add: { power: 2, most: 3, dmg: 20, targets: 3 }, mul: { rise: .7 }, set: { super: { kind: 'reaper', every: 5, n: 6, dmg: 150 } } }],
       abilities: [
         { id: 'horde', name: 'Raise the dead', level: 3, first: 12, info: 'A whole horde of skeletons climbs out of the path, right in front of the bugs', at: n => ({ wait: n >= 13 ? 30 : 40, n: 4 + Math.floor(n / 4), dmg: Math.round(heroStats('mort', n).power), mix: n >= 13 ? ['bones', 'archer', 'knight'] : n >= 9 ? ['bones', 'archer'] : ['bones'] }), more: [[9, 'Archers rise too'], [13, 'Sooner, with knights']] },
         { id: 'dragon', name: 'Bone dragon', level: 10, first: 20, info: 'A dragon of bones flies the whole path and burns every bug under it', at: n => ({ wait: n >= 17 ? 45 : 60, dmg: Math.round(n * n * (n >= 19 ? .13 : .22)), soft: n >= 15 ? 1.25 : 0, two: n >= 19 ? 1 : 0 }), more: [[15, 'Burnt bugs take +25%'], [17, 'Ready sooner'], [19, 'Two dragons']] }] },
@@ -426,6 +426,9 @@
     rider:  { name: 'Bone rider',   level: 14, dmg: 6,   hits: 99, every: 0,   reach: .9,  speed: 6.5, n: 9, breaks: 1, runs: 1 },
     giant:  { name: 'Bone giant',   level: 18, dmg: 7,   hits: 22, every: 1.7, reach: 1.5, speed: 1.9, n: 1, blast: 2, breaks: 1, push: .9 }
   }, LIFE = 26, SOUL = .08, DRAGON = 7.5, APART = 10;                           // SOUL: how many seconds sooner a popped bug brings the next one; DRAGON: its speed; APART: how far behind the second one flies
+  /* Moves of their own, in the order they learn them (`moves` counts how many are open). The warrior's is standing up again once; the others
+     take the place of a blow every `every` seconds: mul is times a normal blow's damage, r how far round him, n the most bugs. */
+  const MOVES = { bones: {}, archer: { every: 5, r: 4.4, n: 6, mul: 1.5 }, knight: { every: 5, r: 1.7, n: 8, mul: 1.5, push: .7, stun: .3 }, mage: { every: 6, r: 2.1, n: 12, mul: 1, stun: .8 }, giant: { every: 6, r: 2.7, n: 20, mul: 1.5, push: .6, stun: .5 } }, learned = (st, k) => k in MOVES && Object.keys(MOVES).indexOf(k) < st.moves;
   const HERO_XP = [170, 240, 380, 540, 700, 980, 1280, 1540, 1620, 1760, 1780, 1830, 1820, 1890, 1860, 1830, 1920, 1880, 1960], TOP_LEVEL = 20;   // to level 2, 3 ... 20
   const roundXp = r => Math.min(440, 90 + 22 * r), LEAP = .4, SOLO = 1.45, CHARGE = 11, KNOCK = 13;   // the leap to and from the path in seconds, then speeds
   const HERO_NEEDS = HERO_XP.reduce((a, n) => a.concat(a[a.length - 1] + n), [0]);   // all the XP a level takes
@@ -701,7 +704,7 @@
   function nearest(map, x, z) { let best = 1, l = 99; for (let d = 1.5; d < map.track.length - 1; d += .25) { const p = pathAt(map, d), k = far(p[0] - x, p[1] - z); if (k < l) { l = k; best = d; } } return best; }
   const lane = (map, u) => { const p = pathAt(map, u.d), q = pathAt(map, u.d + .2), l = far(q[0] - p[0], q[1] - p[1]) || 1; u.x = tidy(p[0] + (q[1] - p[1]) / l * u.o); u.z = tidy(p[1] - (q[0] - p[0]) / l * u.o); };
   function raise(g, s, f, k, d, extra) {
-    const id = g.nextId++, u = { id, k, d, o: k === 'giant' || k === 'rider' ? 0 : ((id * 7) % 5 - 2) * .2, x: 0, z: 0, hits: BONES[k].hits, cd: .7, up: .6, t: LIFE, extra: extra || 0, met: [] };
+    const id = g.nextId++, u = { id, k, d, o: k === 'giant' || k === 'rider' ? 0 : ((id * 7) % 5 - 2) * .2, x: 0, z: 0, hits: BONES[k].hits, cd: .7, up: .6, t: LIFE, extra: extra || 0, met: [], sp: 2 };
     lane(g.map, u); f.army.push(u); g.events.push({ e: 'raise', s, id, k, x: u.x, z: u.z, by: f.id }); return u;
   }
   function army(g, s, f, quick) {
@@ -714,7 +717,7 @@
     for (const u of f.army) {
       const K = BONES[u.k], dmg = Math.max(1, Math.round(K.dmg * st.power)), sure = K.breaks || st.breaks, off = b => far(b.x - u.x, b.z - u.z);
       if ((u.t -= DT) <= 0) { u.gone = 1; continue; } if (u.up > 0) { u.up -= DT; continue; }       // still climbing out
-      u.cd = Math.max(0, u.cd - DT * quick);
+      u.cd = Math.max(0, u.cd - DT * quick); u.sp = Math.max(0, u.sp - DT * quick);
       if (K.runs) {                                                   // down the whole path once, through everything
         u.d -= K.speed * DT; if (u.d < .8) { u.gone = 1; continue; } lane(g.map, u);
         for (const b of live) if (!b.dead && !u.met.includes(b.id) && !u.met.includes(b.from) && off(b) <= K.reach) { u.met.push(b.id); g.events.push({ e: 'bone', s, id: u.id, k: u.k, x: u.x, z: u.z, at: [[b.x, b.z]] }); hurt(g, s, b, dmg, f, true); }
@@ -723,11 +726,18 @@
       let b = null, l = 1e9; for (const o of live) { if (o.dead || o.mod & ARMOUR && !sure) continue; const k = Math.abs(o.d - u.d); if (k < l) { l = k; b = o; } }
       const go = b ? b.d : f.home; if (!b || off(b) > K.reach) { const k = go - u.d, v = K.speed * DT; u.d += Math.abs(k) < v ? k : k > 0 ? v : -v; lane(g.map, u); }
       if (!b || u.cd > 0 || off(b) > K.reach) continue;
+      const M = learned(st, u.k) && MOVES[u.k];
+      if (M && M.every && u.sp <= 0) {                                 // his own move; stunned bugs cannot be stunned again for 3 s, or they would never get away
+        u.cd = K.every; u.sp = M.every; const got = live.filter(o => !o.dead && off(o) <= M.r && (sure || !(o.mod & ARMOUR))).sort((p, q) => off(p) - off(q) || p.id - q.id).slice(0, M.n);
+        g.events.push({ e: 'bone', sp: 1, s, id: u.id, k: u.k, x: u.x, z: u.z, at: [[b.x, b.z]].concat(got.filter(o => o !== b).map(o => [o.x, o.z])) });
+        for (const o of got) { if (!BUGS[o.type].boss) { if (M.push) o.push = Math.max(o.push || 0, M.push); if (M.stun && !(o.chill > g.t)) { o.chill = tidy(g.t + 3); o.daze = Math.max(o.daze || 0, tidy(M.stun * grip(o))); } } if (K.slow) slowDown(o, K.slow, 1.5); hurt(g, s, o, Math.round(dmg * M.mul), f, sure); }
+        continue;
+      }
       u.cd = K.every; u.hits--; let hit = [b]; const by = (p, r) => live.filter(o => !o.dead && far(o.x - p.x, o.z - p.z) <= r);
       if (K.blast) hit = by(b, K.blast); else if (K.n > 1) hit = by(u, K.reach).filter(o => o !== b && (sure || !(o.mod & ARMOUR))).sort((p, q) => off(p) - off(q) || p.id - q.id).slice(0, K.n - 1).concat([b]);
       g.events.push({ e: 'bone', s, id: u.id, k: u.k, x: u.x, z: u.z, at: [[b.x, b.z]].concat(K.blast ? [] : hit.filter(o => o !== b).map(o => [o.x, o.z])) });
       for (const o of hit) { if (K.push && !BUGS[o.type].boss) o.push = Math.max(o.push || 0, K.push); if (K.slow) slowDown(o, K.slow, 1); hurt(g, s, o, dmg, f, sure); }
-      if (u.hits <= 0) u.gone = 1;
+      if (u.hits <= 0) { if (u.k === 'bones' && learned(st, 'bones') && !u.again) { u.again = 1; u.hits = 6; u.up = .6; u.t = Math.max(u.t, 8); g.events.push({ e: 'again', s, id: u.id, x: u.x, z: u.z }); } else u.gone = 1; }
     }
     for (const u of f.army) if (u.gone) g.events.push({ e: 'crumble', s, id: u.id, k: u.k, x: u.x, z: u.z }); f.army = f.army.filter(u => !u.gone);
   }
@@ -1222,12 +1232,12 @@
   function check(g) {
     let h = 7; const add = v => { h = (Math.imul(h, 31) + Math.floor(v * 1000)) | 0; };
     add(g.t); add(g.round); add(g.nextId); add(g.since); add(g.winner === null ? 9 : g.winner);
-    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d + (p.hero.run.twice ? 99 : 0) : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.turn || 0); add(b.hex || 0); add(b.slowT); } add(p.debt); add(p.rollT); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); if (f.st.jet) add(f.ux * 3 + f.uz + (f.go ? f.go.x : 0)); for (const w of f.wing) add(w.x + w.z * 7); } if (f.st.magic) { add(f.mcd); add(f.dcd); add(f.cd); } if (f.st.hops) { add(f.hx); add(f.hz); add(f.chain); add(f.cd); } if (f.army) { add(f.next); for (const u of f.army) { add(u.id); add(u.d); add(u.hits); add(u.cd); } } if (f.type === 'robo') add(f.form * 9 + f.shift + f.snap * 50); for (const t of f.tiers) add(t); } }
+    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d + (p.hero.run.twice ? 99 : 0) : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.turn || 0); add(b.hex || 0); add(b.slowT); } add(p.debt); add(p.rollT); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); if (f.st.jet) add(f.ux * 3 + f.uz + (f.go ? f.go.x : 0)); for (const w of f.wing) add(w.x + w.z * 7); } if (f.st.magic) { add(f.mcd); add(f.dcd); add(f.cd); } if (f.st.hops) { add(f.hx); add(f.hz); add(f.chain); add(f.cd); } if (f.army) { add(f.next); for (const u of f.army) { add(u.id); add(u.d); add(u.hits); add(u.cd); add(u.sp); } } if (f.type === 'robo') add(f.form * 9 + f.shift + f.snap * 50); for (const t of f.tiers) add(t); } }
     return h;
   }
   const save = g => JSON.stringify(Object.assign({}, g, { map: MAPS.indexOf(g.map), events: [] }));
   const load = text => { const g = JSON.parse(text); g.map = MAPS[g.map]; return g; };
 
-  const api = { BOSS_FROM, WASP_FROM, CAMO, ARMOUR, CAMO_FROM, ARMOUR_FROM, BOTH_FROM, allowed, check, save, load, wave, ROUNDS, toughness, sendPrice, DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, HEROES, BONES, FORMS, CHANGE, FLIGHT, GIANT, along, nearestD, TOP_LEVEL, LEAP, CHARGE, APART, HERO_NEEDS, roundXp, heroXp, heroOf, heroStats, levelCost, defOf, SENDS, TEAM, helped, teamIn, botTeam, POIS_EVERY, MAX_QUEUE, BOOST_TIME, AIMS, pathAt, inWater, statsFor, upgradeOn, sellFor, sizeOf, full, INTEREST, CUTS, MOON, createGame, canPlace, command, step, createBot };
+  const api = { BOSS_FROM, WASP_FROM, CAMO, ARMOUR, CAMO_FROM, ARMOUR_FROM, BOTH_FROM, allowed, check, save, load, wave, ROUNDS, toughness, sendPrice, DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, HEROES, BONES, MOVES, learned, FORMS, CHANGE, FLIGHT, GIANT, along, nearestD, TOP_LEVEL, LEAP, CHARGE, APART, HERO_NEEDS, roundXp, heroXp, heroOf, heroStats, levelCost, defOf, SENDS, TEAM, helped, teamIn, botTeam, POIS_EVERY, MAX_QUEUE, BOOST_TIME, AIMS, pathAt, inWater, statsFor, upgradeOn, sellFor, sizeOf, full, INTEREST, CUTS, MOON, createGame, canPlace, command, step, createBot };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

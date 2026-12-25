@@ -68,7 +68,7 @@
     riff:   [.1, (o, t, k) => { const n = [40, 43, 45, 47][Math.floor(any(0, 4))]; for (const [d, v] of [[0, .13], [7, .1], [12, .08]]) tone(o, t, [hz(n + d), hz(n + d) * .99], k ? .7 : .2, v * (k ? 1.3 : .8), 'sawtooth', .006); hiss(o, t, [2600, 1200, .04], .05, .06, 'bandpass', 2); }],
     // the necromancer: bones knocking, earth moving, a hollow voice
     raise:  [.12, (o, t, k) => { hiss(o, t, [180, 700, .25], .3, k ? .3 : .16, 'lowpass', 2); for (let i = 0; i < (k ? 6 : 3); i++) tone(o, t + .08 + i * .055, [any(500, 1100), 300, .03], .04, .1, 'triangle'); if (k) tone(o, t, [70, 45, .3], .5, .3); }],
-    crumble: [.12, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * .045 + any(0, .02), [any(900, 500) * (1 - i * .1), 220, .03], .05, .09, 'triangle'); }],
+    crumble: [.12, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * .045 + any(0, .02), [any(900, 500) * (1 - i * .1), 220, .03], .05, .09, 'triangle'); for (let i = 0; i < 4; i++) tone(o, t + .46 + i * i * .035, [any(640, 380), 200, .025], .035, .055 - i * .01, 'triangle'); }],
     bonk:   [.09, (o, t) => { const p = any(.85, 1.2); tone(o, t, [620 * p, 260, .03], .06, .13, 'triangle'); hiss(o, t, [2400 * p], .025, .07, 'bandpass', 3); }],
     arrow:  [.1, (o, t) => { tone(o, t, [260, 150, .05], .08, .09, 'triangle'); hiss(o, t, [3600, 1500, .09], .1, .08, 'bandpass', 2); }],
     ice:    [.14, (o, t) => { chime(o, t, [91, 96, 100].map(n => n + Math.floor(any(0, 3))), .03, .18, .045); hiss(o, t, [6500, 3000, .15], .18, .05, 'highpass'); }],
