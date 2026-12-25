@@ -51,9 +51,19 @@
     for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => solid(g, P('M8 40C34 34 46 50 28 74C27 62 18 54 6 56Z'), HOT, 36, 74));
     for (const e of [-1, 1]) { const E = oval(e * 25, 8, 21, 24); line(g, E, 9, NAVY[3]); g.fillStyle = '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 19, 13, 12, 14, HOT[1]); blob(g, e * 18, 14, 7, 9, '#170a10'); blob(g, e * 18 - 3, 9, 3.500, 4, '#fff'); at(g, e * 25, 8, 0, e, () => { poly(g, NAVY[3], -30, -34, 30, -34, 30, -17, -30, 3); poly(g, NAVY[2], -30, -40, 30, -40, 30, -23, -30, -4); }); }); }
   }
+  // the wasp: a striped ball with wings and a sting under it
+  const HONEY = ['#fff29a', '#ffcb22', '#e8930c', '#5a2c06'], WING = ['#ffffff', '#d3f3ff', '#8ccdf0', '#1f5578'];
+  function wasp(g, look) {
+    for (const e of [-1, 1]) at(g, e * 7, 0, 0, e * .84, () => { solid(g, P('M34 -26C52 -70 92 -92 104 -70C112 -48 80 -20 46 -8Z'), WING, -90, -8, () => line(g, 'M46 -22Q74 -44 94 -66', 4, WING[2])); solid(g, P('M50 -2C76 -18 104 -14 102 6C98 24 70 22 50 14Z'), WING, -14, 22); });
+    for (const e of [-1, 1]) { line(g, `M${e * 18} -46Q${e * 22} -84 ${e * 42} -92`, 9, HONEY[3]); blob(g, e * 44, -93, 12, 12, HONEY[3]); blob(g, e * 44, -94, 7.500, 7.500, HONEY[1]); }
+    solid(g, P('M-15 48L0 92 15 48Z'), ['#6a4a34', '#3a2418', '#241208', '#1c0d04'], 48, 92);
+    solid(g, HEAD, HONEY, -58, 56, () => { g.fillStyle = '#33190c'; g.fill(P('M-70 30Q0 56 70 30L70 46Q0 72 -70 46Z')); g.fill(P('M-20 -62H20L10 -34Q0 -24 -10 -34Z')); });
+    line(g, 'M34 -46Q50 -36 54 -18', 9, '#ffffffe8'); blob(g, 55, -2, 4.500, 5, '#ffffffe8');
+    g.translate(look || 0, 0); for (const e of [-1, 1]) { const E = oval(e * 22, 6, 20, 23); line(g, E, 8, HONEY[3]); g.fillStyle = '#fff'; g.fill(E); inside(g, E, () => { blob(g, e * 16, 11, 10, 12, '#170a10'); blob(g, e * 16 - 3, 6, 3.500, 4, '#fff'); at(g, e * 22, 6, 0, e, () => { poly(g, HONEY[3], -26, -32, 26, -32, 26, -20, -26, 4); poly(g, HONEY[1], -26, -36, 26, -36, 26, -27, -26, -4); }); }); }
+  }
   const url = (k, w, h, f) => made[k] || (made[k] = sheet(w, h, f).toDataURL());
-  UpgradeArt.oneBug = n => n >= BeetleArt.FIRST ? url('boss', 226, 240, g => at(g, 113, 137, 0, 1.22, () => beetle(g))) : url('o' + n, 220, 240, g => at(g, 110, 134, 0, 1.15, () => bug(g, n)));
-  UpgradeArt.bug = n => url('p' + n, 226, 226, g => { at(g, 77, 125, 0, 1.13, () => bug(g, n, -15)); at(g, 149, 127, 0, 1.13, () => bug(g, n)); });
+  UpgradeArt.oneBug = n => n >= WaspArt.FIRST ? url('wasp', 226, 240, g => at(g, 113, 130, 0, 1.12, () => wasp(g))) : n >= BeetleArt.FIRST ? url('boss', 226, 240, g => at(g, 113, 137, 0, 1.22, () => beetle(g))) : url('o' + n, 220, 240, g => at(g, 110, 134, 0, 1.15, () => bug(g, n)));
+  UpgradeArt.bug = n => n >= WaspArt.FIRST ? url('wasps', 226, 226, g => { at(g, 82, 100, -.1, .82, () => wasp(g, -8)); at(g, 144, 134, .06, .84, () => wasp(g)); }) : url('p' + n, 226, 226, g => { at(g, 77, 125, 0, 1.13, () => bug(g, n, -15)); at(g, 149, 127, 0, 1.13, () => bug(g, n)); });
   // the bug boost: one in a hurry, with the blur he leaves behind
   const boost = UpgradeArt.boost; UpgradeArt.boost = kind => kind !== 'bug' ? boost(kind) : url('boost', 226, 226, g => { [[74, .25], [98, .5], [149, 1]].forEach(([x, a]) => { g.globalAlpha = a; g.drawImage(sheet(220, 240, q => at(q, 110, 134, 0, 1.13, () => bug(q, 0))), x - 110, -7, 220, 240); }); g.globalAlpha = 1; });
 })();

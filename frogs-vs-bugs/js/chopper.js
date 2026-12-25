@@ -138,6 +138,7 @@
       [g => small(g, [0, 0, 3], 150, 146, .6)], [g => { mini(g, 104, 92, 1.06, COAL, GREEN, -.1); mini(g, 194, 212, 1.12, COAL, GREEN, .08); }],
       [g => { star(g, 150, 150, 148, go(g, GOLD, 40, 30, 260, 280), 14); for (const [x, y, k] of [[150, 52, .66], [68, 112, .66], [232, 112, .66], [68, 232, .66], [232, 232, .66]]) mini(g, x, y, k, VIOLET, PINK); mini(g, 150, 168, 1, SNOW, PINK); }, 1]]
   ];
+  U.air = { RED, YELLOW, OLIVE, COAL, ORANGE, SEA, VIOLET, SNOW, GLASS, CYAN, PINK, GREEN, gun, rocket, bolt, star, flash, gust, teeth, bullet };   // jet.js paints with these too
   const o26 = t => plan(t).top > 2 ? 26 : 32;
   const id = (t, team) => t.join('') + (team || ''), hide = team => HIDE[team ? 'bot' : 'you'];
   U.LOOKS.chopper = {
@@ -207,7 +208,7 @@
   }
   // where his head comes out of the hull, and how big; and how far up the whole of him flies
   const seat = t => { const k = look(t) / 10 | 0; return k === 1 ? [0, .24, .16, .62] : k === 2 ? [0, .42, .1, .62] : k === 3 ? [0, .22, .02, .66] : [0, .26, .16, .68]; };
-  const size = t => { const L = look(t), m = Math.max(...t); return .64 * (L ? [1.02, 1.06, 1.12][m - 3] * (L > 30 ? .86 : 1) : 1); };
+  const size = t => { const L = look(t), m = Math.max(...t); return .88 * (L ? [1.02, 1.06, 1.12][m - 3] * (L > 30 ? .86 : 1) : 1); };
   function blades(n, c, tip, ringed) { const g = new T.Group(); for (let i = 0; i < n; i++) { const q = new T.Group(); q.rotation.y = i * 6.283 / n; g.add(q); put(q, cube, c, { s: [ringed ? .2 : .13, .04, .94], p: [0, 0, .5], edge: 0x222222 }).rotation.z = .16; if (!ringed) put(q, cube, tip, { s: [.135, .045, .18], p: [0, 0, .88], flat: true }).rotation.z = .16; } put(g, rod, ringed ? tip : C.steel, { s: [.11, .16, .11] }); return g; }
   function wing(best) { const g = new T.Group(), H = best ? 0x6a45d8 : 0x39425f, G = best ? 0xff8ae6 : 0x8cf03c; put(g, ball, H, { s: [.2, .13, .28] }); put(g, ball, G, { s: [.1, .06, .08], p: [0, .05, .22], flat: true }); put(g, cube, H, { s: [.8, .05, .1] }); for (const e of [-1, 1]) { put(g, hoop, H, { s: [.21, .5, .21], p: [e * .42, .03, 0] }); put(g, hoop, G, { s: [.215, .2, .215], p: [e * .42, .075, 0], flat: true }); } return g; }
   function rocket3(best) { const g = new T.Group(); put(g, rod, best ? C.red : C.white, { s: [.09, .4, .09] }).rotation.x = Math.PI / 2; put(g, cone, best ? C.gold : C.red, { s: [.09, .2, .09], p: [0, 0, .3] }).rotation.x = Math.PI / 2; for (const a of [0, Math.PI / 2]) put(g, cube, best ? C.gold : C.red, { s: [.34, .03, .14], p: [0, 0, -.17] }).rotation.z = a; put(g, ball, 0xffa82e, { s: [.08, .08, .24], p: [0, 0, -.34], flat: true }); put(g, ball, 0xfff6c0, { s: [.045, .045, .14], p: [0, .03, -.3], flat: true }); return g; }
