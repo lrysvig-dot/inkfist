@@ -50,7 +50,8 @@ setTimeout(function () {                    // a moment later, so the loading sc
   let quality = 0, slowT = 0, slowN = 0; const keep = new URLSearchParams(location.search).get('quality') === 'high';
   function pace(dt) {
     if (keep || quality > 2 || dt > 1) return; slowT += dt; if (++slowN < 90 && slowT < 3) return;
-    if (slowT / slowN > .037) {   // a phone saving power draws 30 a second on purpose, and that is fine
+    const each = slowT / slowN;
+    if (each > .037 || quality < 2 && each > .0215 && each < .031) {   // under 27 a second, or stuck between 32 and 46; a phone saving power draws 30 on purpose, and that is fine
       quality++; fit(); if (quality === 2) bloom.on = false; } slowT = slowN = 0;
   }
 
@@ -67,6 +68,15 @@ setTimeout(function () {                    // a moment later, so the loading sc
   const steps = new T.DataTexture(new Uint8Array([120, 120, 175, 255, 255]), 5, 1, T.RedFormat); steps.needsUpdate = true;   // cartoon shading: shade, half tone, light
   const modelMat = new T.MeshToonMaterial({ vertexColors: true, gradientMap: steps, side: T.DoubleSide }), edgeMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 24000 }), boldMat = edgeMat.clone();   // pushed back, so outlines never poke through
   boldMat.polygonOffsetUnits = 9000;   // small pale things that must stand out: nearly black, and not so far back that the ground swallows it
+  // a soft shade underneath, light along the upper rim and one round shine on every curve (never on flat faces)
+  const polish = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+    { vec3 N = normalize(normal), E = isOrthographic ? vec3(0., 0., 1.) : normalize(vViewPosition), U = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
+      outgoingLight *= mix(vec3(.74, .72, .86), vec3(1.), smoothstep(-.6, .3, dot(N, U)));
+      float bend = step(.0004, length(fwidth(N))), rim = pow(1. - max(dot(N, E), 0.), 2.5) * smoothstep(.1, .8, dot(N, normalize(vec3(-.5, .85, .1))));
+      outgoingLight += diffuseColor.rgb * rim * .45 + vec3(.1) * rim;
+      outgoingLight = mix(outgoingLight, vec3(1.), bend * .34 * smoothstep(.958, .974, dot(N, normalize(vec3(-.44, .6, .67))))); }
+    #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'polish'; return m; };
+  polish(modelMat);
   const ringGeo = new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2);
   // shapes without shared corners get them: the same picture for a fraction of the work
   const welded = new WeakMap();
@@ -79,24 +89,43 @@ setTimeout(function () {                    // a moment later, so the loading sc
     }
     welded.set(g, w); return w;
   }
-  function bake(group) {
+  /* Details of a pixel or two cost as much to draw as big ones and nobody sees them: points of one shape that lie that close become one.
+     The place is shared by all points in a little cell, so nothing tears; the light direction only by those facing the same way. */
+  const fine = () => Math.max(.4, Math.min(1.15, 62 / ((window.innerWidth || 1366) / 27 * Math.min(2, window.devicePixelRatio || 1))));
+  function thin(P, N, I, m, cell) {
+    const n = P.length / 3, W = new Float32Array(P.length), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], v = new T.Vector3(); if (n < 30) return null;
+    for (let i = 0; i < n; i++) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(m); v.toArray(W, i * 3); [v.x, v.y, v.z].forEach((q, k) => { if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; }); }
+    const size = [0, 1, 2].map(k => hi[k] - lo[k]).sort((a, b) => a - b), c = Math.min(cell, size[1] * .13), spots = new Map(), at = new Int32Array(n), sum = [];
+    if (!(c > .004)) return null;
+    for (let i = 0; i < n; i++) { const k = Math.floor((W[i * 3] - lo[0]) / c) + 1024 * (Math.floor((W[i * 3 + 1] - lo[1]) / c) + 1024 * Math.floor((W[i * 3 + 2] - lo[2]) / c)); let s = spots.get(k); if (s === undefined) { spots.set(k, s = sum.length); sum.push([0, 0, 0, 0]); } at[i] = s; for (let j = 0; j < 3; j++) sum[s][j] += P[i * 3 + j]; sum[s][3]++; }
+    if (sum.length > n * .9) return null;
+    const ways = new Map(), p = [], q = [], to = new Int32Array(n), idx = [];
+    for (let i = 0; i < n; i++) { const f = x => Math.round(N[i * 3 + x] * 1.3) + 2, k = at[i] * 125 + f(0) + 5 * f(1) + 25 * f(2); let w = ways.get(k); if (w === undefined) { ways.set(k, w = p.length / 3); const s = sum[at[i]]; p.push(s[0] / s[3], s[1] / s[3], s[2] / s[3]); q.push(0, 0, 0); } to[i] = w; for (let j = 0; j < 3; j++) q[w * 3 + j] += N[i * 3 + j]; }
+    for (let i = 0; i < q.length; i += 3) { const l = Math.hypot(q[i], q[i + 1], q[i + 2]) || 1; q[i] /= l; q[i + 1] /= l; q[i + 2] /= l; }
+    for (let i = 0; i < I.length; i += 3) { const a = at[I[i]], b = at[I[i + 1]], d = at[I[i + 2]]; if (a !== b && b !== d && a !== d) idx.push(to[I[i]], to[I[i + 1]], to[I[i + 2]]); }
+    return { P: p, N: q, I: idx };
+  }
+  function bake(group, cell, level) {
     const EDGE = group.userData.edge || .055, bold = group.userData.bold, pos = [], nor = [], col = [], idx = [], edge = [], ecol = [], eidx = [], ink = new T.Color(0x0d1c10), tint = new T.Color(), v = new T.Vector3(), n = new T.Vector3(), nm = new T.Matrix3();
     group.updateMatrixWorld(true);
     group.traverse(o => {
       if (!o.isMesh) return;
-      const { P, N, I } = weld(o.geometry), c = o.material.color, own = o.geometry.userData.smooth, a = pos.length / 3, b = edge.length / 3; tint.set(o.userData.edge === undefined ? c : o.userData.edge).multiplyScalar(.2).lerp(ink, bold ? .9 : .3 + .5 * Math.min(c.r, c.g, c.b)); nm.getNormalMatrix(o.matrixWorld);
-      for (let i = 0; i < P.length; i += 3) {
-        v.set(P[i], P[i + 1], P[i + 2]); (own ? n.set(N[i], N[i + 1], N[i + 2]) : n.copy(v).normalize()).applyMatrix3(nm).normalize(); v.applyMatrix4(o.matrixWorld);
-        pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); if (!o.userData.flat) { edge.push(v.x + n.x * EDGE, v.y + n.y * EDGE, v.z + n.z * EDGE); ecol.push(tint.r, tint.g, tint.b); }
-        n.set(N[i], N[i + 1], N[i + 2]).applyMatrix3(nm).normalize(); nor.push(n.x, n.y, n.z);
-      }
-      for (let i = 0; i < I.length; i++) { idx.push(a + I[i]); if (!o.userData.flat) eidx.push(b + I[i]); }
+      const w = weld(o.geometry), c = o.material.color, own = o.geometry.userData.smooth, M = o.matrixWorld, size = cell || .045 * fine(); nm.getNormalMatrix(M);
+      tint.set(o.userData.edge === undefined ? c : o.userData.edge).multiplyScalar(.2).lerp(ink, bold ? .9 : .3 + .5 * Math.min(c.r, c.g, c.b));
+      const q = !o.userData.flat && thin(w.P, w.N, w.I, M, size) || w, { P, N, I } = q, a = pos.length / 3;
+      for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(M); pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); n.set(N[i], N[i + 1], N[i + 2]).applyMatrix3(nm).normalize(); nor.push(n.x, n.y, n.z); }
+      // what always looks at the ground is never seen (walkers stay level); of the outline, that is what looks up
+      for (let i = 0; i < I.length; i += 3) { const [x, y, z] = [a + I[i], a + I[i + 1], a + I[i + 2]]; if (!level || o.userData.flat || Math.max(nor[x * 3 + 1], nor[y * 3 + 1], nor[z * 3 + 1]) > -.7) idx.push(x, y, z); }
+      if (o.userData.flat) return;
+      const b = edge.length / 3, high = [];
+      for (let i = 0; i < q.P.length; i += 3) { v.set(q.P[i], q.P[i + 1], q.P[i + 2]); (own ? n.set(q.N[i], q.N[i + 1], q.N[i + 2]) : n.copy(v).normalize()).applyMatrix3(nm).normalize(); v.applyMatrix4(M); edge.push(v.x + n.x * EDGE, v.y + n.y * EDGE, v.z + n.z * EDGE); ecol.push(tint.r, tint.g, tint.b); high.push(own ? n.y : 0); }
+      for (let i = 0; i < q.I.length; i += 3) { const [x, y, z] = [q.I[i], q.I[i + 1], q.I[i + 2]]; if (!level || Math.min(high[x], high[y], high[z]) < .7) eidx.push(b + x, b + y, b + z); }
     });
     const a = new T.BufferGeometry(), b = new T.BufferGeometry(), f = x => new T.Float32BufferAttribute(x, 3);
     a.setAttribute('position', f(pos)); a.setAttribute('normal', f(nor)); a.setAttribute('color', f(col)); a.setIndex(idx); b.setAttribute('position', f(edge)); b.setAttribute('color', f(ecol)); b.setIndex(eidx);
     const parts = [sort(a, modelMat), sort(b, bold > 1 ? boldMat : edgeMat)]; return () => holder(parts);
   }
-  const baked = {}, model = (key, build) => (baked[key] || (baked[key] = bake(build())))();
+  const baked = {}, model = (key, build) => (baked[key] || (baked[key] = bake(build(), (key.startsWith('ant') ? .062 : .045) * fine(), key.startsWith('ant'))))();
 
   // round shadows on the ground, all of them in one draw; higher things throw theirs further from the sun
   const blobMat = new T.MeshBasicMaterial({ color: 0x06120a, transparent: true, depthWrite: false, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(.86, '#fff'); q.addColorStop(1, '#fff0'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })() });
@@ -466,14 +495,16 @@ setTimeout(function () {                    // a moment later, so the loading sc
     const holder = new T.Group(); holder.add(b); return holder;
   }
   /* The ant is one mesh whose shape is swapped for the next step of its walk, so a crowd of them stays cheap. */
-  const ANT_SIZE = .56, flashMat = modelMat.clone(); flashMat.emissive.set(0xffffff); flashMat.emissiveIntensity = .38;
+  const ANT_SIZE = .56, flashMat = polish(modelMat.clone()); flashMat.emissive.set(0xffffff); flashMat.emissiveIntensity = .38;
   const antStep = (n, f) => { const p = model('ant' + n + '-' + f, () => AntArt.build(n, f)).parts; return [p, [sort(p[0].geo, flashMat), p[1]]]; }, antSteps = [];
-  function antModel(n, lit) {
-    const steps = antSteps[n] || (antSteps[n] = Array.from({ length: AntArt.FRAMES }, (_, f) => antStep(n, f))), g = new T.Group(), b = holder(steps[0][0]); let at = 0, hot = 0; b.scale.setScalar(ANT_SIZE * AntArt.LOOKS[n].size); g.add(b);
+  const kingStep = (n, f, skin) => { const p = model('antking' + skin + '-' + n + '-' + f, () => BossArt.build(skin, n, f)).parts; return [p, [sort(p[0].geo, flashMat), p[1]]]; };
+  function antModel(n, lit, skin) {
+    const worn = n - BeetleArt.FIRST > 1, key = skin === undefined ? n : 'k' + skin + '-' + worn, steps = antSteps[key] || (antSteps[key] = Array.from({ length: AntArt.FRAMES }, (_, f) => skin === undefined ? antStep(n, f) : kingStep(worn, f, skin))), g = new T.Group(), b = holder(steps[0][0]); let at = 0, hot = 0; b.scale.setScalar(ANT_SIZE * AntArt.LOOKS[n].size * (skin === undefined ? 1 : 1.3)); g.add(b);
     if (lit && n > 4 && n < WaspArt.FIRST) { const o = lamp(n === 5 ? 0x8a5200 : 0x7a28e0, .3); o.position.y = .4; g.add(o); }
     g.userData = { flash: on => { b.parts = steps[at][hot = on ? 1 : 0]; }, walk: f => { b.parts = steps[at = f][hot]; } }; return g;
   }
-  const isAnt = type => type === 'red' || type === 'beetle' || type === 'wasp', lookOf = b => b.type === 'wasp' ? WaspArt.look(b.hp, b.full) : b.type === 'beetle' ? BeetleArt.look(b.hp, b.full) : AntArt.look(b.hp, b.mod), bugModel = (type, n, lit) => isAnt(type) ? antModel(n || 0, lit) : model('bug-' + type, () => bugShape(type));
+  const isBoss = type => type === 'beetle' || type === 'king';
+  const isAnt = type => type === 'red' || isBoss(type) || type === 'wasp', lookOf = b => b.type === 'wasp' ? WaspArt.look(b.hp, b.full) : isBoss(b.type) ? BeetleArt.look(b.hp, b.full) : AntArt.look(b.hp, b.mod), bugModel = (type, n, lit, skin) => type === 'king' ? antModel(n || BeetleArt.FIRST, lit, skin || 0) : isAnt(type) ? antModel(n || 0, lit) : model('bug-' + type, () => bugShape(type));
   function bugShape(type) {
     const g = new T.Group(), d = S.BUGS[type], r = d.size;
     const dark = type === 'beetle' ? 0xff8a3c : 0x1c2027;
@@ -524,8 +555,9 @@ setTimeout(function () {                    // a moment later, so the loading sc
   function release(id, a) { scene.remove(a.obj); if (a.kind) (pool[a.kind] = pool[a.kind] || []).push(a.obj); actors.delete(id); }
   function actor(id, kind, make) {
     let a = actors.get(id);
-    if (a && a.kind !== kind) { const old = a; scene.remove(old.obj); (pool[old.kind] = pool[old.kind] || []).push(old.obj); a = Object.assign({}, old, { obj: null, kind }); const p = pool[kind]; a.obj = p && p.length ? p.pop() : make(); scene.add(a.obj); actors.set(id, a); }
-    if (!a) { const p = pool[kind]; a = { obj: p && p.length ? p.pop() : make(), kind, kick: 0 }; scene.add(a.obj); actors.set(id, a); }
+    if (a && a.kind !== kind) { const old = a; scene.remove(old.obj); (pool[old.kind] = pool[old.kind] || []).push(old.obj); a = Object.assign({}, old, { obj: null, kind }); const p = pool[kind]; a.obj = p && p.length ? p.pop() : make(); a.obj.visible = true; scene.add(a.obj); actors.set(id, a); }
+    if (!a) { const p = pool[kind]; a = { obj: p && p.length ? p.pop() : make(), kind, kick: 0 }; a.obj.visible = true;   // it may have been hidden when it was put away
+      scene.add(a.obj); actors.set(id, a); }
     a.seen = true; return a;
   }
 
@@ -555,7 +587,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   }
   // bubbles are painted pictures that face the camera, a little in front of what they hold
   let zedMat = null; const poisMats = {}, POIS = { acid: 0xa8ee38, gold: 0xffd02e, plague: 0xa65cf0 }, poisKind = q => q.spread > 2 ? 'plague' : q.dmg > 30 ? 'gold' : 'acid';
-  const noteMats = [], buzzed = []; let foamMat = null; const bubbleMats = {}, bubbleKind = q => q.soft >= 1.5 ? 'acid' : q.spikes ? 'spiky' : 'plain';
+  const noteMats = [], buzzed = []; let foamMat = null, dizzyMat = null; const bubbleMats = {}, bubbleKind = q => q.soft >= 1.5 ? 'acid' : q.spikes ? 'spiky' : 'plain';
   function bubbleSprite(kind) { const m = new T.Mesh(labelGeo, bubbleMats[kind] || (bubbleMats[kind] = new T.MeshBasicMaterial({ map: BubbleArt.texture(kind), transparent: true, depthWrite: false }))); m.renderOrder = 4; return m; }
   const bubbleAt = (o, x, y, z, size, wob) => { o.quaternion.copy(camera.quaternion); o.position.set(x, y, z).addScaledVector(TOWARDS, .55); o.scale.set(size * (1 + wob), size * (1 - wob), 1); };
   const TOWARDS = new T.Vector3(0, Math.sin(58 * Math.PI / 180), Math.cos(58 * Math.PI / 180));
@@ -671,6 +703,9 @@ setTimeout(function () {                    // a moment later, so the loading sc
     const v = b.turn > 0 ? -b.v : b.v, d = b.d + v * ahead, q = S.pathAt(game.map, d), to = S.pathAt(game.map, d + .15), x = wx(s, q[0]), z = wz(q[1]), i = b.id % 4, a = actor('snail' + b.id, 'snail' + i, () => model('snail' + i, () => { const g = WizardArt.snail(i); g.userData.edge = .045; return g; })), o = a.obj, w = calm ? 0 : Math.sin(d * 11), yaw = d + .15 < game.map.track.length ? Math.atan2(wx(s, to[0]) - x, wz(to[1]) - z) : 0;
     a.k = Math.min(1, (a.k || 0) + .07); const k = (calm ? 1 : 1 + Math.sin(a.k * Math.PI) * .45) * .92; o.position.set(x, 0, z); o.rotation.set(0, yaw + w * .06, h.hit * .18); o.scale.set(k * (1 + h.hit * .15), k * (1 - w * .06), k * (1 + w * .13)); blob(x, z, yaw, .24, .5, .3);
   }
+  // how much of the boss is left, over its back
+  const barMats = [0x1b2016, 0x5a1a1a, 0x7be03a, 0xffc12e, 0xff4b3a].map(color => new T.MeshBasicMaterial({ color, depthTest: false, transparent: true }));
+  function lifeBar() { const g = new T.Group(); [[2.08, .34, 0], [1.9, .19, 1], [1.9, .19, 2]].forEach(([w, h, c], i) => { const m = new T.Mesh(labelGeo, barMats[c]); m.scale.set(w, h, 1); m.renderOrder = 7 + i; g.add(m); g.userData.fill = m; }); return g; }
   let seen = 0, shake = 0; const nests = [];
   function draw(dt, ahead) {
     seen += dt;
@@ -696,6 +731,9 @@ setTimeout(function () {                    // a moment later, so the loading sc
         if (f.rushT > 0) { const r = actor('rush' + f.id, 'rush', rushModel).obj; r.position.set(wx(s, f.x), .07, wz(f.z)); r.rotation.y = seen * 3; r.scale.setScalar(1 + Math.sin(seen * 9) * .06); a.ember = (a.ember || Math.random() * .1) + dt; if (!calm && a.ember > .13 && fx.length < 110) { a.ember = 0; const an = Math.random() * 6.283, X = wx(s, f.x) + Math.cos(an) * .55, Z = wz(f.z) + Math.sin(an) * .55, o = glint(f.rush && f.rush.dmg ? 0xffe678 : 0xff9a3a)(); scene.add(o); fx.push({ obj: o, t: 0, life: .6, run: k => { o.position.set(X, .3 + k * 1.5, Z); o.scale.setScalar(.01 + .2 * Math.sin(k * Math.PI)); } }); } }
         // what a drummer does for the others: a note jumps off them now and then, and a ring shows who is in reach while he is picked
         if (f.aid || p.rollT > 0) { a.tune = (a.tune === undefined ? Math.random() * 3 : a.tune) + dt * (p.rollT > 0 ? 4 : 1); if (a.tune > 3.4) { a.tune = 0; if (!calm && p.bugs.length && fx.length < 90) finals.notes(a.px === undefined ? wx(s, f.x) : a.px, 1.1, a.pz === undefined ? wz(f.z) : a.pz, 1, .45); } }
+        if (p.chillT > 0 && !calm && Math.random() < dt * 5 && fx.length < 160) puffs(wx(s, f.x), wz(f.z), 1, .6, 0xd8f6ff, 1, -.5);
+        // the scorpion got him: stars go round over his head and he sways
+        if (f.stun > 0) for (let i = 0; i < 3; i++) { const w = (calm ? 0 : seen * 4.5) + i * 2.094, o = actor('dizzy' + f.id + i, 'dizzy', () => { const m = new T.Mesh(labelGeo, dizzyMat || (dizzyMat = new T.MeshBasicMaterial({ map: nameTex('\u2605', '#ffd23a', 192), transparent: true, depthWrite: false }))); m.renderOrder = 5; return m; }).obj; bubbleAt(o, wx(s, f.x) + Math.cos(w) * .5, 1.55 + Math.sin(w) * .12, wz(f.z), .42, 0); }
         if (f.st.hops) { drawNinja(a, s, f, dt); continue; }
         if (f.st.foam) { const o = actor('foam' + f.id, 'foam', () => { const m = new T.Mesh(labelGeo, foamMat || (foamMat = new T.MeshBasicMaterial({ map: BubbleArt.foam(), transparent: true, depthWrite: false, opacity: .8 }))); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m; }).obj; o.position.set(wx(s, f.x), .06, wz(f.z)); o.rotation.z = calm ? 0 : seen * .12; o.scale.setScalar(f.st.range * 2.28 * (1 + (calm ? 0 : Math.sin(seen * 2 + f.id) * .015))); }
         a.kick = Math.max(0, a.kick - dt * 4); a.rush = f.rushT > 0;
@@ -715,14 +753,15 @@ setTimeout(function () {                    // a moment later, so the loading sc
         a.obj.visible = !(mine && t && seen - t < 1.5); a.obj.position.set(x, Math.sin(k * Math.PI) * 1.3 + (calm ? 0 : Math.max(0, Math.sin(seen * 3 + q.id)) * .05), z); a.obj.rotation.y = calm ? .3 : Math.sin(seen * 1.4 + q.id) * .35; a.obj.scale.set((1 + land) * pulse * (.35 + k * .65), (1 - land) * pulse * (.35 + k * .65), (1 + land) * pulse * (.35 + k * .65)); if (a.obj.visible) blob(x, z, 0, .34 * pulse, .3 * pulse, .1 + a.obj.position.y);
       }
       for (const b of p.bugs) try {
-        const ant = isAnt(b.type), boss = b.type === 'beetle', flies = b.type === 'wasp', big = boss ? 2.1 : 1, n = ant ? lookOf(b) : 0, was = actors.get(b.id), old = was ? was.look : n, a = actor(b.id, 'bug-' + b.type + n, () => bugModel(b.type, n, true)), v = b.turn > 0 ? -b.v : b.v; a.look = n;
+        const ant = isAnt(b.type), boss = isBoss(b.type), king = b.type === 'king', skin = king ? b.king || 0 : 0, flies = b.type === 'wasp', moth = king && S.KINGS[skin].does === 'dust', big = king ? 2.7 : boss ? 2.1 : 1, n = ant ? lookOf(b) : 0, was = actors.get(b.id), old = was ? was.look : n, a = actor(b.id, 'bug-' + b.type + n + (king ? 'k' + skin : ''), () => bugModel(b.type, n, true, skin)), v = b.turn > 0 ? -b.v : b.v; a.look = n; a.skin = skin;
         if (b.hex > 0 && !boss) { drawSnail(b, s, ahead); continue; } if (a.snail) { a.snail = 0; a.obj.visible = true; puffs(wx(s, b.x), wz(b.z), 4, .5, 0xe6d4ff, .5, .5); }
         const d = b.d + v * ahead, q = S.pathAt(game.map, d), to = S.pathAt(game.map, d + .15), x = wx(s, q[0]), z = wz(q[1]);
-        if (boss && !was) { snd('boss', s, x); if (s === ME && playing) { shake = Math.max(shake, .8); hint(b.sent ? `${$('foeName').textContent} sent a Beetle!` : 'A Beetle! Set some frogs to Strong', 3.5); } }
+        if (boss && !was) { snd('boss', s, x); if (s === ME && playing) { shake = Math.max(shake, .8); hint(king ? `Boss! ${S.KINGS[skin].name}: ${S.KINGS[skin].info}` : b.sent ? `${$('foeName').textContent} sent a Beetle!` : 'A Beetle! Set some frogs to Strong', 3.5); } }
+        if (king && !was) { light(s, BossArt.KINGS[skin][2], .22, .8); for (const [r, l] of [[3.2, .55], [2.2, .45], [1.3, .35]]) ring(x, z, r, BossArt.KINGS[skin][2], l); cracks(x, z, 2.2, BossArt.KINGS[skin][1]); puffs(x, z, 12, 1.8, 0xf3ead2, .2, .5); }
         if (flies && !was && seen - (buzzed[s] || 0) > 1.6) { buzzed[s] = seen; snd('buzz', s, x); }
         if (flies && n > old && b.d > .3) { snd('angry', s, x); burst(x, 1.3, z, .75, .18, [0xd8101c, 0xffb02e, 0xffffff]); for (let i = 0; i < 4 && !calm && fx.length < 150; i++) puffs(x, z, 1, .5, 0xffffff, 1.3, .5); }
-        if (n < old || boss && n > old) { shed(x, z, old, boss); snd('crack', s, x); if (boss) { puffs(x, z, 6, 1, 0xf3ead2, .15); ring(x, z, 1.5, 0xffffff, .25); } }
-        if (ant) { const u = a.obj.userData; u.walk(flies ? calm || b.daze > 0 ? 1 : Math.floor(seen * 32 + b.id * 3) % AntArt.FRAMES : Math.floor(d * (boss ? 1.05 : 1.5) * AntArt.FRAMES) % AntArt.FRAMES); a.calm = Math.max(0, (a.calm || 0) - dt); if (a.hit > .75 && !a.calm) a.calm = .35; u.flash(a.calm > .27); }
+        if (n < old || boss && n > old) { shed(x, z, old, boss, king && BossArt.KINGS[skin]); snd('crack', s, x); if (boss) { puffs(x, z, 6, 1, 0xf3ead2, .15); ring(x, z, 1.5, 0xffffff, .25); } }
+        if (ant) { const u = a.obj.userData; u.walk(moth && !calm ? Math.floor(seen * 13) % AntArt.FRAMES : flies ? calm || b.daze > 0 ? 1 : Math.floor(seen * 32 + b.id * 3) % AntArt.FRAMES : Math.floor(d * (boss ? 1.05 : 1.5) * AntArt.FRAMES) % AntArt.FRAMES); a.calm = Math.max(0, (a.calm || 0) - dt); if (a.hit > .75 && !a.calm) a.calm = .35; u.flash(a.calm > .27); }
         a.hit = Math.max(0, (a.hit || 0) - dt * 7); { const k = Math.max(.05, Math.min(1, d / .7)); const h = a.hit / big / big; a.obj.scale.set((1 + h * .22) * k, (1 - h * .25) * k, (1 + h * .16) * k); }   // grows as it crawls out
         if (b.sent && b.v > b.speed * 1.2 && Math.random() < dt * 9 && fx.length < 150) puffs(x, z, 1, .3, 0xe8dcc0, .12);
         a.obj.position.set(x, flies ? calm ? .5 : .5 + Math.sin(seen * 5 + b.id * 1.7) * .1 : Math.abs(Math.sin(d * 9.42)) * .045, z); if (flies && !calm) a.obj.position.x += Math.sin(seen * 3.3 + b.id * 2.4) * .12;
@@ -740,6 +779,17 @@ setTimeout(function () {                    // a moment later, so the loading sc
         }
         if (b.daze > 0 && b.dance) { const i = b.id % 4, w = calm ? .3 : (seen * 1.3 + b.id * .37) % 1; bubbleAt(actor('zed' + b.id, 'note' + i, () => { const m = new T.Mesh(labelGeo, noteMats[i] || (noteMats[i] = new T.MeshBasicMaterial({ map: finals.noteTex(i), transparent: true, depthWrite: false }))); m.renderOrder = 5; return m; }).obj, x + Math.sin(w * 6) * .15, 1 + w * .6, z, .62 * (.7 + w * .4), 0); if (!calm) { a.obj.rotation.z += Math.sin(seen * 13 + b.id) * .34; a.obj.rotation.y += Math.sin(seen * 6.5 + b.id) * .5; a.obj.position.y += Math.abs(Math.sin(seen * 13 + b.id)) * .26; } }
         else if (b.daze > 0 && !p.shots.some(q => q.kind === 'cuts' || q.kind === 'stop')) { const o = actor('zed' + b.id, 'zed', () => { const m = new T.Mesh(labelGeo, zedMat || (zedMat = new T.MeshBasicMaterial({ map: nameTex('Z', '#5a78ff', 192), transparent: true, depthWrite: false }))); m.renderOrder = 5; return m; }).obj, w = calm ? 0 : (seen * 1.4 + b.id * .37) % 1; bubbleAt(o, x + .35 + w * .2, 1 + w * .5, z, .75 * (.7 + w * .4), 0); }
+        if (king) { const o = actor('life' + b.id, 'kinglife', lifeBar).obj, k = Math.max(0, b.hp / b.full); bubbleAt(o, x, 2.9, z, 1, 0); o.userData.fill.scale.x = 1.9 * k + .001; o.userData.fill.position.x = -.95 * (1 - k); o.userData.fill.material = k > .5 ? barMats[2] : k > .2 ? barMats[3] : barMats[4]; }
+        if (king) {
+          // winding up: he rears and shakes. Then what each of them does: rolled up in a ball, under the ground, or nowhere to be seen
+          a.obj.visible = true; if (moth) a.obj.position.y += .4 + (calm ? 0 : Math.sin(seen * 3) * .12);
+          if (b.tell > 0 && !calm) { const k = 1 - b.tell / .9; a.obj.rotation.x -= Math.sin(k * 2.2) * .42; a.obj.rotation.z += Math.sin(seen * 46) * .05; a.obj.position.y += Math.sin(k * 2.2) * .35; }
+          if (b.rush > 0) { const o = actor('ball' + b.id, 'boulder', () => model('boulder', BossArt.boulder)).obj; a.obj.visible = false; o.position.set(x, 1.05, z); o.rotation.set(d * 1.6, Math.atan2(wx(s, to[0]) - x, wz(to[1]) - z), 0, 'YXZ'); o.scale.setScalar(1.15); if (!calm && Math.random() < dt * 26 && fx.length < 170) puffs(x, z, 1, .7, 0xf3ead2, .15, .4); }
+          if (b.under > 0) { const k = Math.min(1, (1.2 - b.under) * 5, b.under * 5); a.obj.position.y -= k * 2.2; a.obj.visible = k < .95; if (Math.random() < dt * 34 && fx.length < 190) puffs(x, z, 1, .55, Math.random() < .5 ? 0x8a5a34 : 0x6a4426, .25, .5); }
+          if (b.gone > 0) { a.obj.visible = false; if (Math.random() < dt * 12 && fx.length < 150) puffs(x, z, 1, .8, 0xa8ffe0, .7, .5); }
+          if (!calm && b.hp < b.full / 2 && !(b.gone > 0) && Math.random() < dt * 4 && fx.length < 130) puffs(x, z, 1, .5, 0xff4a3a, 1.6, .7);
+        }
+        if (b.guard > 0) { const o = actor('guard' + b.id, 'kingguard', () => { const m = new T.Mesh(ball, new T.MeshBasicMaterial({ color: 0xcfe2ff, transparent: true, opacity: .34, depthWrite: false })); m.renderOrder = 4; return m; }).obj, k = Math.min(1, (2.4 - b.guard) * 6, b.guard * 6); o.position.set(x, .7, z); o.scale.setScalar(1.75 * k + .01); }
         // caught: it lifts off the ground and tumbles slowly inside its bubble
         a.air = Math.max(0, Math.min(1, (a.air || 0) + dt * (b.trap > 0 ? 6 : -9)));
         if (a.air > 0) {
@@ -839,8 +889,8 @@ setTimeout(function () {                    // a moment later, so the loading sc
   }
   // armour breaking off an ant: chunks in its colours
   const chip = new T.TetrahedronGeometry(1);
-  function shed(x, z, n, big) {
-    if (fx.length > 150) return; const L = AntArt.LOOKS[n]; if (fx.length < 45) burst(x, .6, z, .6, .14, [0xffffff]);
+  function shed(x, z, n, big, own) {
+    if (fx.length > 150) return; const L = own ? { shell: own[0], trim: own[2] } : AntArt.LOOKS[n]; if (fx.length < 45) burst(x, .6, z, .6, .14, [0xffffff]);
     for (let i = 0; i < (big ? 11 : 5); i++) { const o = bit(chip, mat(i % 2 ? L.trim : L.shell)), a = i * 1.257 + Math.random(), v = (.55 + Math.random() * .6) * (big ? 1.7 : 1), r = (.13 + Math.random() * .07) * (big ? 1.5 : 1); scene.add(o); fx.push({ obj: o, t: 0, life: .45, run: k => { o.position.set(x + Math.cos(a) * v * k, .55 + Math.sin(k * Math.PI) * .8 - k * .4, z + Math.sin(a) * v * k); o.rotation.set(k * 9, a, k * 7); o.scale.setScalar(.01 + r * (1 - k * k)); } }); }
   }
   function sparkles(x, z, n) {
@@ -945,7 +995,21 @@ setTimeout(function () {                    // a moment later, so the loading sc
         if (fx.length < 170) ev.at.slice(0, top > 2 ? 8 : 5).forEach(([X, Z]) => burst(wx(ev.s, X), .5, wz(Z), ev.boom ? .8 : .5, .14, [c, 0xffffff])); if (fx.length < 130 && Math.random() < .4) finals.notes(x, 1.1, z, 1, .8);
       }
       if (ev.type === 'ice') ring(x, z, 2.9, 0xffffff, .4);
+    } else if (ev.e === 'tell') { const b = game.sides[ev.s].bugs.find(q => q.id === ev.id); snd('angry', ev.s, x); ring(x, z, 1.7, BossArt.KINGS[b && b.king || 0][2], .7);
+    } else if (ev.e === 'king') {
+      const mine = ev.s === ME, big = v => { if (mine) shake = Math.max(shake, v); };
+      if (ev.kind === 'sting') { snd('boss', ev.s, x); big(.9); for (const [r, c, l] of [[ev.r, 0xff5a2a, .55], [ev.r * .6, 0xffb02e, .45]]) ring(x, z, r, c, l); puffs(x, z, 9, 1.6, 0xffb02e, .6, .6); for (const [X, Z] of ev.at) { burst(wx(ev.s, X), .9, wz(Z), .7, .18, [0xff5a2a, 0xffd23a, 0xffe9a0]); tracer(new T.Vector3(x, 1.9, z), new T.Vector3(wx(ev.s, X), .8, wz(Z)), 0xffa02a, .2, .22); } }
+      else if (ev.kind === 'roll') { snd('smash', ev.s, x, 1); big(.6); cracks(x, z, 1.9, 0x3a2a1a); puffs(x, z, 12, 1.5, 0xf3ead2, .2, .5); ring(x, z, 2, 0xffd23a, .35); }
+      else if (ev.kind === 'hatch') { snd('crack', ev.s, x); puffs(x, z, 12, 1.4, 0xb4ff8a, .5, .6); ring(x, z, 1.9, 0x8dff6a, .4); }
+      else if (ev.kind === 'iron') { snd('tink', ev.s, x); ring(x, z, 1.9, 0xcfe2ff, .4); }
+      else if (ev.kind === 'steal') { snd('pay', ev.s, x); for (let i = 0; i < 9 && fx.length < 190; i++) { const o = goldCoin(), X = x + (Math.random() - .5) * 4.4, Z = z + (Math.random() - .5) * 4.4, late = i * .04; scene.add(o); fx.push({ obj: o, t: 0, life: .75, run: k => { const q = Math.max(0, (k - late) / (1 - late)); o.position.set(X + (x - X) * q * q, .4 + Math.sin(q * Math.PI) * 1.8 + q, Z + (z - Z) * q * q); o.rotation.y = q * 12; o.scale.setScalar(k < late ? .01 : .3 - q * .1); } }); } if (mine && playing && ev.n) hint(`Pickpocket took ${ev.n.toLocaleString('en')}! Beat him to get it back`, 2.5); }
+      else if (ev.kind === 'dust') { snd('pay', ev.s, x); ring(x, z, 3, 0xffd86a, .6); sparkles(x, z, 10); for (const [X, Z] of ev.at) if (fx.length < 200) { sparkles(wx(ev.s, X), wz(Z), 2); ring(wx(ev.s, X), wz(Z), .8, 0x9cff6a, .45); } }
+      else if (ev.kind === 'frost') { snd('tink', ev.s, x); light(ev.s, 0x7ad0ff, .16, 1.2); ring(x, z, 5, 0xd8f6ff, .7); ring(x, z, 3.2, 0x7ad0ff, .55); for (const f of game.sides[ev.s].frogs) if (fx.length < 200) puffs(wx(ev.s, f.x), wz(f.z), 3, .7, 0xd8f6ff, .5, .4); }
+      else if (ev.kind === 'dig') { snd('smash', ev.s, x, 1); big(.5); puffs(x, z, 14, 1.3, 0x8a5a34, .3, .8); cracks(x, z, 1.7, 0x4a2e18); }
+      else if (ev.kind === 'ghost') { snd('puff', ev.s, x); puffs(x, z, 16, 1.4, 0xa8ffe0, .8, .7); ring(x, z, 1.8, 0xd8fff0, .4); }
+      else if (ev.kind === 'doom') { snd('cannon', ev.s, x); const q = S.pathAt(game.map, game.map.track.length), X = wx(ev.s, q[0]), Z = wz(q[1]), o = bit(ball, mat(0xff3a5a), 5), l = Math.hypot(X - x, Z - z); scene.add(o); ring(x, z, 1.6, 0xff3a5a, .35); fx.push({ obj: o, t: 0, life: .55 + l * .03, run: k => { o.position.set(x + (X - x) * k, 1.2 + Math.sin(k * Math.PI) * (1.5 + l * .15), z + (Z - z) * k); o.scale.setScalar(.36); if (k > .96 && !o.userData.hit) { o.userData.hit = 1; burst(X, .7, Z, 1, .2, [0x160a26, 0xff3a5a, 0xffc81e]); if (mine) shake = Math.max(shake, .8); snd('leak', ev.s, X); } } }); }
     } else if (ev.e === 'pop') { soul(ev.s, x, z);
+      { const w = actors.get(ev.id); if (w && w.kind.startsWith('bug-king')) { const c = BossArt.KINGS[w.skin || 0]; light(ev.s, c[2], .3, .9); cracks(x, z, 3, c[1]); for (const [r, l] of [[4.2, .7], [3.4, .55]]) ring(x, z, r, c[2], l); burst(x, 1, z, 2.2, .26, [c[1], c[0], c[2]]); if (fx.length < 200) puffs(x, z, 14, 2.8, c[2], .5, 1); if (ev.s === ME) { shake = Math.max(shake, 1.3); if (playing) hint(`${S.KINGS[w.skin || 0].name} is down!`, 2.5); } } }
       { const w = actors.get(ev.id); if (w && w.look >= BeetleArt.FIRST && w.look < WaspArt.FIRST) {      // the boss goes down: everything on the ground feels it
         snd('bossdown', ev.s, x); shed(x, z, w.look, true); shed(x, z, w.look, true); for (const [r, c, l] of [[3, 0xffffff, .4], [2.3, 0xff8a1f, .5], [1.5, 0xffe27a, .35]]) ring(x, z, r, c, l); burst(x, .8, z, 2.3, .26, [0x1b2c63, 0xff8a1f, 0xffffff]); puffs(x, z, 16, 2.2, 0xf3ead2, .2, .5); if (ev.s === ME) shake = Math.max(shake, 1);
       } }
@@ -1034,11 +1098,12 @@ setTimeout(function () {                    // a moment later, so the loading sc
     }
     else if (ev.e === 'boom') ring(x, z, ev.r, 0x6b4423, .3);
     else if (ev.e === 'leak') { snd('leak', ev.s, wx(ev.s, game.map.nest[0])); const n = nests[spot(ev.s)]; if (n) n.t = 1; if (ev.s === ME) shake = 1; { const nx = wx(ev.s, game.map.nest[0]), nz = wz(game.map.nest[1]), q = actors.get(ev.id), from = q && q.obj.position.clone(); leave(ev.id, .35, (k, o) => { o.position.set(from.x + (nx - from.x) * k, Math.sin(k * Math.PI) * .9, from.z + (nz - from.z) * k); o.scale.setScalar(1.01 - k * .8); }); } ring(wx(ev.s, game.map.nest[0]), wz(game.map.nest[1]), 2, 0xff4b3a, .45); lost(ev.s); const el = $('lives' + spot(ev.s)).parentNode; el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt'); if (ev.s === ME && playing) { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
-    else if (ev.e === 'round' && playing) { if (selected && chosen() && chosen().level && !booked) buildPanel(); Sound.heat(ev.n / 70); snd('round', undefined, 0, ev.n === S.ROUNDS || antAt(ev.n) > antAt(ev.n - 1) ? 1 : 0); const d = S.SENDS.find(q => q.round === ev.n && ev.n > 1), b = $('badge'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); if (ev.n === S.ROUNDS) hint('Last round! Most eggs left wins', 4); else if (ev.n === 1) hint(`Survive ${S.ROUNDS} rounds, or outlast the other side`, 3.5); else if (NEWS[ev.n]) hint(NEWS[ev.n], 4.5); else if (d) hint(d.name + ' unlocked: you can send them now', 3); else if (antAt(ev.n) > antAt(ev.n - 1)) hint(AntArt.LOOKS[antAt(ev.n)].name + '! Hit them to break their armour off', 3); }
+    else if (ev.e === 'round' && playing) { if (selected && chosen() && chosen().level && !booked) buildPanel(); Sound.heat(ev.n / 70); if (ev.n % S.KING_EVERY === S.KING_EVERY - 4) warmKing(ev.n + 4); snd('round', undefined, 0, ev.n === S.ROUNDS || antAt(ev.n) > antAt(ev.n - 1) ? 1 : 0); const d = S.SENDS.find(q => q.round === ev.n && ev.n > 1), b = $('badge'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); if (ev.n === S.ROUNDS) hint('Last round! Most eggs left wins', 4); else if (ev.n === 1) hint(`Survive ${S.ROUNDS} rounds, or outlast the other side`, 3.5); else if (NEWS[ev.n]) hint(NEWS[ev.n], 4.5); else if (d) hint(d.name + ' unlocked: you can send them now', 3); else if (antAt(ev.n) > antAt(ev.n - 1)) hint(AntArt.LOOKS[antAt(ev.n)].name + '! Hit them to break their armour off', 3); }
     else if (ev.e === 'sudden' && playing) hint('Sudden death! No more income, and the first leak loses', 5);
     else if (ev.e === 'end') finish();
   }
-  const NEWS = { [S.WASP_FROM - 2]: 'Wasps soon! They fly fast, and soap cannot slow them', [S.WASP_FROM]: 'Wasps! Finish them off: a hurt one gets angry and even faster', [S.CAMO_FROM - 2]: 'Camo ants soon! Only frogs with an eye upgrade or Slippery soap can aim at them', [S.ARMOUR_FROM - 2]: 'Armoured ants soon! A Forked tongue or Slippery soap breaks them, and poison soaks through', [S.CAMO_FROM]: 'Camo ants!', [S.ARMOUR_FROM]: 'Armoured ants!', [S.BOSS_FROM - 2]: 'A Beetle soon! Slow but very tough: tap a frog and set it to Strong', [S.BOTH_FROM]: 'Armoured camo ants! One frog has to see camo and break armour' };
+  let warmed = -1; const warmKing = r => { const k = S.kingAt(r); if (k === warmed) return; warmed = k; const jobs = [false, true].flatMap(w => Array.from({ length: AntArt.FRAMES }, (_, f) => () => kingStep(w, f, k))), go = () => { const j = jobs.shift(); if (!j) return; j(); setTimeout(go, 260); }; setTimeout(go, 800); };
+  const NEWS = { [S.WASP_FROM - 2]: 'Wasps soon! They fly fast, and soap cannot slow them', [S.WASP_FROM]: 'Wasps! Finish them off: a hurt one gets angry and even faster', [S.CAMO_FROM - 2]: 'Camo ants soon! Only frogs with an eye upgrade or Slippery soap can aim at them', [S.ARMOUR_FROM - 2]: 'Armoured ants soon! A Forked tongue or Slippery soap breaks them, and poison soaks through', [S.CAMO_FROM]: 'Camo ants!', [S.ARMOUR_FROM]: 'Armoured ants!', [S.KING_EVERY - 2]: 'A boss soon! One comes every 10 rounds: slow, but very tough', [S.BOSS_FROM - 2]: 'A Beetle soon! Slow but very tough: tap a frog and set it to Strong', [S.BOTH_FROM]: 'Armoured camo ants! One frog has to see camo and break armour' };
   const best = side => side.frogs.filter(f => f.type === 'tongue').map(f => f.tiers).sort((a, b) => Math.max(...b) - Math.max(...a))[0] || PLAIN;   // the winner poses as their best frog
   const readyMark = (i, on) => $('stand' + i).classList.toggle('set', on);
   function finish(how, rival) {
@@ -1159,7 +1224,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   const chosen = () => selected && game.sides[ME].frogs.find(f => f.id === selected);
   function select(id) { hideInfo(); sending = 0; aiming = null; selected = id; range.visible = false; $('frogPanel').hidden = !id; if (id) { const a = actors.get(id); if (a) a.pick = 1; fresh = id; snd('pick'); $('hint').classList.remove('on'); buildPanel(); placePanel(); } }
   const COIN = '<svg><use href="#i-coin"/></svg>', LOCK = '<svg><use href="#i-lock"/></svg>';
-  const WHY = { closed: 'Path closed', max: 'Fully upgraded', taken: 'Only one of these at a time' };
+  const WHY = { closed: 'Path closed', max: 'Fully upgraded', taken: `Only ${S.TOP_EACH} of these at a time` };
   const ALL_PATHS = { tongue: ['Smasher', 'Eater', 'Hunter'], farmer: ['Grower', 'Banker', 'Trader'], bubble: ['Popper', 'Blower', 'Blaster'], dart: ['Brewer', 'Spreader', 'Sniper'], chopper: ['Gunship', 'Carrier', 'Drone'], drum: ['Thunder', 'Rhythm', 'War'], jet: ['Bomber', 'Eagle', 'Saucer'], ninja: ['Shadow', 'Blade', 'Trickster'], wizard: ['Fire', 'Time', 'Tricks'] }, pathName = (type, i) => ALL_PATHS[type][i]; let fresh = 0;   // fresh: the panel was just opened, so it may slide in
   function buildPanel() {
     hideInfo();
@@ -1171,7 +1236,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
       const have = f.tiers[i], { next, why } = S.upgradeOn(game, ME, f, i), pips = path.map((_, n) => `<i class="${n < have ? 'got' : n === have && next ? 'now' : ''}"></i>`).join('');
       if (why === 'closed' && !have) return `<div class="path none p${i}"><div class="box"><svg class="pad"><use href="#i-pad"/></svg><b>Path<br>closed</b></div></div>`;
       const own = have ? `<div class="own" data-info="${i}" data-own="1"><b>${path[have - 1].name}</b><img alt="" src="${UpgradeArt.emblem(i, have, f.type)}"><em>Owned</em></div>` : `<div class="own no"><b>Not<br>upgraded</b><em>${pathName(f.type, i)}</em></div>`;
-      const buy = next ? `<button data-a="upgrade" data-info="${i}" data-p="${i}" data-cost="${next.cost}" aria-label="${next.name}, ${next.cost}">${TAB}<b>${next.name}</b><img alt="" src="${UpgradeArt.emblem(i, have + 1, f.type)}"><span class="cost">${COIN}${next.cost.toLocaleString('en')}</span></button>` : `<div class="full">${TAB}<b>${why === 'taken' ? 'Only one<br>allowed' : 'Max<br>upgrades'}</b></div>`;
+      const buy = next ? `<button data-a="upgrade" data-info="${i}" data-p="${i}" data-cost="${next.cost}" aria-label="${next.name}, ${next.cost}">${TAB}<b>${next.name}</b><img alt="" src="${UpgradeArt.emblem(i, have + 1, f.type)}"><span class="cost">${COIN}${next.cost.toLocaleString('en')}</span></button>` : `<div class="full">${TAB}<b>${why === 'taken' ? `Only ${S.TOP_EACH}<br>allowed` : 'Max<br>upgrades'}</b></div>`;
       return `<div class="path p${i}"><div class="pips" role="img" aria-label="${pathName(f.type, i)}, tier ${have} of ${path.length}">${pips}</div><div class="box">${own}${buy}</div></div>`;
     };
     el.classList.toggle('fresh', fresh === f.id); fresh = 0;
@@ -1312,7 +1377,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   })();
   const heroPic = (type, team) => HeroArt.whole(type, 1, team && 'bot'), turned = (m, a) => { const g = new T.Group(); m.rotation.y = a; g.add(m); return g; };
   const pics = {}; for (const t in S.FROGS) pics[t] = UpgradeArt.wholeOf(t); const bugPic = (t, turn, px, n) => { const m = bugModel(t, n), g = new T.Group(); m.rotation.y = turn; g.add(m); const q = picture(g, px); m.rotation.y = 0; return q; }; for (const t of S.ENABLED.bugs) pics[t] = bugPic(t, .6);
-  const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod, one) => t === 'wasp' ? UpgradeArt[one ? 'oneBug' : 'bug'](WaspArt.FIRST) : t === 'beetle' ? UpgradeArt.oneBug(BeetleArt.FIRST) : isAnt(t) ? UpgradeArt[one ? 'oneBug' : 'bug'](mod ? AntArt.look(0, mod) : n) : pics[t];
+  const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod, one) => t === 'wasp' ? UpgradeArt[one ? 'oneBug' : 'bug'](WaspArt.FIRST) : isBoss(t) ? UpgradeArt.oneBug(BeetleArt.FIRST) : isAnt(t) ? UpgradeArt[one ? 'oneBug' : 'bug'](mod ? AntArt.look(0, mod) : n) : pics[t];
   const frogPic = (type, tiers) => type !== 'tongue' ? pics[type] : UpgradeArt.whole(tiers);
   // draw the ants and the upgrade pictures one at a time while nothing else is going on, so nothing stutters later
   const idle = window.requestIdleCallback || (f => setTimeout(f, 60)), todo = [() => heroPic(hero), () => heroPic(hero, 'orange'), () => frogModel(hero), () => frogModel('farmer'), () => frogModel('bubble'), () => BubbleArt.texture('plain'), () => frogModel('dart'), () => frogModel('chopper'), () => frogModel('jet'), () => frogModel('ninja'), () => frogModel('wizard'), () => frogModel('drum'), ...finals.warm, () => DartArt.cloud('acid'), () => model('lily', () => { const o = FarmArt.lily(); o.userData.edge = .045; return o; })].concat(AntArt.LOOKS.map((_, i) => () => { antPic(i); i < BeetleArt.FIRST ? UpgradeArt.bug(i) : UpgradeArt.oneBug(i); }).concat([1, 2, 3, 4, 5].flatMap(t => [0, 1, 2].map(p => () => UpgradeArt.scene(p, t)))), () => heroModel(hero, 1));
@@ -1549,5 +1614,5 @@ setTimeout(function () {                    // a moment later, so the loading sc
     }
   }
   start(null); requestAnimationFrame(frame); $('loading').remove();
-  window.__game = { bonePic: (k, rank, turn, m, blow, px) => { const g = new T.Group(), r = boneModel(k, rank).userData.rig; r.blow = blow || 0; r.seed = 1; for (let i = 0; i < 30; i++) BoneArt.move(r, Object.assign({ dt: .06, t: .4, go: 0, step: 0, wind: 0, p: -1, rise: 0, shake: 0 }, m)); r.g.scale.setScalar(1); r.g.rotation.y = turn || 0; g.add(r.g); return picture(g, px || 300); }, dragonPic: turn => { const g = new T.Group(), h = new T.Group(); h.rotation.y = turn; g.add(h); const add = (o, z, k) => { o.position.z = z; o.scale.setScalar(k); h.add(o); return o; }; add(dragonBit('head'), 0, 1.25); { const j = add(dragonBit('jaw'), .15, 1.25); j.position.y = -.2; j.rotation.x = .5; } for (let i = 0; i < 3; i++) add(dragonBit('ring'), -.85 - i * .42, 1); add(dragonBit('chest'), -2.75, 1.12); for (const e of [-1, 1]) add(dragonBit('wing', e), -2.75, 1.35).rotation.z = e * .3; for (let i = 0; i < 9; i++) add(dragonBit('ring', 1), -3.75 - i * .4, 1.35 - i * .11); return picture(g, 400); }, bugPic: (n, turn, px) => bugPic('red', turn, px, n), heroPic: (n, turn, px, team, type, form) => { const m = heroModel(type || 'croaks', n, team), g = new T.Group(); if (form !== undefined) m.userData.arms.forEach((q, i) => q.forEach(o => { o.visible = i === form; })); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, get me() { return ME; },  pic: tiers => frogPic('tongue', tiers), chopperPic: (tiers, px, turn) => { const m = frogModel('chopper', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, ninjaPic: (tiers, px, turn, team) => { const m = frogModel('ninja', tiers, 0, team), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, wizardPic: (tiers, px, turn) => { const m = frogModel('wizard', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, wizThing: (k, px, turn) => { const g = new T.Group(), m = WizardArt[k](1); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 300); }, jetPic: (tiers, px, turn) => { const m = frogModel('jet', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, drumPic: (tiers, px, turn, team) => { const m = frogModel('drum', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, dartPic: (tiers, px) => picture(frogModel('dart', tiers), px || 400), bubblePic: (tiers, px) => picture(frogModel('bubble', tiers), px || 400), farmPic: (tiers, px) => picture(frogModel('farmer', tiers), px || 400), antPic: (n, turn, px) => bugPic('red', turn, px, n), get state() { return game; }, get info() { return renderer.info; }, get quality() { return quality; }, screen(x, z) { const v = new T.Vector3(wx(ME, x), 0, wz(z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+  window.__game = { anyPic: (make, turn, px) => { const m = model('pic' + Math.random(), make), g = new T.Group(); m.rotation.y = turn || 0; m.scale.setScalar(.8); g.add(m); return picture(g, px || 300); }, frogPic3: (type, tiers, turn, px) => { const m = frogModel(type, tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 300); }, bonePic: (k, rank, turn, m, blow, px) => { const g = new T.Group(), r = boneModel(k, rank).userData.rig; r.blow = blow || 0; r.seed = 1; for (let i = 0; i < 30; i++) BoneArt.move(r, Object.assign({ dt: .06, t: .4, go: 0, step: 0, wind: 0, p: -1, rise: 0, shake: 0 }, m)); r.g.scale.setScalar(1); r.g.rotation.y = turn || 0; g.add(r.g); return picture(g, px || 300); }, dragonPic: turn => { const g = new T.Group(), h = new T.Group(); h.rotation.y = turn; g.add(h); const add = (o, z, k) => { o.position.z = z; o.scale.setScalar(k); h.add(o); return o; }; add(dragonBit('head'), 0, 1.25); { const j = add(dragonBit('jaw'), .15, 1.25); j.position.y = -.2; j.rotation.x = .5; } for (let i = 0; i < 3; i++) add(dragonBit('ring'), -.85 - i * .42, 1); add(dragonBit('chest'), -2.75, 1.12); for (const e of [-1, 1]) add(dragonBit('wing', e), -2.75, 1.35).rotation.z = e * .3; for (let i = 0; i < 9; i++) add(dragonBit('ring', 1), -3.75 - i * .4, 1.35 - i * .11); return picture(g, 400); }, bugPic: (n, turn, px) => bugPic('red', turn, px, n), heroPic: (n, turn, px, team, type, form) => { const m = heroModel(type || 'croaks', n, team), g = new T.Group(); if (form !== undefined) m.userData.arms.forEach((q, i) => q.forEach(o => { o.visible = i === form; })); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, get me() { return ME; },  pic: tiers => frogPic('tongue', tiers), chopperPic: (tiers, px, turn) => { const m = frogModel('chopper', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, ninjaPic: (tiers, px, turn, team) => { const m = frogModel('ninja', tiers, 0, team), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, wizardPic: (tiers, px, turn) => { const m = frogModel('wizard', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, wizThing: (k, px, turn) => { const g = new T.Group(), m = WizardArt[k](1); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 300); }, jetPic: (tiers, px, turn) => { const m = frogModel('jet', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, drumPic: (tiers, px, turn, team) => { const m = frogModel('drum', tiers), g = new T.Group(); m.rotation.y = turn || 0; g.add(m); return picture(g, px || 400); }, dartPic: (tiers, px) => picture(frogModel('dart', tiers), px || 400), bubblePic: (tiers, px) => picture(frogModel('bubble', tiers), px || 400), farmPic: (tiers, px) => picture(frogModel('farmer', tiers), px || 400), antPic: (n, turn, px) => bugPic('red', turn, px, n), get state() { return game; }, get info() { return renderer.info; }, get quality() { return quality; }, screen(x, z) { const v = new T.Vector3(wx(ME, x), 0, wz(z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
 }, 30);

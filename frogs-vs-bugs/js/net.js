@@ -5,7 +5,7 @@
    Net.host / Net.join / Net.leave run the connection, the `on` functions tell game.js what happened. */
 (function () {
   'use strict';
-  const S = window.Sim, VERSION = 19, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
+  const S = window.Sim, VERSION = 20, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
   const GONE = 30000, QUIET = 4000, CHECK = 60;     // ms without a word before giving up, and before dialling again; steps between checks
   let peer = null, conn = null, role = null, code = '', on = {}, met = null, timer = 0, dialled = 0, heard = 0, shown = false, secret = '';
   let m = null;                                     // the match: see begin()
