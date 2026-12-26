@@ -125,6 +125,7 @@
     }
     if (A >= 3) {
       wear(head, 'helmet', .06, capShape, iron, A === 5 ? 0x7a4a06 : 0x232b35); ridge('ridge', .075, A === 5 ? 0xb3202a : A === 4 ? gold : 0x6d7a89);
+      if (A === 3) for (let i = 0; i < 6; i++) { const a = -.3 + i * .4, l = [.17, .22, .25, .25, .22, .17][i], f = put(head, ball, i % 2 ? 0xc41f18 : 0xf03a2e, { s: [.1, l, .15], p: [0, .4 + Math.cos(a) * .5, -.14 - Math.sin(a) * .5] }); f.rotation.x = -a; }   // a red plume along the helmet
       if (A === 3) for (const e of [-1, 1]) for (const z of [-.05, -.28]) mark(head, skull, [e * .24, 1.3, z], [0, -1, 0], .045, .045, 0xe9eff5, .09);
       if (A >= 4) for (const e of [-1, 1]) {
         const h = put(head, once('horn' + e, () => skin(blend(.05, limb([0, 0, 0], [e * .22, .06, .02], .13, .11), limb([e * .22, .06, .02], [e * .36, .34, .12], .11, .04)), [Math.min(0, e * .5) - .15, -.18, -.18], [Math.max(0, e * .5) + .15, .42, .26], .038)), 0xfff3d8, { p: [e * .52, .52, -.22] }); h.scale.setScalar(A === 5 ? 1.45 : 1);

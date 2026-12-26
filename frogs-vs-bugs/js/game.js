@@ -227,7 +227,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   }
   // The Farmer: his farm stands still while he works beside it
   function farmerFrog(tiers, team) {
-    const g = new T.Group(), b = new T.Group(), top = Math.max(...tiers), look = [FrogArt.lead(tiers), top === 5, top > 0].join(''), key = `farmer${look}${team || ''}-`, P = FrogArt.PIVOT, big = FarmArt.SIZE; let made = null;
+    const g = new T.Group(), b = new T.Group(), top = Math.max(...tiers), look = [FrogArt.lead(tiers), top === 5, top > 2, top > 0].join(''), key = `farmer${look}${team || ''}-`, P = FrogArt.PIVOT, big = FarmArt.SIZE; let made = null;
     const part = (name, pick, parent, at) => { const m = model(key + name, () => { const q = pick(made || (made = FarmArt.parts(tiers, team))); q.userData.edge = .075; return q; }); m.position.set(...at); parent.add(m); return m; };
     const plot = model('farm' + tiers.join(''), () => { const q = FarmArt.farm(tiers); q.userData.edge = .035; return q; }); g.add(plot);
     part('body', p => p.body, b, [0, 0, 0]); const head = part('head', p => p.head, b, P.head), jaw = part('jaw', p => p.jaw, head, P.jaw), lids = [0, 1].map(i => part('lid' + i, p => p.lids[i], head, P.lid[i]));
