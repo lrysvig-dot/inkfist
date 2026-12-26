@@ -549,8 +549,10 @@
   // How many times tougher bugs are in a round: a steady climb over all 100 rounds.
   const LATE = r => 1 + .7 * Math.pow(Math.max(0, r - 30) / (ROUNDS - 30), 1.4);   // and from round 30 on a match gets harder and harder: 70% tougher at the end
   const toughness = r => tidy(LATE(r) * (1 + (ONE_BUG ? TOUGH : 15) * Math.pow(Math.max(0, r - 1) / (ROUNDS - 1), CURVE) + 2500 * Math.pow(Math.max(0, r - 1) / (ROUNDS - 1), 6)));   // the last part is for the final upgrades
-  // What a send costs and earns now: sent bugs are as tough as the round's own, so the price climbs too.
-  function sendPrice(d, r) { const k = Math.sqrt(Math.sqrt(toughness(r))); return { cost: Math.round(d.cost * k * k * k / 5) * 5, income: d.income ? d.income + Math.floor(r / 10) : 0 }; }
+  /* What a send costs and earns now. Sent bugs are as tough as the round's own, but the price climbs far slower than they do.
+     The income is set by how fast it pays the send back: in 2 to 3 minutes early on, then 15 seconds slower every round. */
+  const EARNS = { wasp: .9, camo: .8, armour: .8 };                    // these are harder to stop, so they earn a little less
+  function sendPrice(d, r) { const cost = Math.round(d.cost * Math.sqrt(toughness(r)) / 5) * 5; return { cost, income: d.income ? Math.max(1, Math.round(cost * (EARNS[d.id] || 1) * PAY_EVERY / (150 + 15 * (r - 1)))) : 0 }; }
   function wave(r) {
     if (ONE_BUG) {
       // every so often part of the wave is camo, armoured or both, and that part grows
