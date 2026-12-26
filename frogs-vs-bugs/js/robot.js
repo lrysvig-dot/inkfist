@@ -8,8 +8,8 @@
   const FOE = [0xa766e0, 0x8a46e8, 0x6a2ad0, 0xe6d6ff];               // what he is painted on the other side
   const cyl = new T.CylinderGeometry(1, 1, 1, 20), lying = new T.CylinderGeometry(1, 1, 1, 20).rotateX(Math.PI / 2), ball = new T.SphereGeometry(1, 18, 12), box = new T.BoxGeometry(1, 1, 1), hoop = new T.TorusGeometry(1, .22, 8, 24).rotateX(Math.PI / 2), pill = new T.CapsuleGeometry(1, 1.4, 6, 16).rotateX(Math.PI / 2);
   const IRON = 0x4a566c, DARK = 0x1c2434;
-  function parts(n, team) {
-    const base = window.FrogArt.parts([0, 0, 0]), { body, head } = base, c = LOOK[n], skin = team ? FOE[n] : c.skin, kids = body.children.slice(), [, , legL, armL, fistL, , legR, armR, fistR] = kids, green = legL.material.color.getHex(), pale = kids[1].material.color.getHex();
+  function parts(n, team, o = {}) {
+    const base = window.FrogArt.parts([0, 0, 0]), { body, head } = base, c = (o.look || LOOK)[n], skin = team ? FOE[n] : c.skin, kids = body.children.slice(), [, , legL, armL, fistL, , legR, armR, fistR] = kids, green = legL.material.color.getHex(), pale = kids[1].material.color.getHex();
     const map = { [green]: skin, [pale]: c.face, 0x1f8a35: c.dark, 0xf1f2a0: IRON, 0x8d1f3a: DARK, 0xff6f91: c.glow, 0x12381c: DARK, 0x2b1608: c.glow }, seen = new Set();
     const tint = m => { if (!m.material || seen.has(m)) return; seen.add(m); const k = map[m.material.color.getHex()]; if (k !== undefined) m.material = new T.MeshBasicMaterial({ color: k }); if (m.userData.edge && map[m.userData.edge] !== undefined) m.userData.edge = map[m.userData.edge]; };
     for (const g of [body, head, base.jaw, ...base.lids]) g.traverse(tint); for (const m of [armL, fistL, armR, fistR]) body.remove(m);
@@ -25,12 +25,14 @@
     }
     // antennas: one bent wire first, then two, then a crest
     const wire = (x, z, l, lean) => { const g = new T.Group(); g.position.set(x, .62, z); g.rotation.set(-.35, 0, lean); head.add(g); put(g, cyl, IRON, { s: [.035, l, .035], p: [0, l / 2, 0] }); put(g, ball, c.glow, { s: [.09, .09, .09], p: [0, l + .04, 0] }); };
+    if (o.wear) o.wear(head, body, n, Object.assign({}, c, { skin })); else {
     if (n === 0) wire(.08, -.16, .42, -.3); if (n === 1) { wire(-.14, -.2, .46, .3); wire(.14, -.2, .46, -.3); }
     if (n > 1) { const f = put(head, once('b-crest', () => new T.CylinderGeometry(.02, .3, 1, 4).rotateY(Math.PI / 4).scale(.34, 1, 1.5)), c.trim, { s: [.95, n === 3 ? .62 : .46, .8], p: [0, .84, -.2] }); f.rotation.x = -.5; for (const e of [-1, 1]) { const h = put(head, once('b-horn', () => new T.ConeGeometry(.11, .72, 10).translate(0, .3, 0)), n === 3 ? c.trim : 0xffffff, { p: [e * .2, .7, .05], s: [1, n === 3 ? 1.15 : .85, .6] }); h.rotation.set(-.25, 0, -e * .85); } }
+    }
     // seam and rivets over the crown
     for (const [x, z] of [[-.2, -.32], [.2, -.32], [-.36, -.2], [.36, -.2]]) put(head, ball, n === 3 ? c.trim : c.dark, { s: [.045, .045, .045], p: [x, .62, z], flat: true });
     // back: a boiler, a pack with two exhausts, then wings
-    if (n < 2) { put(body, ball, n ? c.trim : IRON, { s: [.34, .3, .26], p: [0, .5, -.6] }); for (const e of n ? [-1, 1] : [1]) { const q = put(body, cyl, IRON, { s: [.08, .34, .08], p: [e * .2, .76, -.66] }); q.rotation.x = -.2; put(body, cyl, DARK, { s: [.06, .03, .06], p: [e * .2, .93, -.7], flat: true }); } }
+    if (o.wear) { /* it has its own back */ } else if (n < 2) { put(body, ball, n ? c.trim : IRON, { s: [.34, .3, .26], p: [0, .5, -.6] }); for (const e of n ? [-1, 1] : [1]) { const q = put(body, cyl, IRON, { s: [.08, .34, .08], p: [e * .2, .76, -.66] }); q.rotation.x = -.2; put(body, cyl, DARK, { s: [.06, .03, .06], p: [e * .2, .93, -.7], flat: true }); } }
     else { put(body, box, c.trim, { s: [.62, .42, .26], p: [0, .52, -.64] }); for (const e of [-1, 1]) { const w = new T.Group(); w.position.set(e * .3, .62, -.66); w.rotation.set(-.5, e * .25, -e * .62); body.add(w); const l = n === 3 ? 1.15 : .75; put(w, once('b-wing', () => new T.CylinderGeometry(.04, .3, 1, 4).rotateY(Math.PI / 4).scale(1, 1, .24).translate(0, .5, 0)), skin, { s: [1.1, l, 1] }); put(w, once('b-wing', () => 0), n === 3 ? c.trim : c.glow, { s: [.55, l * .8, 1.2], p: [0, .1, 0], flat: true }); put(body, lying, IRON, { s: [.12, .12, .3], p: [e * .18, .34, -.76] }); put(body, lying, c.glow, { s: [.08, .08, .04], p: [e * .18, .34, -.93], flat: true }); } }
     // chest light
     put(body, lying, c.trim, { s: [.19, .19, .08], p: [0, .27, .42] }); put(body, lying, c.glow, { s: [.13, .13, .06], p: [0, .27, .45], flat: true });
@@ -52,10 +54,12 @@
   const rivet = (g, x, y, r) => { blob(g, x, y, r + 2.5, r + 2.5, '#1a2030'); blob(g, x, y, r, r, '#d6e0ec'); blob(g, x - r * .3, y - r * .3, r * .4, r * .4, '#ffffff'); };
   const lamp = (g, x, y, r, c, o = {}) => { form(g, oval(x, y, r, r), ramp(g, x - r, y - r, x + r, y + r, ...c.trim), { dark: r * .16, light: 0 }); const I = oval(x, y, r * .76, r * .76); edge(g, I, r * .14); g.fillStyle = '#141c2c'; g.fill(I); const q = g.createRadialGradient(x, y, 1, x, y, r * .74); q.addColorStop(0, '#ffffff'); q.addColorStop(.3, c.glow[0]); q.addColorStop(.62, c.glow[1]); q.addColorStop(1, c.glow[2] + (o.dim ? '80' : '')); g.fillStyle = q; blob(g, x + (o.look || 0), y + (o.down || 0), r * .56, r * .56, q); blob(g, x - r * .24, y - r * .28, r * .17, r * .13, '#ffffff'); };
   const zap = (g, x, y, k, a, c) => at(g, x, y, a, k, () => { const q = P('M12 -78L-46 14H-8L-26 80 46 -20H8L34 -78Z'); edge(g, q, 16); g.fillStyle = ramp(g, 0, -80, 0, 80, ...(c || ['#ffffff', '#a8f8ff', '#2fb8ff'])); g.fill(q); });
-  function botHead(g, n, c) {                                      // 0, 0 is the middle of the face
+  function botHead(g, n, c, crest) {                                      // 0, 0 is the middle of the face
     const m = (x, y, X, Y) => ramp(g, x, y, X, Y, c.metal[0], c.metal[1], c.metal[2]), sh = c.metal[3] + '90', aerial = (x, y, X, Y) => { g.strokeStyle = B.EDGE; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x, (y + Y) / 2, X, Y); g.stroke(); g.lineWidth = 8; g.strokeStyle = '#8a9ab4'; g.stroke(); const r = 17; edge(g, oval(X, Y, r, r), 9); blob(g, X, Y, r, r, c.glow[1]); blob(g, X - 5, Y - 5, 6, 5, '#ffffff'); };
+    if (crest) crest(g, n, c); else {
     if (n === 0) aerial(6, -100, 34, -164); if (n === 1) { aerial(-22, -100, -52, -160); aerial(24, -100, 54, -160); }
     if (n > 1) { for (const e of [-1, 1]) form(g, P(`M${e * 12} -96L${e * (n === 3 ? 122 : 100)} ${n === 3 ? -196 : -172}L${e * 50} -84Z`), ramp(g, 0, -190, e * 40, -84, ...(n === 3 ? c.trim : ['#ffffff', '#e4ecf8', '#94a4c0'])), { dark: 7 }); form(g, P(n === 3 ? 'M-24 -84L0 -186 24 -84Z' : 'M-22 -84L0 -152 22 -84Z'), ramp(g, -20, -170, 20, -84, ...(n === 3 ? c.metal : c.trim)), { dark: 7 }); }
+    }
     for (const e of [-1, 1]) { form(g, P(`M${e * 104} -30H${e * 138}V34H${e * 104}Z`), ramp(g, e * 104, -30, e * 138, 34, ...c.trim), { dark: 6 }); form(g, P(`M${e * 134} -18H${e * 150}V22H${e * 134}Z`), ramp(g, 0, -18, 0, 22, ...GUN), { dark: 4, ink: 8 }); }
     for (const e of [-1, 1]) form(g, oval(e * 60, -54, 60, 62), m(e * 60, -114, e * 60, 0), { dark: 9, shade: sh });
     const F = P('M-118 -14C-122 40 -108 76 -70 88Q0 104 70 88C108 76 122 40 118 -14C114 -86 62 -108 0 -108C-62 -108 -114 -86 -118 -14Z'); form(g, F, m(-60, -90, 60, 90), { dark: 14, shade: sh, light: 0 });
@@ -75,10 +79,10 @@
   function coilArm(g, c) { barrel(g, 13, 96); for (let i = 0; i < 4; i++) form(g, oval(0, -26 - i * 19, 34 - i * 4, 11), ramp(g, -30, 0, 30, 0, '#ffd2a0', '#f08a3a', '#a04a12'), { dark: 4, ink: 9 }); flare(g, 0, -116, 54, [[1, '#2f8cf0'], [.84, '#8ff2ff'], [.62, '#ffffff']]); form(g, oval(0, -116, 25, 25), ramp(g, -18, -136, 18, -96, '#ffffff', '#8ff2ff', '#2f9cf0'), { dark: 6 }); form(g, P('M-34 22Q-38 -10 -28 -24H28Q38 -10 34 22Q0 34 -34 22Z'), ramp(g, -30, 0, 30, 0, c.metal[0], c.metal[1], c.metal[2]), { dark: 9, shade: c.metal[3] + '90' }); }
   function bigGun(g, c) { barrel(g, 34, 150); form(g, P('M-44 -128H44V-164H-44Z'), ramp(g, -44, 0, 44, 0, ...c.trim), { dark: 8 }); const O = oval(0, -164, 40, 14); edge(g, O, 9); g.fillStyle = '#121827'; g.fill(O); blob(g, 0, -163, 25, 8, c.glow[1]); blob(g, 0, -163, 12, 4, '#ffffff'); form(g, P('M-52 40Q-58 -30 -46 -62H46Q58 -30 52 40Q0 60 -52 40Z'), ramp(g, -50, 0, 50, 0, c.metal[0], c.metal[1], c.metal[2]), { dark: 14, shade: c.metal[3] + '90' }); form(g, P('M-53 -34H53V-10H-53Z'), ramp(g, -50, 0, 50, 0, ...c.trim), { dark: 5 }); rivet(g, 0, 16, 7); }
   function punch(g, c) { barrel(g, 24, 60); form(g, P('M-46 -36Q-52 -74 -40 -86H40Q52 -74 46 -36Q0 -24 -46 -36Z'), ramp(g, -44, 0, 44, 0, c.metal[0], c.metal[1], c.metal[2]), { dark: 10, shade: c.metal[3] + '90' }); form(g, P('M-56 -84C-64 -130 -46 -152 0 -152C46 -152 64 -130 56 -84Q0 -70 -56 -84Z'), ramp(g, -50, -150, 50, -80, ...c.trim), { dark: 12 }); for (const x of [-39, -13, 13, 39]) form(g, P(`M${x - 13} -112Q${x - 14} -154 ${x} -156Q${x + 14} -154 ${x + 13} -112Z`), ramp(g, x - 12, -156, x + 12, -112, ...c.plate), { dark: 4, ink: 9 }); }
-  function robot(g, n, team, giant) {
-    const c = pal(n, team), m = (x, y, X, Y) => ramp(g, x, y, X, Y, c.metal[0], c.metal[1], c.metal[2]), sh = c.metal[3] + 'a0', tr = (x, y, X, Y) => ramp(g, x, y, X, Y, ...c.trim), iron = (x, y, X, Y) => ramp(g, x, y, X, Y, ...GUN);
+  function robot(g, n, team, giant, o = {}) {
+    const c = o.pic ? Object.assign({}, o.pic[n], team ? { metal: VIOLET[n] } : null) : pal(n, team), m = (x, y, X, Y) => ramp(g, x, y, X, Y, c.metal[0], c.metal[1], c.metal[2]), sh = c.metal[3] + 'a0', tr = (x, y, X, Y) => ramp(g, x, y, X, Y, ...c.trim), iron = (x, y, X, Y) => ramp(g, x, y, X, Y, ...GUN);
     // behind him: a chimney, two, then wings
-    if (n > 1) for (const e of [-1, 1]) at(g, 250 + e * 70, 292, e * .98, 1, () => { form(g, P('M-30 10L-44 -150 0 -196 40 -128 26 10Z'), m(-40, -190, 30, 0), { dark: 12, shade: sh }); form(g, P('M-14 -14L-22 -132 0 -156 20 -120 10 -14Z'), n === 3 ? ramp(g, 0, -150, 0, 0, ...c.trim) : ramp(g, 0, -150, 0, 0, ...c.glow), { dark: 5, ink: 7 }); });
+    if (o.back) o.back(g, n, c); else if (n > 1) for (const e of [-1, 1]) at(g, 250 + e * 70, 292, e * .98, 1, () => { form(g, P('M-30 10L-44 -150 0 -196 40 -128 26 10Z'), m(-40, -190, 30, 0), { dark: 12, shade: sh }); form(g, P('M-14 -14L-22 -132 0 -156 20 -120 10 -14Z'), n === 3 ? ramp(g, 0, -150, 0, 0, ...c.trim) : ramp(g, 0, -150, 0, 0, ...c.glow), { dark: 5, ink: 7 }); });
     else for (const e of n ? [-1, 1] : [1]) { form(g, P(`M${250 + e * 96 - 15} 292V176H${250 + e * 96 + 15}V292Z`), iron(250 + e * 96 - 15, 0, 250 + e * 96 + 15, 0), { dark: 6 }); form(g, P(`M${250 + e * 96 - 21} 190V170H${250 + e * 96 + 21}V190Z`), tr(250 + e * 96 - 20, 0, 250 + e * 96 + 20, 0), { dark: 4 }); for (const [y, r] of [[148, 14], [124, 19], [96, 23]]) { edge(g, oval(250 + e * (100 + (170 - y) * .2), y, r, r), 6, '#5a6478'); blob(g, 250 + e * (100 + (170 - y) * .2), y, r, r, '#eef2f8'); } }
     if (n > 1 && !giant) at(g, 378, 262, .5, .8, () => bigGun(g, c));
     // legs: thigh, knee, shin, a broad foot
@@ -86,7 +90,7 @@
     // barrel chest with the core
     form(g, P('M206 368H294L282 398H218Z'), iron(206, 368, 294, 398), { dark: 6 });
     form(g, P('M160 268Q168 240 200 236H300Q332 240 340 268C348 316 334 352 306 376Q250 390 194 376C166 352 152 316 160 268Z'), m(180, 240, 320, 380), { dark: 16, shade: sh }); form(g, P('M196 288Q250 276 304 288L294 360Q250 372 206 360Z'), ramp(g, 0, 280, 0, 370, ...c.plate), { dark: 8 }); lamp(g, 250, 324, 33, c); for (const [x, y] of [[178, 288], [322, 288], [186, 346], [314, 346]]) rivet(g, x, y, 5);
-    at(g, 250, 182, -.04, 1.02, () => botHead(g, n, c));
+    at(g, 250, 182, -.04, 1.02, () => (o.head || botHead)(g, n, c, botHead));
     // shoulders, then a gun on one arm and a coil on the other
     const hold = giant ? [[134, 306, -.62, 1.22, () => punch(g, c)], [366, 306, .62, 1.22, () => punch(g, c)]] : [[120, 344, -.5, 1.02, () => gunArm(g, c, n)], [386, 352, .5, 1.02, () => coilArm(g, c)]];
     for (const [i, e] of [[0, -1], [1, 1]]) { form(g, P(`M${250 + e * 82} 276L${250 + e * 112} 270 ${250 + e * 142} 342 ${250 + e * 112} 360Z`), iron(250 + e * 82, 270, 250 + e * 142, 360), { dark: 7 }); const [x, y, a, k, f] = hold[i]; at(g, x, y, a, k, f); form(g, oval(250 + e * 94, 270, 36 + n * 3, 30 + n * 2, e * .3), n > 1 ? tr(250 + e * 94 - 30, 244, 250 + e * 94 + 30, 300) : m(250 + e * 94 - 30, 244, 250 + e * 94 + 30, 300), { dark: 9 }); if (n) rivet(g, 250 + e * 94, 270, 7); }
@@ -105,7 +109,7 @@
     magnet: g => { back(g, '#e4ffff', '#2f9ee8', '#122a78'); rays(g, 200, 120, 14, '#ffffff2c', .1); ground(g, 256, '#8edb3e', '#58b02c', '#3a8a22'); pull(g, 200, 130, 128); horseshoe(g, 200, 196, .92, 0); ant(g, 92, 96, .82, .3, { out: 1 }); ant(g, 308, 92, .82, -.3, { out: 1 }); ant(g, 200, 74, .74, 0, { out: 1 }); },
     mega: g => { back(g, '#fff3b0', '#ff7a2a', '#7a1230'); rays(g, 200, 130, 16, '#ffffff38', .1); ground(g, 262, '#8edb3e', '#58b02c', '#3a8a22'); at(g, 58, -2, 0, .565, () => robot(g, 2, 0, 1)); ant(g, 50, 250, .62, -.5, { out: 1 }); ant(g, 356, 246, .62, .5, { out: 1 }); }
   };
-  H.add('robo', { parts, art: ART, emblem: EMBLEM });
+  H.add('robo', { parts, art: ART, emblem: EMBLEM }); Object.assign(H, { robot, botHead, roboParts: parts, VIOLET });
   Object.assign(H.PIVOT, { armL: [-.45, .42, .04], armR: [.45, .42, .04], cannon: [0, .34, .2] });
   const made = {}; window.RobotArt = { form: i => made[i] || (made[i] = window.UpgradeArt.tools.sheet(260, 260, FORM[i]).toDataURL()) };
 })();

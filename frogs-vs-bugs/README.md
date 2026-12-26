@@ -2,7 +2,7 @@
 
 A 1v1 tower defense game that runs in the browser. Two players, two separate tracks: place frogs and one hero to protect your eggs, and send bugs at the other player to raise your income.
 
-Play against a bot, or press **Play a friend**, make a game and send your friend the code or link.
+Press **Quick match** to play whoever else is looking (or a bot if nobody is), **Play a friend** to make a game and send your friend the code or link, or **Play a bot**. Winning unlocks hero costumes, victory animations and quick messages; they change nothing in a match and are kept in the browser.
 
 **Play locally:** open `index.html` in a browser. There is nothing to install or build.
 
@@ -18,6 +18,7 @@ Play against a bot, or press **Play a friend**, make a game and send your friend
 - `js/finals.js`: the shows of the final upgrades and of the heroes' big moments; what they do is `superMove` in `sim.js`
 - `js/maps.js`: how each map is painted (colours, water, trees, path)
 - `js/farmer.js`, `js/bubble.js`, `js/dart.js`, `js/chopper.js`, `js/jet.js`, `js/drum.js`, `js/ninja.js`, `js/wizard.js`: the other frogs, sculpted and drawn
+- `js/skins.js`: the hero costumes; `js/unlocks.js`: what each number of wins unlocks
 - `js/beetle.js`: the Beetle, the boss bug, and how his shell breaks; `js/bugs.js`: the bugs' icons
 - `js/wasp.js`: the Wasp, calm and angry
 - `js/ant.js`: the Red Ant and its armour, `js/art.js`: the drawn upgrade pictures, `js/pops.js`: the splats of a popped or hit bug, `js/glow.js`: bloom and the range circle, `js/sound.js`: every sound and the music, made in the browser

@@ -57,6 +57,7 @@ addEventListener('error', function (e) { var l = document.getElementById('loadin
   <div id="chatMenu" hidden></div>
   <div class="say" id="say0" role="status"></div><div class="say" id="say1" role="status"></div>
   <div id="abilities"></div>
+  <div id="warn" role="status" hidden><img alt="" id="warnPic"><div><b>Boss coming!</b><span id="warnName"></span><u><i id="warnBar"></i></u></div><em id="warnLeft"></em></div>
   <div id="flash"></div>
   <div id="tip" hidden></div>
   <div id="hint" role="status"></div><div id="wait" role="status" hidden><i></i><b id="waitFor"></b><span id="waitLeft"></span></div>
@@ -68,13 +69,15 @@ addEventListener('error', function (e) { var l = document.getElementById('loadin
   <div class="team left" id="teamFrogs" aria-hidden="true"></div><div class="team right" id="teamBugs" aria-hidden="true"></div>
   <h1><span class="g" data-t="Frogs">Frogs</span><small data-t="vs">vs</small><span class="r" data-t="Bugs">Bugs</span></h1>
   <div id="maps" role="radiogroup" aria-label="Map"></div>
+  <button id="unlocks" class="btn blue"><svg><use href="#i-crown"/></svg><span>Unlocks</span></button>
   <div class="start">
-    <div class="pick" id="skills" role="radiogroup" aria-label="Opponent"><button role="radio" data-skill="easy"><img alt="" id="skillEasy">Easy</button><button role="radio" data-skill="normal"><img alt="" id="skillNormal">Normal</button></div>
-    <button id="play" class="btn gold"><svg><use href="#i-swords"/></svg><span>Battle</span></button>
+    <button id="quick" class="btn gold"><svg><use href="#i-swords"/></svg><span>Quick match</span></button>
     <button id="friend" class="btn green"><svg><use href="#i-pals"/></svg><span>Play a friend</span></button>
+    <div class="bots"><div class="pick" id="skills" role="radiogroup" aria-label="Opponent"><button role="radio" data-skill="easy"><img alt="" id="skillEasy">Easy</button><button role="radio" data-skill="normal"><img alt="" id="skillNormal">Normal</button></div>
+    <button id="play" class="btn blue"><span>Play a bot</span></button></div>
   </div>
 </div>
-<div id="online" class="screen dim" hidden><div class="card-box framed lobby"><h2 class="ribbon">Play a friend</h2><button id="onBack" class="btn red x" aria-label="Back">X</button>
+<div id="online" class="screen dim" hidden><div class="card-box framed lobby"><h2 class="ribbon" id="lobTitle">Play a friend</h2><button id="onBack" class="btn red x" aria-label="Back">X</button>
   <div class="duel"><figure class="pc"><span class="face"><img alt="" id="lobYou"></span><figcaption><input id="myName" maxlength="12" placeholder="Your name" aria-label="Your name" autocomplete="off" spellcheck="false"></figcaption><button id="lobHeroPick" class="chip" aria-label="Choose your hero"><img alt="" id="lobHero"></button></figure>
     <b class="versus">VS</b>
     <figure class="pc foe" id="lobFoe"><span class="face"><img alt="" id="lobFace"><b>?</b></span><figcaption id="lobName" role="status">Your friend</figcaption><img alt="" id="lobFoeHero" class="chip" hidden></figure></div>
@@ -82,13 +85,19 @@ addEventListener('error', function (e) { var l = document.getElementById('loadin
     <section class="way make"><h3>Make a game</h3><div class="spin"><button class="btn blue" data-map="-1" aria-label="Previous map"></button><figure><img alt="" id="mapPic"><figcaption id="makeMap"></figcaption></figure><button class="btn blue" data-map="1" aria-label="Next map"></button></div><button id="make" class="btn green"><svg><use href="#i-swords"/></svg>Get a code</button></section>
     <section class="way join"><h3>Join a game</h3><p>Type your friend's code</p><label class="tiles"><i></i><i></i><i></i><i></i><i></i><input id="codeIn" maxlength="5" aria-label="Game code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="joinIt" class="btn blue"><svg><use href="#i-play"/></svg>Join</button></section></div>
   <div id="on-code" class="ask" hidden><p>Send your friend this code</p><div id="theCode" class="tiles"></div><button id="copy" class="btn green"><svg><use href="#i-copy"/></svg><span id="copyWord"></span></button></div>
-  <div id="on-wait" class="ask" hidden><p class="dots" id="waitWord"></p></div>
+  <div id="on-wait" class="ask" hidden><p class="dots" id="waitWord"></p><button id="botNow" class="btn blue" hidden><svg><use href="#i-play"/></svg>Play a bot now</button></div>
   <p id="onNote" role="alert"></p></div></div>
 <div id="heroes" class="screen dim" hidden><div class="card-box framed hall"><h2 class="ribbon">Your team</h2><button id="heroBack" class="btn red x" aria-label="Back">X</button>
   <div class="heroCard"><figure><img alt="" id="heroBig"><figcaption id="heroCost"></figcaption></figure>
     <div class="about"><h3 id="heroName"></h3><p id="heroInfo"></p><div id="heroAble"></div><p class="rule" id="teamRule"></p></div></div>
   <div id="heroRow" role="radiogroup"></div>
   <div class="ready-row"><div id="slots" role="group" aria-label="Your team"></div><button id="heroTake" class="btn gold"><svg><use id="takeIcon" href="#i-swords"/></svg><span id="takeWord">Battle</span></button></div></div></div>
+<div id="locker" class="screen dim" hidden><div class="card-box framed" id="lockBox"><h2 class="ribbon">Unlocks</h2><button id="lockBack" class="btn red x" aria-label="Back">X</button>
+  <div class="wins"><svg><use href="#i-crown"/></svg><b id="winCount"></b><u><i id="winBar"></i></u><span id="winNext"></span></div>
+  <h3>Hero costumes</h3><div class="row" id="skinRow"></div>
+  <h3>Victory animations</h3><div class="row" id="partyRow"></div>
+  <h3>Quick messages</h3><div class="row" id="sayRow"></div>
+  <p>Win any match to unlock more. Kept in this browser.</p></div><div id="lockParty" aria-hidden="true"></div></div>
 <div id="note" role="status" hidden></div>
 <div id="vs" hidden>
   <div class="half a"><img alt="" id="vsYou"><p id="vsName">You</p></div>
@@ -99,7 +108,7 @@ addEventListener('error', function (e) { var l = document.getElementById('loadin
   <div class="stack"><button id="resume" class="btn green"><svg><use href="#i-play"/></svg>Resume</button><button id="restart" class="btn blue"><svg><use href="#i-redo"/></svg>Restart</button><button id="quit" class="btn red"><svg><use href="#i-flag"/></svg>Give up</button><div class="switches"><button class="btn blue" data-snd="sound" aria-label="Sound effects"><svg><use href="#i-sound"/></svg></button><button class="btn blue" data-snd="music" aria-label="Music"><svg><use href="#i-note"/></svg></button></div></div></div></div>
 <div id="end" class="screen dim" hidden><div class="rays" aria-hidden="true"></div><div id="confetti" aria-hidden="true"></div><div class="card-box framed"><h2 class="ribbon" id="result"></h2>
   <div class="podium"><figure id="stand0"><svg class="crown"><use href="#i-crown"/></svg><img alt="" id="endYou"><figcaption id="endMe">You</figcaption><span class="rdy">Ready</span></figure><div id="when"></div><figure id="stand1"><svg class="crown"><use href="#i-crown"/></svg><img alt="" id="endFoe"><figcaption id="endName">Bot</figcaption><span class="rdy">Ready</span></figure></div>
-  <div id="stats"></div>
+  <div id="stats"></div><div id="prize" role="status" hidden></div>
   <div class="buttons"><button id="again" class="btn green"><svg><use href="#i-swords"/></svg><span id="againWord">Rematch</span></button><button id="toMenu" class="btn blue"><svg><use href="#i-home"/></svg>Menu</button></div></div></div>
 <div id="rotate">Turn your phone sideways to play</div>
 
@@ -119,6 +128,7 @@ addEventListener('error', function (e) { var l = document.getElementById('loadin
 <script src="js/necro.js"></script>
 <script src="js/bones.js"></script>
 <script src="js/robot.js"></script>
+<script src="js/skins.js"></script>
 <script src="js/tongue.js"></script>
 <script src="js/farmer.js"></script>
 <script src="js/bubble.js"></script>
@@ -133,6 +143,7 @@ addEventListener('error', function (e) { var l = document.getElementById('loadin
 <script src="js/glow.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/finals.js"></script>
+<script src="js/unlocks.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 </body>

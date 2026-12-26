@@ -540,8 +540,12 @@
     { id: 'green',  name: 'Green ants', count: 6, gap: .3,  cost: 120,  income: 6,  round: 3 },
     { id: 'wasp',   name: 'Wasps',      count: 5, gap: .35, cost: 75,   income: 2,  round: WASP_FROM },
     { id: 'snail',  name: 'Snails',     count: 2, gap: .7,  cost: 350,  income: 12, round: 8 },
-    { id: 'beetle', name: 'Beetle',     count: 1, gap: 1,   cost: 120, income: 0,  round: 25 }
-  ].map(d => Object.assign({ type: d.id, mod: 0 }, d)).filter(d => ENABLED.bugs.includes(d.type)).sort((a, b) => a.round - b.round);
+    { id: 'beetle', name: 'Beetle',     count: 1, gap: 1,   cost: 120, income: 0,  round: 25 },
+    { id: 'king',   name: 'Boss',       count: 1, gap: 1,   cost: 150, income: 0,  round: 15 }
+  ].map(d => Object.assign({ type: d.id, mod: 0 }, d)).filter(d => d.id === 'king' || ENABLED.bugs.includes(d.type)).sort((a, b) => (a.id === 'king') - (b.id === 'king') || a.round - b.round);
+  /* The boss is the one to save up for: whichever boss the round has. It does not wait in the queue. The other player is warned, it
+     comes BOSS_WARN seconds later, and the next one can be sent BOSS_WAIT seconds after this one. */
+  const BOSS_WARN = 5, BOSS_WAIT = 60;
   const MAX_QUEUE = 6;
   const BOOSTS = 3, BOOST_TIME = 12, FROG_BOOST = 5 / 3, BUG_BOOST = 1.25, FROG_WAIT = 40, BUG_WAIT = 30, FIRST_WAIT = 20, TOUGH = 1100, CURVE = 1.7;   // bugs in round 100 are TOUGH times tougher; CURVE is how late the climb comes   // uses per match, seconds, speed-ups, seconds from one use to the next, and before the first frog boost
 
@@ -578,7 +582,7 @@
   const TEAM = 3;
   function teamIn(t) { const all = Object.keys(FROGS), out = []; for (const k of (Array.isArray(t) ? t : []).concat(all)) if (all.includes(k) && !out.includes(k) && out.length < TEAM) out.push(k); return out; }
   function createGame(mapIndex, heroes, teams) {
-    const side = s => ({ team: teams && teams[s] ? teamIn(teams[s]) : Object.keys(FROGS), hero: { type: heroes && heroes[s] || 'croaks', got: 0, wait: [0, 0], run: null }, cash: START_CASH, income: START_INCOME, lives: START_LIVES, frogs: [], lilies: [], debt: 0, bugs: [], shots: [], spawns: [], sends: [], sendT: 0, frogBoosts: BOOSTS, bugBoosts: BOOSTS, frogBoostT: 0, bugBoostT: 0, roll: 1, rollT: 0, frogBoostW: FIRST_WAIT, bugBoostW: 0, clearT: 0, popped: 0, sent: 0 });
+    const side = s => ({ team: teams && teams[s] ? teamIn(teams[s]) : Object.keys(FROGS), hero: { type: heroes && heroes[s] || 'croaks', got: 0, wait: [0, 0], run: null }, cash: START_CASH, income: START_INCOME, lives: START_LIVES, frogs: [], lilies: [], debt: 0, bugs: [], shots: [], spawns: [], sends: [], sendT: 0, boss: 0, bossW: 0, bossK: 0, frogBoosts: BOOSTS, bugBoosts: BOOSTS, frogBoostT: 0, bugBoostT: 0, roll: 1, rollT: 0, frogBoostW: FIRST_WAIT, bugBoostW: 0, clearT: 0, popped: 0, sent: 0 });
     return { map: MAPS[mapIndex || 0], t: 0, round: 0, roundT: 6, since: 0, sudden: false, payT: PAY_EVERY, sides: [side(0), side(1)], winner: null, nextId: 1, events: [] };
   }
 
@@ -607,7 +611,7 @@
       case 'camo': return !!frog && !!frog.st.sees;
       case 'form': return !!frog && frog.type === 'robo' && Number.isInteger(c.n) && !!FORMS[c.n] && frog.level >= FORMS[c.n].level && frog.form !== c.n && !(frog.shift > 0) && !me.hero.run;
       case 'ability': if (frog && frog.level) { const q = Number.isInteger(c.n) && HEROES[frog.type].abilities[c.n]; return !!q && frog.level >= q.level && !(me.hero.wait[c.n] > 0) && !me.hero.run && (!q.aimed || Number.isFinite(c.x) && Number.isFinite(c.z) && c.x >= 0 && c.x <= FIELD.w && c.z >= 0 && c.z <= FIELD.d); } return !!frog && !!frog.st.ability && !(frog.wait > 0) && !(frog.st.ability.debt && me.debt > 0);
-      case 'send': { const d = SENDS.find(x => x.id === c.id); return !!d && g.round >= d.round && me.cash >= sendPrice(d, g.round).cost && me.sends.length < MAX_QUEUE; }
+      case 'send': { const d = SENDS.find(x => x.id === c.id); return !!d && g.round >= d.round && me.cash >= sendPrice(d, g.round).cost && (d.id === 'king' ? !(me.bossW > 0) : me.sends.length < MAX_QUEUE); }
       case 'frogBoost': case 'bugBoost': return me[c.do + 's'] > 0 && !(me[c.do + 'W'] > 0);
       case 'quit': return true;
     }
@@ -681,7 +685,8 @@
     } else if (c.do === 'send') {
       const d = SENDS.find(x => x.id === c.id), now = sendPrice(d, g.round);
       me.cash -= now.cost; me.income += now.income; me.sent += d.count;
-      me.sends.push({ type: d.type, mod: d.mod, left: d.count, gap: d.gap });
+      if (d.id === 'king') { me.boss = BOSS_WARN; me.bossW = BOSS_WAIT; me.bossK = kingAt(g.round); g.events.push({ e: 'warn', s: 1 - s, king: me.bossK }); }
+      else me.sends.push({ type: d.type, mod: d.mod, left: d.count, gap: d.gap });
     } else if (c.do === 'quit') { g.winner = 1 - s; g.quit = true; g.events.push({ e: 'end' }); }
     else { me[c.do + 's']--; me[c.do + 'T'] = BOOST_TIME; me[c.do + 'W'] = c.do === 'frogBoost' ? FROG_WAIT : BUG_WAIT; }
     return true;
@@ -1107,6 +1112,8 @@
       const side = g.sides[s], foe = g.sides[1 - s];
       for (const w of side.spawns) if ((w.t -= DT) <= 0) { addBug(g, side, w.type, 0, w.mod); w.left--; w.t += w.gap; }
       side.spawns = side.spawns.filter(w => w.left > 0);
+      if (side.bossW > 0) side.bossW -= DT;
+      if (side.boss > 0 && (side.boss -= DT) <= 0) { side.boss = 0; addBug(g, foe, 'king', 0, 0); Object.assign(foe.bugs[foe.bugs.length - 1], { sent: true, king: side.bossK }); }
       if (side.sends.length && (side.sendT -= DT) <= 0) {
         const q = side.sends[0]; addBug(g, foe, q.type, 0, q.mod); foe.bugs[foe.bugs.length - 1].sent = true; side.sendT = q.gap;
         if (--q.left <= 0) side.sends.shift();
@@ -1204,7 +1211,7 @@
       side.bugs = side.bugs.filter(b => !b.dead);
     }
     const [a, b] = g.sides;
-    const over = g.sudden && g.sides.every(p => !p.spawns.length && !p.bugs.length && !p.sends.length);   // both held out: a draw
+    const over = g.sudden && g.sides.every(p => !p.spawns.length && !p.bugs.length && !p.sends.length && !(p.boss > 0));   // both held out: a draw
     if (a.lives <= 0 || b.lives <= 0 || over) { g.winner = a.lives === b.lives ? -1 : a.lives > b.lives ? 0 : 1; g.events.push({ e: 'end' }); }
   }
 
@@ -1241,6 +1248,8 @@
       if (danger && skill !== 'easy' && me.lives < 120) command(g, s, { do: 'frogBoost' });
       if (skill !== 'easy' && me.sends.length >= 3) command(g, s, { do: 'bugBoost' });
       const ripe = me.lilies.filter(q => q.life - q.t > 1).map(q => q.id).slice(0, 40); if (ripe.length) command(g, s, { do: 'grab', ids: ripe });
+      // behind on eggs, the normal bot now and then puts everything aside for a boss
+      if (skill !== 'easy' && g.round > 15 && g.round % 10 === 5 && !danger && me.lives < foe.lives && !(me.bossW > 0)) { command(g, s, { do: 'send', id: 'king' }); return; }
       if (farmer(g, s, danger)) return;
       for (const f of me.frogs) if (f.st.ability && !f.st.grows && !f.wait && (danger || me.bugs.length > 25 || f.st.ability.crate && !f.st.ability.storm)) command(g, s, { do: 'ability', frog: f.id });
       const hero = heroOf(me);
@@ -1285,12 +1294,12 @@
   function check(g) {
     let h = 7; const add = v => { h = (Math.imul(h, 31) + Math.floor(v * 1000)) | 0; };
     add(g.t); add(g.round); add(g.nextId); add(g.since); add(g.winner === null ? 9 : g.winner);
-    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d + (p.hero.run.twice ? 99 : 0) : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.turn || 0); add(b.hex || 0); add(b.slowT); } add(p.debt); add(p.rollT); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); if (f.st.jet) add(f.ux * 3 + f.uz + (f.go ? f.go.x : 0)); for (const w of f.wing) add(w.x + w.z * 7); } if (f.st.magic) { add(f.mcd); add(f.dcd); add(f.cd); } if (f.st.hops) { add(f.hx); add(f.hz); add(f.chain); add(f.cd); } if (f.army) { add(f.next); for (const u of f.army) { add(u.id); add(u.d); add(u.hits); add(u.cd); add(u.sp); } } if (f.type === 'robo') add(f.form * 9 + f.shift + f.snap * 50); for (const t of f.tiers) add(t); } }
+    for (const p of g.sides) { add(p.hero.got); add(p.hero.wait[0]); add(p.hero.wait[1]); add(p.hero.run ? p.hero.run.d + (p.hero.run.twice ? 99 : 0) : -1); add(p.cash); add(p.income); add(p.lives); add(p.popped); for (const b of p.bugs) { add(b.id); add(b.hp); add(b.d); add(b.trap || 0); add(b.wet || 0); add(b.pois ? b.pois.dmg + b.pois.left : 0); add(b.daze || 0); add(b.turn || 0); add(b.hex || 0); add(b.slowT); } add(p.debt); add(p.boss); add(p.bossW); add(p.rollT); add(p.lilies.length); for (const f of p.frogs) { add(f.id); add(f.bank || 0); add(f.pops); add(f.level || 0); if (f.st.flies) { add(f.hx); add(f.hz); if (f.st.jet) add(f.ux * 3 + f.uz + (f.go ? f.go.x : 0)); for (const w of f.wing) add(w.x + w.z * 7); } if (f.st.magic) { add(f.mcd); add(f.dcd); add(f.cd); } if (f.st.hops) { add(f.hx); add(f.hz); add(f.chain); add(f.cd); } if (f.army) { add(f.next); for (const u of f.army) { add(u.id); add(u.d); add(u.hits); add(u.cd); add(u.sp); } } if (f.type === 'robo') add(f.form * 9 + f.shift + f.snap * 50); for (const t of f.tiers) add(t); } }
     return h;
   }
   const save = g => JSON.stringify(Object.assign({}, g, { map: MAPS.indexOf(g.map), events: [] }));
   const load = text => { const g = JSON.parse(text); g.map = MAPS[g.map]; return g; };
 
-  const api = { KINGS, kingAt, TOP_EACH, BOSS_FROM, KING_EVERY, WASP_FROM, CAMO, ARMOUR, CAMO_FROM, ARMOUR_FROM, BOTH_FROM, allowed, check, save, load, wave, ROUNDS, toughness, sendPrice, DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, HEROES, BONES, MOVES, learned, FORMS, CHANGE, FLIGHT, GIANT, along, nearestD, TOP_LEVEL, LEAP, CHARGE, APART, HERO_NEEDS, roundXp, heroXp, heroOf, heroStats, levelCost, defOf, SENDS, TEAM, helped, teamIn, botTeam, POIS_EVERY, MAX_QUEUE, BOOST_TIME, AIMS, pathAt, inWater, statsFor, upgradeOn, sellFor, sizeOf, full, INTEREST, CUTS, MOON, createGame, canPlace, command, step, createBot };
+  const api = { KINGS, kingAt, BOSS_WARN, BOSS_WAIT, TOP_EACH, BOSS_FROM, KING_EVERY, WASP_FROM, CAMO, ARMOUR, CAMO_FROM, ARMOUR_FROM, BOTH_FROM, allowed, check, save, load, wave, ROUNDS, toughness, sendPrice, DT, FIELD, MAPS, PATH_HALF, FROG_R, START_LIVES, PAY_EVERY, BUGS, ENABLED, FROGS, HEROES, BONES, MOVES, learned, FORMS, CHANGE, FLIGHT, GIANT, along, nearestD, TOP_LEVEL, LEAP, CHARGE, APART, HERO_NEEDS, roundXp, heroXp, heroOf, heroStats, levelCost, defOf, SENDS, TEAM, helped, teamIn, botTeam, POIS_EVERY, MAX_QUEUE, BOOST_TIME, AIMS, pathAt, inWater, statsFor, upgradeOn, sellFor, sizeOf, full, INTEREST, CUTS, MOON, createGame, canPlace, command, step, createBot };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

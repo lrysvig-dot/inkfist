@@ -2,10 +2,10 @@
    using the short game code. Both run the same match in js/sim.js and swap nothing but their moves:
    a move is booked a few steps ahead, and nobody runs a step before knowing the other side's moves for it.
    If a connection drops, the player who joined dials again and both resend what the other missed.
-   Net.host / Net.join / Net.leave run the connection, the `on` functions tell game.js what happened. */
+   Net.host / Net.join / Net.quick / Net.leave run the connection, the `on` functions tell game.js what happened. */
 (function () {
   'use strict';
-  const S = window.Sim, VERSION = 21, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
+  const S = window.Sim, VERSION = 22, STEP = S.DT * 1000, NAME = 'inkfist-frogs-vs-bugs-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;
   const GONE = 30000, QUIET = 4000, CHECK = 60;     // ms without a word before giving up, and before dialling again; steps between checks
   let peer = null, conn = null, role = null, code = '', on = {}, met = null, timer = 0, dialled = 0, heard = 0, shown = false, secret = '';
   let m = null;                                     // the match: see begin()
@@ -24,12 +24,13 @@
   }
   const WHY = { 'peer-unavailable': 'No game with that code. Check it with your friend.', 'browser-incompatible': 'This browser can\'t play online. Try Chrome or Safari.' };
   function trouble(type) {
+    if (room && !met && role === 'guest' && type === 'peer-unavailable') { const p = peer; setTimeout(() => { if (peer === p && !met) dial(); }, 350); return; }   // the other one is still opening the game
     if (met || shown) return;                       // playing, or waiting with the code shared: 'disconnected' above gets back online
     if (type === 'unavailable-id' && role === 'host') { peer.destroy(); start(); return; }
     fail(WHY[type] || 'Could not reach the online service. Check your internet and try again.');
   }
   function fail(text) { const f = on.fail; close(); if (f) f(text); }
-  function start() { code = fresh(); shown = false; open(NAME + code); const mine = peer; peer.on('open', () => { if (peer === mine && !met) { shown = true; on.code(code); } }); peer.on('connection', c => { if (peer === mine) answer(c); }); }
+  function start(given) { code = given || fresh(); shown = false; open(NAME + code); const mine = peer; peer.on('open', () => { if (peer === mine && !met) { shown = true; on.code(code); } }); peer.on('connection', c => { if (peer === mine) answer(c); }); }
 
   function answer(c) {                              // host: someone used the code
     c.on('open', () => {
@@ -46,7 +47,7 @@
     const old = conn; conn = c; heard = now(); if (old && old !== c) try { old.close(); } catch (e) { /* gone already */ }
     c.on('data', t => { if (conn !== c) return; heard = now(); let o; try { o = JSON.parse(t); } catch (e) { return; } if (o && typeof o === 'object') hear(o); });
     c.on('close', () => { if (conn === c) heard = Math.min(heard, now() - QUIET); });
-    say({ k: 'hi', v: VERSION, name: on.name, hero: on.hero(), team: on.team(), secret, got: m ? m.theirs : 0, g: rounds });
+    say({ k: 'hi', v: VERSION, name: on.name, hero: on.hero(), team: on.team(), look: on.look ? on.look() : null, secret, got: m ? m.theirs : 0, g: rounds });
   }
 
   function hear(o) {
@@ -54,7 +55,7 @@
     if (o.k === 'hi') {
       if (o.v !== VERSION) return fail('You and your friend have different versions of the game. Both refresh the page and try again.');
       if (role === 'guest' && !met) secret = String(o.secret || '');
-      const again = met; met = { name: tidyName(o.name), hero: heroIn(o.hero), team: S.teamIn(o.team) };
+      const again = met; met = { name: tidyName(o.name), hero: heroIn(o.hero), team: S.teamIn(o.team), look: o.look };
       if (!again) { on.met(met.name); if (role === 'host') begin(on.map()); }
       else if (role === 'host' && o.g !== rounds) { say({ k: 'start', g: rounds, map: m.map, heroes: m.heroes, teams: m.teams }); resend(0); }      // it missed the start
       if (m && again && o.g === rounds) { resend(o.got | 0); if (wants[0]) say({ k: 'again' }); }
@@ -104,7 +105,7 @@
     if (a !== b) m.repair = true;
   }
   const Match = {
-    get on() { return !!m; }, get rival() { return met ? met.name : ''; }, get rivalHero() { return met ? met.hero : ''; }, get seat() { return role === 'host' ? 0 : 1; }, get fixes() { return m ? m.fixes : 0; }, get lag() { return lag; }, get step() { return m ? m.n : 0; },
+    get on() { return !!m; }, get rival() { return met ? met.name : ''; }, get rivalHero() { return met ? met.hero : ''; }, get rivalLook() { return met ? met.look : null; }, get quickly() { return !!room; }, get seat() { return role === 'host' ? 0 : 1; }, get fixes() { return m ? m.fixes : 0; }, get lag() { return lag; }, get step() { return m ? m.n : 0; },
     order(g, c) { if (!m || m.over || !S.allowed(g, Match.seat, c)) return false; book(m.a, m.mine, c); m.unsent.push([m.mine, c]); m.mine++; const from = m.told; m.told = m.mine; say({ k: 'go', g: rounds, from, to: m.mine, n: m.n, c: m.unsent }); m.unsent = []; return true; },
     ready: () => m.n < m.theirs,
     /* Runs one step with both players' moves in it, always seat 0's first. */
@@ -129,18 +130,49 @@
 
   function beat() {
     if (!peer) return;
+    if (!met && room) { if (now() - heard > 14000) fail('Could not connect to that player.'); return; }
     if (!met) { if (role === 'guest' && now() - heard > 20000) fail('Could not connect to your friend. Some networks block it: try other wifi or mobile data.'); return; }
     say({ k: 'ping', t: now() }); flush(); if (m && !m.over && m.n >= m.theirs && now() - m.when > 1000) need(); const quiet = now() - heard;
     if (quiet > GONE) { const f = on.left; close(); f('lost'); return; }
     if (quiet > QUIET && role === 'guest' && now() - dialled > QUIET) dial();
   }
-  function close() { if (conn) say({ k: 'bye' }); const p = peer, c = conn; peer = conn = role = met = m = null; clearInterval(timer); rounds = 0; lag = 80; shown = false; if (p) setTimeout(() => { try { if (c) c.close(); p.destroy(); } catch (e) { /* closed already */ } }, 300); }
+  /* Quick match, with no server of our own: there is one well-known address to wait at. Whoever comes first takes it and waits. The
+     next one finds it taken, so somebody is there: they call, and get the code of a fresh private game that both then open. If the
+     one there does not answer (their computer went to sleep, say), wait at the next address, and look at the first again soon. */
+  const PLACES = 4, place = i => NAME + 'quick' + VERSION + '-' + i;
+  let hunt = null, room = null;                                        // room: this private game came from a quick match
+  function quick(hooks) { close(); const h = hunt = { hooks, tries: 0, t: 0, peer: null, over: false }; wait(h, 0); }
+  function endHunt() { const h = hunt; hunt = null; if (!h) return; h.over = true; clearTimeout(h.t); drop(h.peer, 600); }
+  const drop = (p, ms) => { if (p) setTimeout(() => { try { p.destroy(); } catch (e) { /* closed already */ } }, ms || 0); };
+  const later = (h, ms, i) => { clearTimeout(h.t); drop(h.peer); h.peer = null; h.t = setTimeout(() => { if (!h.over) wait(h, i % PLACES); }, ms); };
+  function wait(h, i) {
+    const p = h.peer = new window.Peer(place(i), window.FROGS_SERVER); let taken = false; const on = f => (...q) => { if (!h.over && h.peer === p) f(...q); };
+    p.on('open', on(() => { clearTimeout(h.t); if (i) h.t = setTimeout(on(() => later(h, 0, 0)), 5000 + Math.random() * 3000); }));
+    p.on('connection', c => c.on('open', () => { try { if (h.over || taken || h.peer !== p) { c.send(JSON.stringify({ k: 'full' })); return; } taken = true; const code = fresh(); c.send(JSON.stringify({ k: 'room', code })); enter(h, code, 'host'); } catch (e) { taken = false; } }));
+    p.on('error', on(e => { if (e.type === 'unavailable-id') { drop(p); call(h, i); } else lost(h, e.type); }));
+    p.on('disconnected', on(() => { h.t = setTimeout(on(() => { if (!p.destroyed && p.disconnected) try { p.reconnect(); } catch (e) { /* tried again next time */ } }), 1500); }));
+  }
+  function call(h, i) {
+    const p = h.peer = new window.Peer(window.FROGS_SERVER), on = f => (...q) => { if (!h.over && h.peer === p) f(...q); };
+    p.on('open', on(() => {
+      const c = p.connect(place(i), { reliable: true, serialization: 'raw' }); h.t = setTimeout(on(() => later(h, 0, i + 1)), 4500); if (!c) return;
+      c.on('data', on(t => { let o; try { o = JSON.parse(t); } catch (e) { return; } if (o && o.k === 'room' && clean(o.code).length === CODE) enter(h, clean(o.code), 'guest'); else later(h, 300 + Math.random() * 900, 0); }));
+    }));
+    p.on('error', on(e => { if (e.type === 'peer-unavailable') later(h, Math.random() * 500, 0); else lost(h, e.type); }));
+  }
+  function lost(h, type) { if (type === 'webrtc') return; const f = h.hooks.fail; endHunt(); f(WHY[type] || 'Could not reach the online service. Check your internet and try again.'); }
+  function enter(h, code2, as) {
+    const { hooks } = h, tries = h.tries; endHunt(); close(); room = { hooks }; role = as;
+    on = Object.assign({}, hooks, { code() {}, fail(t) { if (tries > 3) { hooks.fail(t); return; } quick(hooks); if (hunt) hunt.tries = tries + 1; } });
+    if (as === 'host') { secret = fresh() + fresh() + fresh(); start(code2); } else { code = code2; secret = ''; open(); const mine = peer; peer.on('open', () => { if (peer === mine && !met) dial(); }); }
+  }
+  function close() { endHunt(); room = null; if (conn) say({ k: 'bye' }); const p = peer, c = conn; peer = conn = role = met = m = null; clearInterval(timer); rounds = 0; lag = 80; shown = false; if (p) setTimeout(() => { try { if (c) c.close(); p.destroy(); } catch (e) { /* closed already */ } }, 300); }
   addEventListener('pagehide', () => { if (conn) say({ k: 'bye' }); });
 
   window.Net = Object.assign(Match, {
     CODE, clean, tidyName, leave: close, get able() { return !!(window.Peer && window.RTCPeerConnection); },
     /* `hooks`: name, map() -> map number, code(text), met(name), hero(), team(), start(map, heroes, teams), say(i), again(), fix(match), left('left' | 'lost'), fail(text) */
-    host(hooks) { close(); on = hooks; role = 'host'; secret = fresh() + fresh() + fresh(); start(); },
+    quick, host(hooks) { close(); on = hooks; role = 'host'; secret = fresh() + fresh() + fresh(); start(); },
     join(text, hooks) { close(); on = hooks; role = 'guest'; code = clean(text); secret = ''; open(); const mine = peer; peer.on('open', () => { if (peer === mine && !met) dial(); }); }
   });
 })();

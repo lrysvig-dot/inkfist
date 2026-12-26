@@ -281,9 +281,9 @@ setTimeout(function () {                    // a moment later, so the loading sc
   }
   // A hero: the same frog underneath, with a sword arm and a shield arm
   const HERO_SIZE = .86;
-  function heroModel(type, n, team) {
-    const g = new T.Group(), b = new T.Group(), key = `${type}${n}${team || ''}-`, P = HeroArt.PIVOT, big = HERO_SIZE * [1, 1.02, 1.07, 1.13][n]; let made = null;
-    const part = (name, pick, parent, at) => { const m = model(key + name, () => { const q = pick(made || (made = HeroArt.parts(type, n, team))); q.userData.edge = .06; return q; }); m.position.set(...at); parent.add(m); return m; };
+  function heroModel(worn, n, team) {                                // 'croaks', or 'croaks@pirate' in a costume
+    const type = worn.split('@')[0], g = new T.Group(), b = new T.Group(), key = `${worn}${n}${team || ''}-`, P = HeroArt.PIVOT, big = HERO_SIZE * [1, 1.02, 1.07, 1.13][n]; let made = null;
+    const part = (name, pick, parent, at) => { const m = model(key + name, () => { const q = pick(made || (made = HeroArt.parts(worn, n, team))); q.userData.edge = .06; return q; }); m.position.set(...at); parent.add(m); return m; };
     if (type === 'rocky') { part('body', p => p.body, b, [0, 0, 0]); const head = part('head', p => p.head, b, P.head), jaw = part('jaw', p => p.jaw, head, P.jaw), lids = [0, 1].map(i => part('lid' + i, p => p.lids[i], head, P.lid[i])), guitar = part('guitar', p => p.guitar, b, P.guitar), hand = part('hand', p => p.hand, b, P.hand); jaw.visible = false; b.scale.setScalar(big); b.rotation.order = 'YXZ'; g.add(b); g.userData = { body: b, head, jaw, lids, guitar, hand, big, blink: Math.random() * 5 }; return g; }
     if (type === 'mort') { part('body', p => p.body, b, [0, 0, 0]); const head = part('head', p => p.head, b, P.head), jaw = part('jaw', p => p.jaw, head, P.jaw), lids = [0, 1].map(i => part('lid' + i, p => p.lids[i], head, P.lid[i])), staff = part('staff', p => p.staff, b, P.staff), palm = part('palm', p => p.hand, b, P.palm); jaw.visible = false; b.scale.setScalar(big); b.rotation.order = 'YXZ'; g.add(b);
       const cloak = part('cloak', p => p.cloak, b, P.cloak), gaze = n > 1 ? shine(part('gaze', p => p.gaze, head, [0, 0, 0])) : null, wisps = n > 1 ? shine(part('wisp', p => p.wisp, b, [0, .04, 0])) : null, ghosts = Array.from({ length: n }, (_, i) => { const o = part('ghost', p => p.ghost, g, [0, 0, 0]); NecroArt.orbit(o, i, n, .6, 0, big); return o; }); if (n > 1) b.position.y = .16;
@@ -477,7 +477,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     head.hot = (head.hot || 0) - dt; if (head.hot < 0 && A > 1) { head.hot = .14; const p = head.obj.position; finals.floor(finals.scorchTex(), p.x, p.z, 1.6, (k, o, m) => { o.scale.setScalar(3 * Math.min(1, .5 + k * 3)); m.opacity = .7 * (1 - k); }, true); snd('soulfire', s, p.x); }
   }
   function frogModel(type, tiers, n) {
-    if (S.HEROES[type]) return heroModel(type, n || 0);
+    if (S.HEROES[type.split('@')[0]]) return heroModel(type, n || 0);
     if (type === 'tongue') return tongueFrog(tiers || PLAIN); if (type === 'farmer') return farmerFrog(tiers || PLAIN); if (type === 'bubble') return bubbleFrog(tiers || PLAIN); if (type === 'dart') return dartFrog(tiers || PLAIN); if (type === 'chopper') return chopperFrog(tiers || PLAIN); if (type === 'drum') return drumFrog(tiers || PLAIN); if (type === 'jet') return jetFrog(tiers || PLAIN); if (type === 'ninja') return ninjaFrog(tiers || PLAIN); if (type === 'wizard') return wizardFrog(tiers || PLAIN);
     const g = new T.Group(), b = model('frog-' + type, () => frogShape(type)); g.add(b); g.userData.body = b; return g;
   }
@@ -530,10 +530,12 @@ setTimeout(function () {                    // a moment later, so the loading sc
   // every move this player makes goes through here: straight into the match, or booked with the other browser
   const order = c => online ? Net.order(game, c) : S.command(game, ME, c);
   let hero = 'croaks', heroes = [], teams = null;                              // my hero; online: both players' by seat
+  // the costumes in this match, by seat; `worn` is what I would wear now
+  let skins = ['', '']; const dressed = (s, type) => skins[s] && S.HEROES[type] ? type + '@' + skins[s] : type, worn = type => { const k = Unlocks.skin(type); return k ? type + '@' + k : type; };
   const from = (D, k) => 'From level ' + (D.levels.findIndex(l => l.set && l.set[k]) + 2);
   const rivalHero = () => { const all = Object.keys(S.HEROES); return all[Math.floor(Math.random() * all.length)]; };   // the bot brings any hero
   function start(level) {
-    clearScene(); online = level === 'online'; if (!online) Net.leave(); ME = online ? Net.seat : level ? seat : 0; stalled = 0; $('wait').hidden = true; game = S.createGame(mapIndex, online ? heroes : seat === 1 && level ? [rivalHero(), hero] : [hero, rivalHero()], online ? teams : [team.slice(1), S.botTeam()]); for (const c of frogCards) { const n = game.sides[ME].team.indexOf(c.type); c.b.hidden = n < 0; c.b.style.order = n + 1; } showMap(game.map); playing = !!level; skill = online ? skill : level || skill; pointer = null; running = playing; clock = 0;
+    clearScene(); online = level === 'online'; if (!online) Net.leave(); ME = online ? Net.seat : level ? seat : 0; stalled = 0; $('wait').hidden = true; game = S.createGame(mapIndex, online ? heroes : seat === 1 && level ? [rivalHero(), hero] : [hero, rivalHero()], online ? teams : [team.slice(1), S.botTeam()]); skins = [0, 1].map(s => { const t = game.sides[s].hero.type; return !level ? '' : s === ME ? Unlocks.skin(t) : online ? Unlocks.clean(Net.rivalLook, t).skin : Unlocks.bot(t); }); for (const c of frogCards) { const n = game.sides[ME].team.indexOf(c.type); c.b.hidden = n < 0; c.b.style.order = n + 1; } showMap(game.map); playing = !!level; skill = online ? skill : level || skill; pointer = null; running = playing; clock = 0;
     eggs[0] = eggs[1] = S.START_LIVES;
     bots = [0, 1].map(s => online || playing && s === ME ? null : S.createBot(level || 'normal'));
     placing = selected = null;
@@ -543,7 +545,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   // both players slide in, then the match starts
   let introT = 0, lastPay = 0; const antAt = r => AntArt.look(Math.round(S.toughness(r)));   // the ants' armour in a round
   function versus() {
-    running = false; $('vs').hidden = false; $('vsMap').textContent = game.map.name; $('vsYou').src = heroPic(game.sides[ME].hero.type); $('vsFoe').src = heroPic(game.sides[1 - ME].hero.type, 'orange'); snd('start'); const foe = online ? Net.rival : skill === 'easy' ? 'Easy bot' : 'Normal bot'; $('vsBot').textContent = foe; $('foeName').textContent = $('endName').textContent = online ? foe : 'Bot'; $('youName').textContent = $('vsName').textContent = $('endMe').textContent = online ? myName : 'You'; $('signal').hidden = !online; draw(0, 0);
+    running = false; $('vs').hidden = false; $('vsMap').textContent = game.map.name; $('vsYou').src = heroPic(dressed(ME, game.sides[ME].hero.type)); $('vsFoe').src = heroPic(dressed(1 - ME, game.sides[1 - ME].hero.type), 'orange'); snd('start'); const foe = online ? Net.rival : skill === 'easy' ? 'Easy bot' : 'Normal bot'; $('vsBot').textContent = foe; $('foeName').textContent = $('endName').textContent = online ? foe : 'Bot'; $('youName').textContent = $('vsName').textContent = $('endMe').textContent = online ? myName : 'You'; $('signal').hidden = !online; draw(0, 0);
     clearTimeout(introT); introT = setTimeout(endVersus, 1900);
   }
   function endVersus() { if ($('vs').hidden) return; clearTimeout(introT); $('vs').hidden = true; running = true; last = performance.now(); if (document.hidden && !online) pause(true); else hint('Pick your hero or a frog, then place it on the left map', 5); }
@@ -714,7 +716,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     for (let s = 0; s < 2; s++) {
       const p = game.sides[s];
       for (const f of p.frogs) try {
-        const n = f.level ? HeroArt.look(f.level) : 0, a = actor(f.id, 'frog-' + f.type + (f.level ? n : f.tiers.join('')), () => frogModel(f.type, f.tiers, n)), k = 1, run = f.level && p.hero.run;
+        const n = f.level ? HeroArt.look(f.level) : 0, t = dressed(s, f.type), a = actor(f.id, 'frog-' + t + (f.level ? n : f.tiers.join('')), () => frogModel(t, f.tiers, n)), k = 1, run = f.level && p.hero.run;
         a.obj.position.set(wx(s, f.x), 0, wz(f.z)); a.obj.scale.setScalar(k); a.run = !!run;
         if (run && run.solo) { a.song = (a.song || 0) + dt; if (a.song > .16) { a.song = 0; finals.notes(wx(s, f.x), 1.1, wz(f.z), 1, 2); } }
         else if (run && run.mega) flyGiant(a, s, f, run, ahead);
@@ -756,7 +758,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
         const ant = isAnt(b.type), boss = isBoss(b.type), king = b.type === 'king', skin = king ? b.king || 0 : 0, flies = b.type === 'wasp', moth = king && S.KINGS[skin].does === 'dust', big = king ? 2.7 : boss ? 2.1 : 1, n = ant ? lookOf(b) : 0, was = actors.get(b.id), old = was ? was.look : n, a = actor(b.id, 'bug-' + b.type + n + (king ? 'k' + skin : ''), () => bugModel(b.type, n, true, skin)), v = b.turn > 0 ? -b.v : b.v; a.look = n; a.skin = skin;
         if (b.hex > 0 && !boss) { drawSnail(b, s, ahead); continue; } if (a.snail) { a.snail = 0; a.obj.visible = true; puffs(wx(s, b.x), wz(b.z), 4, .5, 0xe6d4ff, .5, .5); }
         const d = b.d + v * ahead, q = S.pathAt(game.map, d), to = S.pathAt(game.map, d + .15), x = wx(s, q[0]), z = wz(q[1]);
-        if (boss && !was) { snd('boss', s, x); if (s === ME && playing) { shake = Math.max(shake, .8); hint(king ? `Boss! ${S.KINGS[skin].name}: ${S.KINGS[skin].info}` : b.sent ? `${$('foeName').textContent} sent a Beetle!` : 'A Beetle! Set some frogs to Strong', 3.5); } }
+        if (boss && !was) { snd('boss', s, x); if (s === ME && playing) { shake = Math.max(shake, .8); hint(king ? `${b.sent ? $('foeName').textContent + ' sent a boss' : 'Boss'}! ${S.KINGS[skin].name}: ${S.KINGS[skin].info}` : b.sent ? `${$('foeName').textContent} sent a Beetle!` : 'A Beetle! Set some frogs to Strong', 3.5); } }
         if (king && !was) { light(s, BossArt.KINGS[skin][2], .22, .8); for (const [r, l] of [[3.2, .55], [2.2, .45], [1.3, .35]]) ring(x, z, r, BossArt.KINGS[skin][2], l); cracks(x, z, 2.2, BossArt.KINGS[skin][1]); puffs(x, z, 12, 1.8, 0xf3ead2, .2, .5); }
         if (flies && !was && seen - (buzzed[s] || 0) > 1.6) { buzzed[s] = seen; snd('buzz', s, x); }
         if (flies && n > old && b.d > .3) { snd('angry', s, x); burst(x, 1.3, z, .75, .18, [0xd8101c, 0xffb02e, 0xffffff]); for (let i = 0; i < 4 && !calm && fx.length < 150; i++) puffs(x, z, 1, .5, 0xffffff, 1.3, .5); }
@@ -1045,7 +1047,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     } else if (ev.e === 'drop') { const a = actors.get(ev.id); if (a) a.up = 1; snd('ability', ev.s, x); abilityShow(ev, x, z);
     } else if (ev.e === 'hit') { const a = actors.get(ev.id); if (a && !(a.hit > 0)) { a.hit = 1; if (!calm && fx.length < 80) film(a.obj.position.x + Math.random() * .3 - .15, .75, a.obj.position.z + Math.random() * .3 - .15, .95, .13, 2, 'h', PopArt.spark); } }   // fast licks don't freeze it in the flinch
     else if (ev.e === 'bounce') { snd('tink', ev.s, x); if (fx.length < 60) burst(x, .8, z, .5, .1, [0xffffff, 0xffd84a]); }
-    else if (ev.e === 'place') { const f = game.sides[ev.s].frogs.find(f => f.id === ev.id); if (!f) return; const n = f.level ? HeroArt.look(f.level) : 0, a = actors.get(ev.id) || actor(ev.id, 'frog-' + f.type + (f.level ? n : PLAIN.join('')), () => frogModel(f.type, PLAIN, n)); a.born = 1; if (f.level) { snd('hero', ev.s, x); beam(x, z, 0xffd84a, 3); sparkles(x, z, 14); if (ev.s === ME) hint(S.HEROES[f.type].name + ' is here! He levels up by himself', 3); } snd('place', ev.s, x); fx.push({ obj: new T.Object3D(), t: 0, life: .15, run: () => {}, end: () => { const k = S.sizeOf(f.type) / S.FROG_R; puffs(x, z, 9, .95 * k, 0xf3ead2, .1); ring(x, z, 1.15 * k, 0xffffff, .3); if (onWater(f.x, f.z)) { wet(x, z, 12, 1.5 * k); ring(x, z, 1.7 * k, 0xbfeaff, .5); } } }); }
+    else if (ev.e === 'place') { const f = game.sides[ev.s].frogs.find(f => f.id === ev.id); if (!f) return; const n = f.level ? HeroArt.look(f.level) : 0, t = dressed(ev.s, f.type), a = actors.get(ev.id) || actor(ev.id, 'frog-' + t + (f.level ? n : PLAIN.join('')), () => frogModel(t, PLAIN, n)); a.born = 1; if (f.level) { snd('hero', ev.s, x); beam(x, z, 0xffd84a, 3); sparkles(x, z, 14); if (ev.s === ME) hint(S.HEROES[f.type].name + ' is here! He levels up by himself', 3); } snd('place', ev.s, x); fx.push({ obj: new T.Object3D(), t: 0, life: .15, run: () => {}, end: () => { const k = S.sizeOf(f.type) / S.FROG_R; puffs(x, z, 9, .95 * k, 0xf3ead2, .1); ring(x, z, 1.15 * k, 0xffffff, .3); if (onWater(f.x, f.z)) { wet(x, z, 12, 1.5 * k); ring(x, z, 1.7 * k, 0xbfeaff, .5); } } }); }
     else if (ev.e === 'upgrade') { const a = actors.get(ev.id); if (a) a.up = 1; { const f = game.sides[ev.s].frogs.find(q => q.id === ev.id), lv = f ? Math.max(...f.tiers) : 1, c = f ? [0xff8a4a, 0xffd24a, 0x5fe8ff][FrogArt.lead(f.tiers)] : 0xffe768; snd('upgrade', ev.s, x, lv / 5); beam(x, z, c, 1.6 + lv * .5); ring(x, z, 1.1 + lv * .25, c, .45); if (lv > 3) { ring(x, z, 3, 0xffffff, .6); if (ev.s === ME) shake = .8; } sparkles(x, z, 10 + lv * 3); burst(x, .7, z, 1.15, .16, [0xffffff]); if (lv === 5 && f) { const i = FrogArt.lead(f.tiers), c5 = CIRCLE[i]; showcase(ev.s, c5, true); beam(x, z, c5, 7); waves(x, z, [[2.6, 0xffffff, .5], [4, c5, .7], [5.5, 0xffffff, .85]]); shower(ev.s, 34, glint(c5), .5, true); snd('ability', ev.s, x); } } }
     else if (ev.e === 'level') {
       const a = actors.get(ev.id), f = S.heroOf(game.sides[ev.s]), mine = ev.s === ME && playing; if (!f) return; if (a) a.up = 1; const D = S.HEROES[f.type], big = D.abilities.find(q => q.level === ev.n), top = big || ev.n === S.TOP_LEVEL;
@@ -1098,21 +1100,30 @@ setTimeout(function () {                    // a moment later, so the loading sc
     }
     else if (ev.e === 'boom') ring(x, z, ev.r, 0x6b4423, .3);
     else if (ev.e === 'leak') { snd('leak', ev.s, wx(ev.s, game.map.nest[0])); const n = nests[spot(ev.s)]; if (n) n.t = 1; if (ev.s === ME) shake = 1; { const nx = wx(ev.s, game.map.nest[0]), nz = wz(game.map.nest[1]), q = actors.get(ev.id), from = q && q.obj.position.clone(); leave(ev.id, .35, (k, o) => { o.position.set(from.x + (nx - from.x) * k, Math.sin(k * Math.PI) * .9, from.z + (nz - from.z) * k); o.scale.setScalar(1.01 - k * .8); }); } ring(wx(ev.s, game.map.nest[0]), wz(game.map.nest[1]), 2, 0xff4b3a, .45); lost(ev.s); const el = $('lives' + spot(ev.s)).parentNode; el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt'); if (ev.s === ME && playing) { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
-    else if (ev.e === 'round' && playing) { if (selected && chosen() && chosen().level && !booked) buildPanel(); Sound.heat(ev.n / 70); if (ev.n % S.KING_EVERY === S.KING_EVERY - 4) warmKing(ev.n + 4); snd('round', undefined, 0, ev.n === S.ROUNDS || antAt(ev.n) > antAt(ev.n - 1) ? 1 : 0); const d = S.SENDS.find(q => q.round === ev.n && ev.n > 1), b = $('badge'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); if (ev.n === S.ROUNDS) hint('Last round! Most eggs left wins', 4); else if (ev.n === 1) hint(`Survive ${S.ROUNDS} rounds, or outlast the other side`, 3.5); else if (NEWS[ev.n]) hint(NEWS[ev.n], 4.5); else if (d) hint(d.name + ' unlocked: you can send them now', 3); else if (antAt(ev.n) > antAt(ev.n - 1)) hint(AntArt.LOOKS[antAt(ev.n)].name + '! Hit them to break their armour off', 3); }
+    else if (ev.e === 'round' && playing) { if (selected && chosen() && chosen().level && !booked) buildPanel(); Sound.heat(ev.n / 70); if (ev.n % S.KING_EVERY === S.KING_EVERY - 4) warmKing(ev.n + 4); snd('round', undefined, 0, ev.n === S.ROUNDS || antAt(ev.n) > antAt(ev.n - 1) ? 1 : 0); const d = S.SENDS.find(q => q.round === ev.n && ev.n > 1), b = $('badge'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); if (ev.n === S.ROUNDS) hint('Last round! Most eggs left wins', 4); else if (ev.n === 1) hint(`Survive ${S.ROUNDS} rounds, or outlast the other side`, 3.5); else if (NEWS[ev.n]) hint(NEWS[ev.n], 4.5); else if (d) hint(d.id === 'king' ? 'You can send a boss now! Save up for it' : d.name + ' unlocked: you can send them now', 3); else if (antAt(ev.n) > antAt(ev.n - 1)) hint(AntArt.LOOKS[antAt(ev.n)].name + '! Hit them to break their armour off', 3); }
+    else if (ev.e === 'warn' && playing) { warmKing(0, ev.king); if (ev.s === ME) { snd('warn'); warn(ev.king); } else { snd('send'); hint(`Your boss is on its way to ${$('foeName').textContent}`, 2.6); } }
     else if (ev.e === 'sudden' && playing) hint('Sudden death! No more income, and the first leak loses', 5);
     else if (ev.e === 'end') finish();
   }
-  let warmed = -1; const warmKing = r => { const k = S.kingAt(r); if (k === warmed) return; warmed = k; const jobs = [false, true].flatMap(w => Array.from({ length: AntArt.FRAMES }, (_, f) => () => kingStep(w, f, k))), go = () => { const j = jobs.shift(); if (!j) return; j(); setTimeout(go, 260); }; setTimeout(go, 800); };
+  let warmed = -1; const warmKing = (r, which) => { const k = which === undefined ? S.kingAt(r) : which; if (k === warmed) return; warmed = k; const jobs = [false, true].flatMap(w => Array.from({ length: AntArt.FRAMES }, (_, f) => () => kingStep(w, f, k))), go = () => { const j = jobs.shift(); if (!j) return; j(); setTimeout(go, 260); }; setTimeout(go, which === undefined ? 800 : 0); };
+  // a boss from the other player: a small sign at the top of my map, with the time until it is here
+  const warn = k => { $('warnPic').src = UpgradeArt.king(k); text($('warnName'), S.KINGS[k].name); const el = $('warn'); $('hint').classList.remove('on'); el.hidden = true; void el.offsetWidth; el.hidden = false; };
   const NEWS = { [S.WASP_FROM - 2]: 'Wasps soon! They fly fast, and soap cannot slow them', [S.WASP_FROM]: 'Wasps! Finish them off: a hurt one gets angry and even faster', [S.CAMO_FROM - 2]: 'Camo ants soon! Only frogs with an eye upgrade or Slippery soap can aim at them', [S.ARMOUR_FROM - 2]: 'Armoured ants soon! A Forked tongue or Slippery soap breaks them, and poison soaks through', [S.CAMO_FROM]: 'Camo ants!', [S.ARMOUR_FROM]: 'Armoured ants!', [S.KING_EVERY - 2]: 'A boss soon! One comes every 10 rounds: slow, but very tough', [S.BOSS_FROM - 2]: 'A Beetle soon! Slow but very tough: tap a frog and set it to Strong', [S.BOTH_FROM]: 'Armoured camo ants! One frog has to see camo and break armour' };
   const best = side => side.frogs.filter(f => f.type === 'tongue').map(f => f.tiers).sort((a, b) => Math.max(...b) - Math.max(...a))[0] || PLAIN;   // the winner poses as their best frog
+  /* What this win unlocked, or how far the next thing is. */
+  const prizePic = q => q.kind === 'skin' ? `<img alt="" src="${HeroArt.portrait(q.hero + '@' + q.id, 1)}">` : q.kind === 'say' && q.pic ? q.pic() : `<svg><use href="#i-crown"/></svg>`;
+  function prize(won) {
+    const got = won ? Unlocks.win() : [], next = Unlocks.next(), n = next ? next.wins - Unlocks.wins : 0, el = $('prize'); el.className = got.length ? 'got' : ''; el.hidden = !got.length && !next;
+    el.innerHTML = got.length ? got.map(q => `${prizePic(q)}<span>Unlocked: <b>${q.name}</b></span>`).join('') : next ? `${prizePic(next)}<span>${n} more win${n > 1 ? 's' : ''} for <b>${next.name}</b></span>` : ''; if (got.length) snd('hero');
+  }
   const readyMark = (i, on) => $('stand' + i).classList.toggle('set', on);
   function finish(how, rival) {
     if (!playing) { start(null); return; }
     running = false; stopPlacing(); select(null); $('paused').hidden = true; Sound.music(null); snd(game.winner === ME ? 'win' : 'lose');
     const m = Math.floor(game.t / 60), s = String(Math.floor(game.t % 60)).padStart(2, '0');
     $('end').className = 'screen ' + (game.winner === ME ? 'won' : game.winner === -1 ? 'drawn' : 'lost'); const won = game.winner === ME; $('endYou').src = UpgradeArt.portrait(won ? best(game.sides[ME]) : PLAIN); $('endFoe').src = $('face1').src; $('stand0').className = won ? 'best' : ''; $('stand1').className = game.winner === 1 - ME ? 'best' : '';
-    $('confetti').innerHTML = game.winner === ME ? Array.from({ length: 60 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#ffd84a', '#69c847', '#ff6d52', '#49b2e0', '#ffb3d1'][i % 5]};animation-delay:${Math.random() * 2.5}s;animation-duration:${2.2 + Math.random() * 2}s"></i>`).join('') : '';
-    if (online) Net.done(); $('again').disabled = false; $('againWord').textContent = 'Rematch';
+    { const c = $('confetti'), theirs = online && game.winner === 1 - ME && how !== 'lost'; c.innerHTML = ''; if (!calm && (won || theirs)) Unlocks.celebrate(c, theirs ? Unlocks.clean(Net.rivalLook, 'croaks').party : Unlocks.party, theirs); }
+    prize(won); if (online) Net.done(); $('again').disabled = false; $('againWord').textContent = 'Rematch';
     $('result').textContent = how === 'lost' ? 'Match over' : game.winner === ME ? 'You win' : game.winner === -1 ? 'Draw' : 'You lose';
     { const why = how === 'lost' ? 'Connection lost' : how === 'left' ? `${rival} left` : game.quit && online ? (game.winner === ME ? `${Net.rival} gave up` : 'You gave up') : game.sudden ? 'Sudden death' : '';
       const box = $('when'), lines = [why, game.map.name, `Round ${Math.min(game.round, S.ROUNDS)} of ${S.ROUNDS}`, `${m}:${s}`].filter(Boolean); box.replaceChildren(...lines.map((t, i) => { const p = document.createElement(why && !i ? 'b' : 'span'); p.textContent = t; return p; })); }
@@ -1140,7 +1151,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     $('badge').style.left = cx + 'px';
     const by = y + h - Math.max(28, H * .05), step = Math.max(46, H * .07); Object.assign($('pause').style, { left: cx + 'px', top: by + 'px' }); Object.assign($('chat').style, { left: cx + 'px', top: by - step + 'px' }); Object.assign($('chatMenu').style, { left: cx + 'px', bottom: H - by + step * 1.6 + 'px' });
     Object.assign($('abilities').style, { left: x + 12 + 'px', bottom: H - y - h + 12 + 'px' });
-    for (const i of [0, 1]) Object.assign($('say' + i).style, { left: x + w * (i ? .75 : .25) + 'px', top: y + 14 + 'px' });
+    for (const i of [0, 1]) Object.assign($('say' + i).style, { left: x + w * (i ? .75 : .25) + 'px', top: y + 14 + 'px' }); Object.assign($('warn').style, { left: x + w * .25 + 'px', top: y + 10 + 'px' });
     const css = document.documentElement.style; css.setProperty('--top', top + 'px'); css.setProperty('--side', side + 'px'); css.setProperty('--u', Math.min(side / 14, (H - top) / 82) + 'px');
     // cash and income sit either side of the badge, so your bar takes exactly the room left of them
     const you = document.querySelector('.you'), mid = document.querySelector('.mid').offsetWidth; if (mid) you.style.flex = `0 0 ${cx - mid / 2 - you.offsetLeft - W * .01}px`;
@@ -1168,7 +1179,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
   const comeback = () => { let n = 1; while (n < S.TOP_LEVEL && game.sides[ME].hero.got >= S.HERO_NEEDS[n]) n++; return n; };
   const enough = type => `Only ${S.defOf(type).limit} farms each`;
   function beginPlacing(type) {
-    select(null); snd('pick'); placing = type; ghost.clear(); ghost.add(frogModel(type, PLAIN, type === game.sides[ME].hero.type ? HeroArt.look(comeback()) : 0)); ghost.visible = range.visible = false; ghostActor = { kick: 0 }; pointer = null; updateHud();
+    select(null); snd('pick'); placing = type; ghost.clear(); ghost.add(frogModel(dressed(ME, type), PLAIN, type === game.sides[ME].hero.type ? HeroArt.look(comeback()) : 0)); ghost.visible = range.visible = false; ghostActor = { kick: 0 }; pointer = null; updateHud();
   }
   function stopPlacing() { placing = null; ghost.visible = false; range.visible = false; if (playing) updateHud(); }
   function moveGhost(e) {
@@ -1286,7 +1297,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     const D = S.HEROES[f.type], me = game.sides[ME], st = f.st, n = HeroArt.look(f.level), top = f.level >= S.TOP_LEVEL, from = S.HERO_NEEDS[f.level - 1], need = top ? 1 : S.HERO_NEEDS[f.level] - from, xp = top ? 1 : S.heroXp(me, f) - from, cost = S.levelCost(me, f);
     el.classList.toggle('fresh', fresh === f.id); fresh = 0;
     const tab = (q, i) => { const open = f.level >= q.level; return `<div class="tab ${open ? 'open' : ''}"><button ${open ? `data-a="ability" data-n="${i}" data-wait="${q.at(f.level).wait}"` : 'disabled'} aria-label="${q.name}${open ? '' : ', opens at level ' + q.level}"><img alt="" src="${HeroArt.emblem(f.type, q.id)}"><span>${open ? '' : LOCK + 'Lv ' + q.level}</span></button>${iButton('a', f.type, i, q.name)}</div>`; };
-    el.innerHTML = nameBar(f, D) + cardBox(f, HeroArt.whole(f.type, n), iButton('h', f.type, 0, D.name)) +
+    el.innerHTML = nameBar(f, D) + cardBox(f, HeroArt.whole(dressed(ME, f.type), n), iButton('h', f.type, 0, D.name)) +
       `<div class="h-box lvl"><div class="xp" role="img" aria-label="${top ? 'Highest level' : `${xp} of ${need} XP`}"><i style="width:${xp / need * 100}%"></i><span class="lv">Level <b>${f.level}</b></span></div><p>${f.level === 1 ? D.info : D.levels[f.level - 2].info}</p></div>` +
       (top ? '<div class="h-box last"><svg class="crowned"><use href="#i-crown"/></svg><p>Highest level</p></div>' : `<div class="h-box next-lv"><b>Level ${f.level + 1}</b><button class="btn green" data-a="level" data-cost="${cost}" aria-label="Buy level ${f.level + 1}"><small>Level up</small><span class="cost">${COIN}${cost.toLocaleString('en')}</span></button><p>${D.levels[f.level - 1].info}</p></div>`) +
       worthBar(f) + `<div class="tabs">${D.abilities.map(tab).join('')}${f.type === 'robo' ? S.FORMS.map((F, i) => { const open = f.level >= F.level; return `<div class="tab form ${open ? 'open' : ''} ${f.form === i ? 'on' : ''}"><button ${open ? `data-a="form" data-n="${i}"` : 'disabled'} aria-pressed="${f.form === i}" aria-label="${F.name} form${open ? '' : ', opens at level ' + F.level}"><img alt="" src="${RobotArt.form(i)}"><span>${open ? '' : LOCK + 'Lv ' + F.level}</span></button>${iButton('f', f.type, i, F.name)}</div>`; }).join('') : ''}</div>`;
@@ -1377,13 +1388,13 @@ setTimeout(function () {                    // a moment later, so the loading sc
   })();
   const heroPic = (type, team) => HeroArt.whole(type, 1, team && 'bot'), turned = (m, a) => { const g = new T.Group(); m.rotation.y = a; g.add(m); return g; };
   const pics = {}; for (const t in S.FROGS) pics[t] = UpgradeArt.wholeOf(t); const bugPic = (t, turn, px, n) => { const m = bugModel(t, n), g = new T.Group(); m.rotation.y = turn; g.add(m); const q = picture(g, px); m.rotation.y = 0; return q; }; for (const t of S.ENABLED.bugs) pics[t] = bugPic(t, .6);
-  const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod, one) => t === 'wasp' ? UpgradeArt[one ? 'oneBug' : 'bug'](WaspArt.FIRST) : isBoss(t) ? UpgradeArt.oneBug(BeetleArt.FIRST) : isAnt(t) ? UpgradeArt[one ? 'oneBug' : 'bug'](mod ? AntArt.look(0, mod) : n) : pics[t];
+  const antPics = [], antPic = n => antPics[n] || (antPics[n] = bugPic('red', .6, 224, n)), typePic = (t, n, mod, one) => t === 'wasp' ? UpgradeArt[one ? 'oneBug' : 'bug'](WaspArt.FIRST) : t === 'king' ? UpgradeArt.king(S.kingAt(Math.max(1, game ? game.round : 1))) : isBoss(t) ? UpgradeArt.oneBug(BeetleArt.FIRST) : isAnt(t) ? UpgradeArt[one ? 'oneBug' : 'bug'](mod ? AntArt.look(0, mod) : n) : pics[t];
   const frogPic = (type, tiers) => type !== 'tongue' ? pics[type] : UpgradeArt.whole(tiers);
   // draw the ants and the upgrade pictures one at a time while nothing else is going on, so nothing stutters later
   const idle = window.requestIdleCallback || (f => setTimeout(f, 60)), todo = [() => heroPic(hero), () => heroPic(hero, 'orange'), () => frogModel(hero), () => frogModel('farmer'), () => frogModel('bubble'), () => BubbleArt.texture('plain'), () => frogModel('dart'), () => frogModel('chopper'), () => frogModel('jet'), () => frogModel('ninja'), () => frogModel('wizard'), () => frogModel('drum'), ...finals.warm, () => DartArt.cloud('acid'), () => model('lily', () => { const o = FarmArt.lily(); o.userData.edge = .045; return o; })].concat(AntArt.LOOKS.map((_, i) => () => { antPic(i); i < BeetleArt.FIRST ? UpgradeArt.bug(i) : UpgradeArt.oneBug(i); }).concat([1, 2, 3, 4, 5].flatMap(t => [0, 1, 2].map(p => () => UpgradeArt.scene(p, t)))), () => heroModel(hero, 1));
   let warming = false; const warm = () => { warming = todo.length > 0; if (warming) { todo.shift()(); idle(warm); } }; idle(warm); warming = true;
   // a chosen frog's next looks are sculpted before they are bought, so buying never makes the game jump
-  const ahead = new Set(); function ready(f) { if (f.level) { const n = HeroArt.look(f.level) + 1; if (n < 4 && !ahead.has(f.type + n)) { ahead.add(f.type + n); todo.unshift(() => heroModel(f.type, n)); } } else f.tiers.forEach((t, i) => { const q = f.tiers.slice(), k = f.type + q.map((n, p) => p === i ? n + 1 : n).join(''); if (ahead.has(k) || !S.upgradeOn(game, ME, f, i).next) return; ahead.add(k); q[i]++; todo.unshift(() => frogModel(f.type, q), () => UpgradeArt.wholeOf(f.type, q), () => UpgradeArt.emblem(i, q[i], f.type)); }); if (!warming) { warming = true; idle(warm); } }
+  const ahead = new Set(); function ready(f) { if (f.level) { const n = HeroArt.look(f.level) + 1, t = dressed(ME, f.type); if (n < 4 && !ahead.has(t + n)) { ahead.add(t + n); todo.unshift(() => heroModel(t, n)); } } else f.tiers.forEach((t, i) => { const q = f.tiers.slice(), k = f.type + q.map((n, p) => p === i ? n + 1 : n).join(''); if (ahead.has(k) || !S.upgradeOn(game, ME, f, i).next) return; ahead.add(k); q[i]++; todo.unshift(() => frogModel(f.type, q), () => UpgradeArt.wholeOf(f.type, q), () => UpgradeArt.emblem(i, q[i], f.type)); }); if (!warming) { warming = true; idle(warm); } }
   function card(parent, img, html, title) { const b = document.createElement('button'); b.className = 'card'; b.setAttribute('aria-label', title); b.innerHTML = (img ? `<img alt="" src="${img}">` : '') + `<span class="num">${html}</span>`; $(parent).append(b); return b; }
   $('face0').src = UpgradeArt.portrait(PLAIN); $('face1').src = UpgradeArt.portrait(PLAIN, 'bot'); $('skillEasy').src = UpgradeArt.portrait(PLAIN);
   // the two teams on the title screen
@@ -1403,7 +1414,7 @@ setTimeout(function () {                    // a moment later, so the loading sc
     b.addEventListener('click', e => { if (e.detail === 0) pick(); });
     tip(b, 'Your hero', ['One each match. He levels up by himself every round.', 'Key H']); let key = '';
     return { b, pick, show(me) {
-      const f = S.heroOf(me), D = S.HEROES[me.hero.type], n = HeroArt.look(f ? f.level : comeback()), k = me.hero.type + n + !!f; if (k !== key) { key = k; b.querySelector('img').src = HeroArt.whole(me.hero.type, n); b.classList.toggle('out', !!f); b.setAttribute('aria-label', f ? `${D.name}: open his menu (key H)` : `${D.name}, $${D.cost} (key H)`); }
+      const f = S.heroOf(me), D = S.HEROES[me.hero.type], n = HeroArt.look(f ? f.level : comeback()), k = dressed(ME, me.hero.type) + n + !!f; if (k !== key) { key = k; b.querySelector('img').src = HeroArt.whole(dressed(ME, me.hero.type), n); b.classList.toggle('out', !!f); b.setAttribute('aria-label', f ? `${D.name}: open his menu (key H)` : `${D.name}, $${D.cost} (key H)`); }
       if (f) { const from = S.HERO_NEEDS[f.level - 1]; text(b.querySelector('.lvb b'), f.level >= S.TOP_LEVEL ? 'Max' : 'Lv ' + f.level); b.querySelector('.lvb u i').style.width = (f.level >= S.TOP_LEVEL ? 100 : (S.heroXp(me, f) - from) / (S.HERO_NEEDS[f.level] - from) * 100) + '%'; } else text(b.querySelector('.cost i'), String(D.cost));
       b.style.setProperty('--have', Math.min(100, me.cash / D.cost * 100) + '%'); b.classList.toggle('off', !f && me.cash < D.cost); b.classList.toggle('on', placing === me.hero.type || !!f && selected === f.id);
     } };
@@ -1423,13 +1434,14 @@ setTimeout(function () {                    // a moment later, so the loading sc
     return { b, id, n: b.querySelector('.num span'), dots: b.querySelectorAll('.num i') };
   });
   const sendCards = S.SENDS.map(d => {
-    const b = card('sends', typePic(d.type, 0, d.mod), `<span class="many">x${d.count}</span><span class="up"><svg><use href="#i-more"/></svg><i></i></span><span class="cost"><svg><use href="#i-coin"/></svg><i></i></span>`, `Send ${d.count} ${d.name.toLowerCase()}${d.income ? ' and raise your income' : ''}`);
+    const b = card('sends', typePic(d.type, 0, d.mod), `<span class="many">x${d.count}</span><span class="up"><svg><use href="#i-more"/></svg><i></i></span><span class="cost"><svg><use href="#i-coin"/></svg><i></i></span>`, d.id === 'king' ? 'Send a boss' : `Send ${d.count} ${d.name.toLowerCase()}${d.income ? ' and raise your income' : ''}`);
     b.addEventListener('click', () => {
       if (!live()) return; const me = game.sides[ME];
       if (order({ do: 'send', id: d.id })) { snd('send'); updateHud(); }
+      else if (d.id === 'king' && game.round >= d.round && me.bossW > 0) hint(`Next boss in ${Math.ceil(me.bossW)} seconds`, 1.5);
       else hint(game.round < d.round ? `${d.name} unlock in round ${d.round}` : me.sends.length >= S.MAX_QUEUE ? 'Send queue is full' : 'Not enough cash', 1.5);
     });
-    tip(b, `${d.name} x${d.count}`, [!d.income ? 'Slow, very tough, and eats ' + S.BUGS[d.type].leak + ' eggs. Shrugs off bubbles, sleep and shoves' : d.type === 'wasp' ? 'Fast, and nothing slows them down. Hurt ones get angry and faster. 2 eggs each' : d.mod & S.CAMO ? 'Only frogs that see camo can aim at them' : d.mod & S.ARMOUR ? 'Licks bounce off unless a frog breaks armour' : 'Sends bugs to the other player', d.income ? 'Raises your income for good.' : 'Does not raise your income: send it to finish someone off', d.round > 1 ? `From round ${d.round}` : 'They get tougher and dearer each round']);
+    tip(b, d.id === 'king' ? 'Boss' : `${d.name} x${d.count}`, d.id === 'king' ? ['One huge bug with its own trick, straight to the other player. It eats 25 eggs', `They get a ${S.BOSS_WARN} second warning. One every ${S.BOSS_WAIT} seconds`, `From round ${d.round}, and dearer each round`] : [!d.income ? 'Slow, very tough, and eats ' + S.BUGS[d.type].leak + ' eggs. Shrugs off bubbles, sleep and shoves' : d.type === 'wasp' ? 'Fast, and nothing slows them down. Hurt ones get angry and faster. 2 eggs each' : d.mod & S.CAMO ? 'Only frogs that see camo can aim at them' : d.mod & S.ARMOUR ? 'Licks bounce off unless a frog breaks armour' : 'Sends bugs to the other player', d.income ? 'Raises your income for good.' : 'Does not raise your income: send it to finish someone off', d.round > 1 ? `From round ${d.round}` : 'They get tougher and dearer each round']);
     return { b, d, note: b.querySelector('.up i'), price: b.querySelector('.cost i') };
   });
   // empty places for bugs still to come
@@ -1438,17 +1450,18 @@ setTimeout(function () {                    // a moment later, so the loading sc
   const text = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   function updateHud() {
     if (!game || !playing) return; const me = game.sides[ME];
+    { const left = game.sides[1 - ME].boss; if (left > 0) { text($('warnLeft'), String(Math.ceil(left))); $('warnBar').style.width = left / S.BOSS_WARN * 100 + '%'; } else if (!$('warn').hidden) $('warn').hidden = true; }
     for (const s of [0, 1]) { const n = game.sides[s].lives; text($('lives' + spot(s)), String(n)); $('bar' + spot(s)).style.clipPath = `inset(0 ${100 - n / S.START_LIVES * 100}% 0 0)`; }
     text($('roundWord'), game.sudden ? 'Sudden' : game.round >= S.ROUNDS ? 'Last round' : game.round ? 'Round' : 'Starts in'); text($('round'), game.sudden ? 'Death' : String(game.round || Math.ceil(game.roundT))); text($('roundOf'), game.sudden ? 'First leak loses' : game.round ? 'of ' + S.ROUNDS : 'seconds'); $('badge').classList.toggle('last', game.round >= S.ROUNDS);
     cashShown = Math.abs(me.cash - cashShown) < 3 ? me.cash : cashShown + (me.cash - cashShown) * .55; text($('cash'), Math.floor(cashShown).toLocaleString('en')); text($('income'), me.income.toLocaleString('en'));
     $('ring').style.background = `conic-gradient(var(--up) ${(1 - game.payT / S.PAY_EVERY) * 360}deg, #0008 0)`;
     for (const c of boostCards) { const on = me[c.id + 'T'] > 0, rest = !on && me[c.id + 's'] ? me[c.id + 'W'] : 0; text(c.n, on || rest ? Math.ceil(on ? me[c.id + 'T'] : rest) + 's' : ''); c.b.style.setProperty('--left', me[c.id + 'T'] / S.BOOST_TIME); c.dots.forEach((d, i) => d.classList.toggle('used', i >= me[c.id + 's'])); c.b.classList.toggle('live', on); c.b.classList.toggle('off', !on && (rest > 0 || !me[c.id + 's'])); }
-    const strong = antAt(Math.max(1, game.round)), key = strong + me.sends.map(q => q.type + q.mod).join(); if (key !== queueKey) { queueKey = key; $('queue').innerHTML = '<svg><use href="#i-swords"/></svg>' + Array.from({ length: S.MAX_QUEUE }, (_, i) => `<span>${me.sends[i] ? `<img alt="" src="${typePic(me.sends[i].type, strong, me.sends[i].mod, true)}"><b></b>` : ''}</span>`).join(''); for (const c of sendCards) c.b.querySelector('img').src = typePic(c.d.type, strong, c.d.mod); }
+    const strong = antAt(Math.max(1, game.round)), key = strong + '-' + S.kingAt(Math.max(1, game.round)) + me.sends.map(q => q.type + q.mod).join(); if (key !== queueKey) { queueKey = key; $('queue').innerHTML = '<svg><use href="#i-swords"/></svg>' + Array.from({ length: S.MAX_QUEUE }, (_, i) => `<span>${me.sends[i] ? `<img alt="" src="${typePic(me.sends[i].type, strong, me.sends[i].mod, true)}"><b></b>` : ''}</span>`).join(''); for (const c of sendCards) c.b.querySelector('img').src = typePic(c.d.type, strong, c.d.mod); }
     { const b = $('queue').querySelector('b'); if (b) text(b, String(me.sends[0].left)); }   // how many of the first group are still to go
     const saving = (b, cost) => b.style.setProperty('--have', Math.min(100, me.cash / cost * 100) + '%');
     heroCard.show(me);
     for (const c of frogCards) { saving(c.b, c.cost); c.b.classList.toggle('off', me.cash < c.cost || S.full(me, c.type)); c.b.classList.toggle('on', placing === c.type); }
-    for (const c of sendCards) { const locked = game.round < c.d.round, now = S.sendPrice(c.d, Math.max(1, game.round)); text(c.price, now.cost < 1e4 ? short(now.cost) : Math.round(now.cost / 1e3) + 'K'); saving(c.b, now.cost); c.b.classList.toggle('off', locked || me.cash < now.cost || me.sends.length >= S.MAX_QUEUE); c.b.classList.toggle('locked', locked); c.b.classList.toggle('noup', !locked && !now.income); text(c.note, locked ? 'R' + c.d.round : String(now.income)); }
+    for (const c of sendCards) { const locked = game.round < c.d.round, king = c.d.id === 'king', rest = king && me.bossW > 0, now = S.sendPrice(c.d, Math.max(1, game.round)); text(c.price, now.cost < 1e4 ? short(now.cost) : Math.round(now.cost / 1e3) + 'K'); saving(c.b, now.cost); c.b.classList.toggle('off', locked || me.cash < now.cost || (king ? rest : me.sends.length >= S.MAX_QUEUE)); if (king) { const e = c.b.querySelector('.many'); text(e, rest ? Math.ceil(me.bossW) + 's' : ''); c.b.classList.toggle('ready', !locked && !rest && me.cash >= now.cost); } c.b.classList.toggle('locked', locked); c.b.classList.toggle('noup', !locked && !now.income); text(c.note, locked ? 'R' + c.d.round : String(now.income)); }
     const f = chosen(); if (f) { text($('pops'), (f.st.grows ? f.earned : f.pops).toLocaleString('en')); if (f.st.bank && $('bank')) { text($('bank'), '$' + f.bank.toLocaleString('en')); $('bank').parentNode.classList.toggle('off', !f.bank); } for (const b of $('frogPanel').querySelectorAll('[data-cost]')) { b.classList.toggle('off', me.cash < +b.dataset.cost); b.style.setProperty('--have', Math.min(100, me.cash / b.dataset.cost * 100) + '%'); } }
     if (online) { const bars = stalled > .7 || Net.lag > 400 ? 1 : Net.lag > 180 ? 2 : 3, q = $('signal'); if (q.className !== 'n' + bars) { q.className = 'n' + bars; q.setAttribute('aria-label', ['Weak', 'Fair', 'Good'][bars - 1] + ' connection'); } }
     updateAbilities();
@@ -1477,11 +1490,11 @@ setTimeout(function () {                    // a moment later, so the loading sc
   for (const b of switches) b.onclick = () => { Sound.toggle(b.dataset.snd); showSwitches(); };
   addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#frogs,#sends,#boosts,#abilities') && !(b.dataset.a && b.dataset.a !== 'close' && b.dataset.a !== 'aim')) Sound.play('click'); });
   // quick messages between the players
-  const SAY = ['Good luck!', 'Nice!', 'Oops!', 'Ha ha!'], sayT = [0, 0];
-  function say(side, i) { const el = $('say' + side); text(el, SAY[i]); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(sayT[side]); sayT[side] = setTimeout(() => el.classList.remove('on'), 2400); }
-  const chatOpen = on => { $('chatMenu').hidden = !on; $('chat').setAttribute('aria-expanded', on); };
+  const SAY = Unlocks.SAYS, sayT = [0, 0];
+  function say(side, i) { const el = $('say' + side); el.innerHTML = (SAY[i].pic ? SAY[i].pic() : '') + `<span>${SAY[i].text}</span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(sayT[side]); sayT[side] = setTimeout(() => el.classList.remove('on'), 2400); }
+  const chatOpen = on => { if (on) { [...$('chatMenu').children].forEach((b, i) => b.hidden = !Unlocks.has(SAY[i])); $('chatMenu').classList.toggle('two', Unlocks.has(SAY[4])); } $('chatMenu').hidden = !on; $('chat').setAttribute('aria-expanded', on); };
   $('chat').onclick = () => chatOpen($('chatMenu').hidden);
-  SAY.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.className = 'btn blue'; b.onclick = () => { chatOpen(false); if (!live()) return; say(0, i); if (online) { Net.say(i); return; } const now = game; setTimeout(() => { if (game === now && live()) say(1, i ? 1 + Math.floor(Math.random() * 3) : 0); }, 1300); }; $('chatMenu').append(b); });
+  SAY.forEach((t, i) => { const b = document.createElement('button'); b.innerHTML = (t.pic ? t.pic() : '') + `<span>${t.text}</span>`; b.className = 'btn blue'; b.onclick = () => { chatOpen(false); if (!live()) return; say(0, i); if (online) { Net.say(i); return; } const now = game; setTimeout(() => { if (game === now && live()) say(1, i ? 1 + Math.floor(Math.random() * 3) : 0); }, 1300); }; $('chatMenu').append(b); });
   addEventListener('pointerdown', e => { if (!e.target.closest('#chat,#chatMenu')) chatOpen(false); });
   $('restart').onclick = () => { select(null); start(skill); };
   $('again').onclick = () => { if (!online) { select(null); start(skill); return; } $('again').disabled = true; $('again').classList.remove('beat'); $('againWord').textContent = 'Waiting'; readyMark(0, true); Net.again(); };
@@ -1494,56 +1507,64 @@ setTimeout(function () {                    // a moment later, so the loading sc
      frogs), `after` what the big button does once the team is ready. Picking a frog that is already in the team swaps the two places. */
   let saved = null; try { saved = JSON.parse(localStorage.getItem('frogs-vs-bugs-team')); } catch (e) { /* private browsing, or not a list */ }
   const team = [hero, ...S.teamIn(saved || ['tongue', 'bubble', 'dart'])]; let slot = 0, after = null;
-  const teamPic = i => i ? UpgradeArt.wholeOf(team[i]) : HeroArt.whole(team[0], 1), teamName = i => S.defOf(team[i]).name;
+  const teamPic = i => i ? UpgradeArt.wholeOf(team[i]) : HeroArt.whole(worn(team[0]), 1), teamName = i => S.defOf(team[i]).name;
   function teamSheet() {
-    const id = team[slot], D = S.defOf(id); $('heroBig').src = slot ? frogBig(id) : heroPic(id); text($('heroName'), D.name); text($('heroInfo'), D.info); $('heroCost').innerHTML = COIN + D.cost;
+    const id = team[slot], D = S.defOf(id); $('heroBig').src = slot ? frogBig(id) : heroPic(worn(id)); text($('heroName'), D.name); text($('heroInfo'), D.info); $('heroCost').innerHTML = COIN + D.cost;
     $('heroAble').className = slot ? 'three' : ''; $('heroAble').innerHTML = slot ? D.paths.map((p, i) => `<div class="able open p${i}"><img alt="" src="${UpgradeArt.scene(i, 4, id)}"><div><b>${pathName(id, i)}</b>${iButton('p', id, i, pathName(id, i))}</div><em>${p.length} upgrades</em></div>`).join('')
       : D.abilities.map((q, i) => `<div class="able open"><img alt="" class="tile" src="${HeroArt.emblem(id, q.id)}"><div><b>${q.name}</b>${iButton('a', id, i, q.name)}</div><em>Level ${q.level}</em></div>`).join('');
     text($('teamRule'), slot ? `Place ${D.limit ? `up to ${D.limit}` : 'as many as you like'}, and take two of the three upgrade paths on each.` : 'One hero each match. He gains a level by himself as the rounds go by, up to 20.');
-    const choice = slot ? Object.keys(S.FROGS).map(k => [k, S.FROGS[k].name.replace(' Frog', ''), UpgradeArt.portraitOf(k)]) : Object.keys(S.HEROES).map(k => [k, S.HEROES[k].name, HeroArt.portrait(k, 1)]), soon = slot ? [] : HeroArt.next.slice(0, Math.max(1, 4 - choice.length)); $('heroRow').style.gridTemplateColumns = `repeat(${Math.max(4, choice.length + soon.length)},minmax(0,1fr))`; $('heroRow').classList.toggle('many', choice.length + soon.length > 5); $('heroRow').classList.toggle('five', choice.length + soon.length === 5);
+    const choice = slot ? Object.keys(S.FROGS).map(k => [k, S.FROGS[k].name.replace(' Frog', ''), UpgradeArt.portraitOf(k)]) : Object.keys(S.HEROES).map(k => [k, S.HEROES[k].name, HeroArt.portrait(worn(k), 1)]), soon = slot ? [] : HeroArt.next.slice(0, Math.max(1, 4 - choice.length)); $('heroRow').style.gridTemplateColumns = `repeat(${Math.max(4, choice.length + soon.length)},minmax(0,1fr))`; $('heroRow').classList.toggle('many', choice.length + soon.length > 5); $('heroRow').classList.toggle('five', choice.length + soon.length === 5);
     $('heroRow').setAttribute('aria-label', slot ? 'Frogs' : 'Heroes'); $('heroRow').innerHTML = choice.map(([k, name, pic]) => `<button role="radio" aria-checked="${k === id}" class="${team.includes(k) ? 'in' : ''}" data-pick="${k}"><img alt="" src="${pic}"><span>${name}</span></button>`).join('') + soon.map(q => `<div class="soon"><img alt="" src="${q.pic}"><span>${q.name}</span><em>Soon</em></div>`).join('');
     $('slots').innerHTML = [0, 1, 2, 3].map(i => team[i] ? `<button data-slot="${i}" class="${i ? '' : 'h'}" aria-pressed="${i === slot}" aria-label="${i ? 'Frog' : 'Hero'}: ${teamName(i)}"><img alt="" src="${teamPic(i)}"><small>${i ? 'Frog ' + i : 'Hero'}</small></button>` : `<div class="empty" title="More frogs are coming">${LOCK}<small>Frog ${i}</small></div>`).join('');
   }
   const frogBigs = {}, frogBig = k => frogBigs[k] || (frogBigs[k] = UpgradeArt.wholeOf(k));
   function openTeam(word, icon, then) { slot = 0; after = then; text($('takeWord'), word); $('takeIcon').setAttribute('href', '#i-' + icon); teamSheet(); $('heroes').hidden = false; }
-  function heroShown() { hero = team[0]; $('heroStand').src = heroPic(hero); $('lobHero').src = HeroArt.portrait(hero, 1); }
+  function heroShown() { hero = team[0]; $('heroStand').src = heroPic(worn(hero)); $('lobHero').src = HeroArt.portrait(worn(hero), 1); }
   $('slots').onclick = e => { const b = e.target.closest('[data-slot]'); if (b) { slot = +b.dataset.slot; teamSheet(); $('slots').querySelector(`[data-slot="${slot}"]`).focus({ preventScroll: true }); } };
   $('heroRow').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) { const was = team.indexOf(b.dataset.pick); if (was >= 0) team[was] = team[slot]; team[slot] = b.dataset.pick; teamSheet(); } };
   const keepTeam = () => { heroShown(); try { localStorage.setItem('frogs-vs-bugs-hero', hero); localStorage.setItem('frogs-vs-bugs-team', JSON.stringify(team.slice(1))); } catch (e) { /* full */ } $('heroes').hidden = true; };
   $('heroTake').onclick = () => { keepTeam(); if (after) after(); }; $('heroBack').onclick = keepTeam; heroShown();
   $('lobHeroPick').onclick = () => { if (!$('on-pick').hidden) openTeam('Done', 'swords', null); };
   // ---------- playing a friend: make a game and share its code, or type theirs ----------
-  let joinT = 0, myName = 'You';
+  let joinT = 0, botT = 0, quick = false, myName = 'You';
   const moan = t => { text($('onNote'), t || ''); };
-  function card3(n) { for (const k of ['pick', 'code', 'wait']) $('on-' + k).hidden = k !== n; $('myName').readOnly = n !== 'pick'; friendCard('', n === 'pick' ? 'Your friend' : n === 'code' ? 'Waiting' : 'Looking', n !== 'pick'); }
-  function friendCard(name, word, busy, h) { $('lobFoeHero').hidden = !h; if (h) $('lobFoeHero').src = HeroArt.portrait(h, 1, 'bot'); const el = $('lobFoe'); el.classList.toggle('here', !!name); el.classList.toggle('busy', !!busy); $('lobName').classList.toggle('dots', !!busy); text($('lobName'), name || word); }
+  function card3(n) { for (const k of ['pick', 'code', 'wait']) $('on-' + k).hidden = k !== n; $('myName').readOnly = n !== 'pick'; friendCard('', n === 'pick' ? 'Your friend' : n === 'code' ? 'Waiting' : 'Looking', n !== 'pick'); $('waitWord').classList.add('dots'); }
+  function friendCard(name, word, busy, h) { $('lobFoeHero').hidden = !h; if (h) { const k = Unlocks.clean(Net.rivalLook, h).skin; $('lobFoeHero').src = HeroArt.portrait(k ? h + '@' + k : h, 1, 'bot'); } const el = $('lobFoe'); el.classList.toggle('here', !!name); el.classList.toggle('busy', !!busy); $('lobName').classList.toggle('dots', !!busy); text($('lobName'), name || word); }
   let store = null; try { store = localStorage; } catch (e) { /* private browsing */ }
   const mapCard = () => { $('mapPic').src = $('maps').children[mapIndex].querySelector('img').src; text($('makeMap'), S.MAPS[mapIndex].name); };
-  function openOnline(t) { clearTimeout(joinT); joinT = 0; $('online').hidden = false; $('lobYou').src = $('face0').src; $('lobFace').src = $('face1').src; card3('pick'); moan(t); mapCard(); tiles(); if (!Net.able) moan('This browser can\'t play online. Try Chrome or Safari.'); }
+  function openOnline(t) { clearTimeout(joinT); clearTimeout(botT); joinT = 0; quick = false; text($('lobTitle'), 'Play a friend'); $('botNow').hidden = true; $('online').hidden = false; $('lobYou').src = $('face0').src; $('lobFace').src = $('face1').src; card3('pick'); moan(t); mapCard(); tiles(); if (!Net.able) moan('This browser can\'t play online. Try Chrome or Safari.'); }
   const tiles = () => { const v = $('codeIn').value; document.querySelectorAll('.way .tiles i').forEach((e, i) => { text(e, v[i] || ''); e.className = i === Math.min(v.length, Net.CODE - 1) ? 'at' : ''; }); $('joinIt').classList.toggle('dim-btn', v.length < Net.CODE); };
   for (const b of document.querySelectorAll('[data-map]')) { b.innerHTML = ARROW; b.onclick = () => { $('maps').children[(mapIndex + +b.dataset.map + S.MAPS.length) % S.MAPS.length].click(); mapCard(); }; }
   const hooks = () => {
     const name = myName = Net.tidyName($('myName').value || 'Player'); $('myName').value = name; if (store) try { store.setItem('frogs-vs-bugs-name', name); } catch (e) { /* full */ }
     return {
-      name, hero: () => hero, team: () => team.slice(1), map: () => mapIndex,
+      name, hero: () => hero, team: () => team.slice(1), map: () => quick ? Math.floor(Math.random() * S.MAPS.length) : mapIndex, look: () => ({ skin: Unlocks.skin(hero), party: Unlocks.party }),
       code: c => { $('theCode').replaceChildren(...[...c].map(l => { const e = document.createElement('i'); e.textContent = l; return e; })); card3('code'); },
-      met: n => { if (!$('online').hidden) { friendCard(n, '', false, Net.rivalHero); snd('place'); } },
+      met: n => { clearTimeout(botT); $('botNow').hidden = true; text($('waitWord'), 'Match found'); if (!$('online').hidden) { friendCard(n, '', false, Net.rivalHero); snd('place'); } },
       // the friend's card is shown for a moment before the match; neither side runs until both are in
       start: (i, both, all) => { heroes = both; teams = all; clearTimeout(joinT); joinT = setTimeout(() => { joinT = 0; $('online').hidden = true; select(null); mapIndex = i; menuState(); start('online'); }, $('online').hidden ? 0 : 1100); },
       say: i => { if (SAY[i] && playing) say(1, i); },
       again: () => { if (!$('end').hidden && !$('again').disabled) { text($('againWord'), 'Accept rematch'); $('again').classList.add('beat'); } readyMark(1, true); },
       slip, fix: g => { clearScene(); game = g; clock = 0; lastPay = g.payT; if (selected) buildPanel(); },
-      fail: t => { if (playing && online) start(null); openOnline(t); },
+      fail: t => { if (playing && online) start(null); if (quick) { clearTimeout(botT); card3('wait'); text($('waitWord'), 'No match right now'); $('waitWord').classList.remove('dots'); $('lobFoe').classList.remove('busy'); moan(t); return; } openOnline(t); },
       left: how => {
-        if (joinT || !playing || !online) { openOnline('Your friend left.'); return; }
+        if (joinT || !playing || !online) { if (quick) seek('They left. Looking for someone else.'); else openOnline('Your friend left.'); return; }
         const who = $('foeName').textContent; clearTimeout(introT); $('vs').hidden = true; $('wait').hidden = true;
         if (game.winner === null) { game.winner = how === 'left' ? ME : -1; finish(how, who); }
-        $('again').disabled = true; $('again').classList.remove('beat'); text($('againWord'), 'Friend left'); readyMark(1, false);
+        $('again').disabled = true; $('again').classList.remove('beat'); text($('againWord'), quick ? 'They left' : 'Friend left'); readyMark(1, false);
       }
     };
   };
   if (store) $('myName').value = store.getItem('frogs-vs-bugs-name') || '';
-  $('friend').onclick = () => openTeam('Next', 'play', () => openOnline()); $('onBack').onclick = () => { clearTimeout(joinT); joinT = 0; Net.leave(); if ($('on-pick').hidden) openOnline(); else $('online').hidden = true; };
+  $('friend').onclick = () => openTeam('Next', 'play', () => openOnline()); $('onBack').onclick = () => { clearTimeout(joinT); clearTimeout(botT); joinT = 0; Net.leave(); if ($('on-pick').hidden && !quick) openOnline(); else $('online').hidden = true; };
+  /* Quick match: whoever else is looking right now, or a bot after a while. */
+  const BOT_AFTER = window.FROGS_BOT_AFTER || 25000;
+  function botMatch() { if (Net.quickly && !$('online').hidden && !Net.rival) { botT = setTimeout(botMatch, 4000); return; } Net.leave(); clearTimeout(botT); $('online').hidden = true; start(skill); }   // not while two players are just being put together
+  function seek(note) {
+    openOnline(note); if (!Net.able) return; quick = true; text($('lobTitle'), 'Quick match'); card3('wait'); text($('waitWord'), 'Looking for a player'); $('botNow').hidden = false; $('myName').readOnly = false;
+    const h = hooks(); Object.defineProperty(h, 'name', { enumerable: true, get: () => Net.tidyName($('myName').value || 'Player') }); Net.quick(h); botT = setTimeout(botMatch, BOT_AFTER);
+  }
+  $('quick').onclick = () => openTeam('Find a match', 'swords', () => seek()); $('botNow').onclick = () => { Net.leave(); botMatch(); };
   $('make').onclick = () => { if (!Net.able) return; moan(); text($('waitWord'), 'Making a game'); card3('wait'); Net.host(hooks()); };
   const join = () => { const c = Net.clean($('codeIn').value); $('codeIn').value = c; tiles(); if (!Net.able) return; if (c.length !== Net.CODE) { moan(`A code has ${Net.CODE} letters`); return; } moan(); text($('waitWord'), 'Looking for your friend'); card3('wait'); Net.join(c, hooks()); };
   $('joinIt').onclick = join; $('codeIn').onkeydown = e => { if (e.key === 'Enter') join(); }; $('codeIn').oninput = () => { const v = Net.clean($('codeIn').value); if (v !== $('codeIn').value) $('codeIn').value = v; tiles(); };
@@ -1551,6 +1572,19 @@ setTimeout(function () {                    // a moment later, so the loading sc
     $('copyWord').textContent = web ? 'Copy invite link' : 'Copy code';
     $('copy').onclick = async () => { const t = web ? link() : $('theCode').textContent; try { if (web && navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: 'Frogs vs Bugs', text: 'Play me at Frogs vs Bugs', url: t }); else { await navigator.clipboard.writeText(t); text($('copyWord'), 'Copied'); setTimeout(() => text($('copyWord'), web ? 'Copy invite link' : 'Copy code'), 1600); } } catch (e) { if (e.name !== 'AbortError') moan(t); } }; }
   { const c = Net.clean(new URLSearchParams(location.search).get('join')); if (c.length === Net.CODE) { history.replaceState(null, '', location.pathname); openOnline('Your friend invited you. Press Join to play.'); $('codeIn').value = c; tiles(); } }
+  // ---------- what winning has unlocked ----------
+  let partyT = 0; const partyIcon = { confetti: '#ffd84a', fireworks: '#ff6d52', bubbles: '#6fd4ff', eggs: '#a6ea4a', dance: '#69c847', gold: '#ffc12e' };
+  function locker() {
+    const n = Unlocks.wins, next = Unlocks.next(), was = next ? Math.max(0, ...Unlocks.all().filter(q => q.wins <= n).map(q => q.wins)) : 0; text($('winCount'), n + (n === 1 ? ' win' : ' wins')); $('winBar').style.width = next ? (n - was) / (next.wins - was) * 100 + '%' : '100%'; text($('winNext'), next ? `${next.wins - n} more for ${next.name}` : 'You have everything');
+    const tile = (kind, id, q, pic, on, word) => { const open = Unlocks.has(q); return `<button class="t-${kind}${open ? '' : ' shut'}${on ? ' on' : ''}" data-${kind}="${id}" aria-pressed="${!!on}" aria-label="${q.name || q.text}, ${open ? word : q.wins + ' wins'}">${pic}<b>${q.name || q.text}</b><small>${open ? word : LOCK + q.wins + (q.wins === 1 ? ' win' : ' wins')}</small></button>`; };
+    $('skinRow').innerHTML = Unlocks.SKINS.map((q, i) => { const on = Unlocks.skin(q.hero) === q.id; return tile('skin', i, q, `<img alt="" src="${HeroArt.whole(q.hero + '@' + q.id, 1)}">`, on, on ? 'Wearing' : 'Tap to wear'); }).join('');
+    $('partyRow').innerHTML = Unlocks.PARTIES.map((q, i) => { const on = Unlocks.party === q.id; return tile('party', i, q, `<i class="gem ${q.id}" style="--c:${partyIcon[q.id]}">${q.id === 'eggs' ? '<svg><use href="#i-egg"/></svg>' : q.id === 'gold' ? '<svg><use href="#i-crown"/></svg>' : q.id === 'dance' ? `<img alt="" src="${UpgradeArt.portraitOf('tongue', PLAIN)}">` : ''}</i>`, on, on ? 'Chosen' : 'Tap to use'); }).join('');
+    $('sayRow').innerHTML = Unlocks.SAYS.map((q, i) => q.wins ? tile('say', i, q, `<i class="gem">${q.pic()}</i>`, false, 'In your messages') : '').join('');
+  }
+  const party = (id, theirs) => { clearTimeout(partyT); if (!calm) Unlocks.celebrate($('lockParty'), id, theirs); partyT = setTimeout(() => { $('lockParty').innerHTML = ''; }, 5200); };
+  const lockerShut = () => { clearTimeout(partyT); $('lockParty').innerHTML = ''; $('locker').hidden = true; heroShown(); };
+  $('unlocks').onclick = () => { locker(); $('locker').hidden = false; }; $('lockBack').onclick = lockerShut;
+  $('lockBox').onclick = e => { const b = e.target.closest('button'); if (!b || b.id) return; const { skin, party: p, say: m } = b.dataset, q = skin ? Unlocks.SKINS[skin] : p ? Unlocks.PARTIES[p] : Unlocks.SAYS[m]; if (p) party(q.id); if (!Unlocks.has(q)) { b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); return; } if (skin) Unlocks.wear(q); else if (p) Unlocks.party = q.id; else return; const at = b.dataset; locker(); const same = $('lockBox').querySelector(skin ? `[data-skin="${at.skin}"]` : `[data-party="${at.party}"]`); if (same) same.focus({ preventScroll: true }); };
   function menuState() { [...$('maps').children].forEach((b, i) => b.setAttribute('aria-checked', i === mapIndex)); document.querySelectorAll('[data-skill]').forEach(b => b.setAttribute('aria-checked', b.dataset.skill === skill)); }
   $('skillNormal').src = UpgradeArt.portrait([3, 0, 0]); menuState(); $('play').onclick = () => openTeam('Battle', 'swords', () => start(skill));
   addEventListener('keydown', e => {

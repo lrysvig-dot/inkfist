@@ -45,6 +45,7 @@
     tink:   [.12, (o, t) => { tone(o, t, [any(2300, 2700)], .16, .16, 'triangle'); tone(o, t, [any(3900, 4300)], .09, .08); hiss(o, t, [5200], .02, .16, 'bandpass', 4); }],
     buzz:   [.5, (o, t) => { for (const [f, v] of [[196, .1], [203, .08], [392, .04]]) tone(o, t, [f, f * 1.12, .25, f * .9], .7, v, 'sawtooth', .08); hiss(o, t, [900, 1500, .3], .6, .04, 'bandpass', 3, .1); }],
     angry:  [.15, (o, t) => { const p = any(.94, 1.1); tone(o, t, [230 * p, 430 * p, .16], .26, .13, 'sawtooth', .01); tone(o, t, [237 * p, 445 * p, .16], .26, .1, 'square', .01); }],
+    warn:   [.6, (o, t) => { for (const [i, f] of [[0, 196], [.2, 196], [.4, 262]]) tone(o, t + i, [f, f * .98, .16], .26, .2, 'triangle'); hiss(o, t, [420, 120, .4], .6, .08, 'lowpass'); }],
     boss:   [.6, (o, t) => { for (const [i, f] of [[0, 98], [.26, 98], [.52, 74]]) { tone(o, t + i, [f, f * .92, .2], i > .5 ? .7 : .22, .34, 'sawtooth'); tone(o, t + i, [f * 2, f * 1.9, .2], i > .5 ? .6 : .2, .16, 'triangle'); } hiss(o, t, [500, 90, .4], .8, .16, 'lowpass'); }],
     bossdown: [.3, (o, t) => { tone(o, t, [170, 34, .4], .6, .5); hiss(o, t, [2600, 140, .4], .55, .34, 'lowpass'); for (let i = 0; i < 5; i++) hiss(o, t + .05 + i * .06 + any(0, .02), [any(1600, 4200)], .05, .22, 'bandpass', 4); }],
     leak:   [.16, (o, t) => { tone(o, t, [420, 130, .25], .3, .26, 'triangle'); hiss(o, t, [2400, 500, .08], .1, .22, 'bandpass', 1.5); }],

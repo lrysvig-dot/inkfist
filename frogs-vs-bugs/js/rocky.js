@@ -15,8 +15,9 @@
     [[.1, .12], [-.26, .14], [-.86, .5], [-.96, .34], [-.56, 0], [-.96, -.34], [-.86, -.5], [-.26, -.14], [.1, -.12]],
     [[.14, .12], [-.12, .2], [-.02, .5], [-.42, .22], [-.5, .56], [-.72, .18], [-1.08, .24], [-.8, -.06], [-1, -.44], [-.58, -.24], [-.4, -.54], [-.24, -.2], [.06, -.36], [.0, -.12], [.14, -.12]]];
   BODY[1] = BODY[0];
-  function parts(n, team) {
-    const base = window.FrogArt.parts([0, 0, 0]), { body, head } = base, c = LOOK[n], hue = SKINS[team || 'you'], guitar = new T.Group(), hand = new T.Group();
+  // `o` is a costume (see skins.js): colours, and what he wears on his head and back
+  function parts(n, team, o = {}) {
+    const base = window.FrogArt.parts([0, 0, 0]), { body, head } = base, c = (o.look || LOOK)[n], hue = SKINS[team || 'you'], guitar = new T.Group(), hand = new T.Group();
     const kids = body.children.slice(), [chest, , , armL, fistL, , , armR, fistR] = kids, was = [armL, kids[1]].map(m => m.material.color.getHex()), skinWas = kids[2].material.color.getHex();
     const map = { [skinWas]: hue[0], [was[1]]: hue[2], 0x1f8a35: hue[1], 0xf1f2a0: hue[3] }; const seen = new Set();
     const tint = m => { if (!m.material || seen.has(m)) return; seen.add(m); const k = map[m.material.color.getHex()]; if (k !== undefined) m.material = new T.MeshBasicMaterial({ color: k }); if (m.userData.edge && map[m.userData.edge] !== undefined) m.userData.edge = map[m.userData.edge]; };
@@ -26,9 +27,10 @@
     put(body, once('r-belt', () => skin((x, y, z) => Math.max(torso(x, y, z) - .045, Math.abs(y - .17) - .05), [-.6, 0, -.8], [.6, .4, .5], .06)), n > 1 ? c.trim : 0xff2f92);
     for (const e of [-1, 1]) {
       put(body, ball, c.coat, { s: [.2 + n * .015, .15, .22], p: [e * .46, .44, -.04] });
-      for (let i = 0; i < 1 + n; i++) { const s = put(body, once('r-spike', () => new T.ConeGeometry(.06, .26, 10)), c.trim, { p: [e * (.52 + .07 * (i % 2)), .58 - .05 * (i % 2), .12 - i * .13] }); s.rotation.z = -e * .55; }
+      if (!o.wear) for (let i = 0; i < 1 + n; i++) { const s = put(body, once('r-spike', () => new T.ConeGeometry(.06, .26, 10)), c.trim, { p: [e * (.52 + .07 * (i % 2)), .58 - .05 * (i % 2), .12 - i * .13] }); s.rotation.z = -e * .55; }
     }
     // speakers on his back
+    if (o.wear) o.wear(head, body, n, c); else {
     if (n > 1) for (const e of n === 3 ? [-1, 1] : [0]) {
       const a = new T.Group(); a.position.set(e * .46, .56, -.78); a.rotation.set(-.12, 0, -e * .14); body.add(a); const w = n === 3 ? .74 : 1.05;
       put(a, box, 0x1d1730, { s: [w, 1, .38] }); put(a, box, c.trim, { s: [w + .06, .09, .44], p: [0, .5, 0] }); put(a, box, c.trim, { s: [w + .06, .09, .44], p: [0, -.5, 0] });
@@ -46,6 +48,7 @@
       else { put(g, once('r-starO', () => plate(star(.34, .19), .03)), n === 3 ? 0xffffff : 0xffc12e, { p: [0, 0, -.02] }); put(g, once('r-starI', () => plate(star(.22, .125), .01)), n === 3 ? 0x1fc8ff : 0x2a1040, { p: [0, 0, .06], flat: true }); put(g, box, 0xffffff, { s: [.035, .12, .02], p: [-.05, .04, .11], flat: true }).rotation.z = -.6; }
     }
     if (n) { const b = put(head, box, n === 3 ? 0xffffff : n === 2 ? 0xffc12e : 0x15101f, { s: [.24, .06, .05], p: [0, .78, .42] }); b.rotation.x = -.5; }
+    }
     // ---- the guitar, held across him; it hangs from its own pivot
     const g = new T.Group(), size = [.82, .9, .98, 1.06][n]; g.position.set(-.08, 0, .06); g.rotation.set(-.62, 0, .42); g.scale.setScalar(size); guitar.add(g);
     put(g, once('r-body' + (n === 1 ? 0 : n), () => plate(BODY[n], .09).translate(0, 0, -.045)), c.wood);
@@ -92,17 +95,17 @@
   }
   // the guitar, its neck to the right from 0, 0
   const AXE = ['M14 -26L-24 -34C-14 -60 -30 -78 -54 -72C-78 -66 -92 -54 -118 -64C-154 -76 -178 -44 -176 0C-178 46 -150 76 -116 64C-90 54 -72 62 -48 70C-18 78 2 58 -20 32L14 26Z', 'M20 -26L-52 -34 -190 -116 -214 -76 -126 0 -214 76 -190 116 -52 34 20 26Z', 'M30 -26L-26 -42 6 -112 -94 -52 -108 -126 -164 -44 -248 -56 -184 12 -228 100 -134 56 -92 122 -58 46 24 82 2 28 30 26Z'];
-  function axe(g, n, k) {
-    const c = PIC[n], O = P(AXE[n < 2 ? 0 : n - 1]); g.save(); g.scale(k, k);
+  function axe(g, n, k, own) {
+    const c = own || PIC[n], O = P(AXE[n < 2 ? 0 : n - 1]); g.save(); g.scale(k, k);
     form(g, P('M0 -14H232V14H0Z'), ramp(g, 0, -14, 0, 14, '#e8b070', '#a8683a', '#5a3010'), { dark: 5, light: 0 }); g.fillStyle = '#fff6d8'; for (let i = 0; i < 9; i++) g.fillRect(34 + i * 21, -13, 4, 26); for (const i of [2, 4, 6]) blob(g, 47 + i * 21, 0, 4.5, 4.5, '#ffffff');
     form(g, P('M228 -16L252 -34 304 -44 290 -4 298 22 228 16Z'), n > 1 ? ramp(g, 230, -40, 290, 20, ...c.axe) : ramp(g, 230, -40, 290, 20, '#5a4a4a', '#2a1a1a', '#120808'), { dark: 6 }); for (let i = 0; i < 3; i++) { blob(g, 250 + i * 17, -42 - i * 3, 8, 9, EDGE); blob(g, 250 + i * 17, -43 - i * 3, 5, 6, c.trim[1]); }
     form(g, O, ramp(g, -120, -90, -60, 90, ...c.axe), { dark: 12, shade: c.axe[2] + 'c0', light: 5, on: () => { if (n < 2) { g.fillStyle = n ? '#3a2020' : '#ffffff'; g.fill(P('M-6 -22C-40 -44 -70 -28 -104 -18C-132 8 -96 46 -44 42C-14 36 -30 24 -6 22Z')); } else { g.save(); g.translate(-22, 0); g.scale(.62, .56); g.fillStyle = n === 3 ? '#0a5cc0' : '#7a0c4c'; g.fill(O); g.restore(); } poly(g, '#ffffff66', -170, -20, -90, -110, -66, -110, -160, 10); } });
     for (const x of [-34, -70]) { g.fillStyle = EDGE; g.fillRect(x - 9, -20, 18, 40); g.fillStyle = c.trim[1]; g.fillRect(x - 5, -16, 10, 32); } g.fillStyle = EDGE; g.fillRect(-116, -18, 14, 36); g.fillStyle = c.trim[0]; g.fillRect(-112, -14, 6, 28); g.strokeStyle = '#ffffffe0'; g.lineWidth = 2.2; for (const y of [-8, -2.6, 2.6, 8]) { g.beginPath(); g.moveTo(-108, y); g.lineTo(246, y); g.stroke(); } g.restore();
   }
   function stack(g, x, y, k, c) { at(g, x, y, 0, k, () => { form(g, P('M-62 -92Q0 -100 62 -92L64 92Q0 98 -64 92Z'), ramp(g, -60, -90, 60, 90, '#6a5c88', '#3a3054', '#1c1530'), { dark: 11, light: 5 }); for (const [Y, r] of [[-46, 30], [32, 44]]) { form(g, oval(0, Y, r, r), ramp(g, -r, Y - r, r, Y + r, c[0], c[1], c[2]), { dark: 6 }); blob(g, 0, Y, r * .74, r * .74, '#0f0a1c'); blob(g, 0, Y, r * .52, r * .52, '#352a50'); blob(g, 0, Y, r * .27, r * .27, c[1]); blob(g, -r * .1, Y - r * .1, r * .1, r * .1, '#fff'); } }); }
-  function rocker(g, n, team) {
-    const c = PIC[n], k = SKIN[team || 'you'], hide = (x, y, X, Y) => ramp(g, x, y, X, Y, ...c.coat);
-    if (n > 1) { stack(g, 92, 264, n === 3 ? 1.12 : .98, c.trim); stack(g, 412, 256, n === 3 ? 1.12 : .98, c.trim); }
+  function rocker(g, n, team, o = {}) {
+    const c = (o.pic || PIC)[n], k = SKIN[team || 'you'], hide = (x, y, X, Y) => ramp(g, x, y, X, Y, ...c.coat);
+    if (o.back) o.back(g, n, c); else if (n > 1) { stack(g, 92, 264, n === 3 ? 1.12 : .98, c.trim); stack(g, 412, 256, n === 3 ? 1.12 : .98, c.trim); }
     if (n) { zap(g, 70, 92, .7 + n * .12, .35); zap(g, 446, 104, .6 + n * .12, -.3); }
     // legs apart, one foot forward
     form(g, P('M196 344C164 356 140 384 128 430L176 446C186 420 204 402 236 392Z'), ramp(g, 140, 350, 220, 440, k[0], k[1], k[2]), { dark: 11, shade: k[3] + 'a0' }); form(g, P('M280 346C322 350 352 380 368 428L322 446C312 420 288 404 256 394Z'), ramp(g, 280, 350, 350, 440, k[0], k[1], k[2]), { dark: 11, shade: k[3] + 'a0' }); at(g, 144, 452, .2, 1.22, () => foot(g, k)); at(g, 356, 452, -.2, 1.22, () => foot(g, k));
@@ -110,10 +113,10 @@
     form(g, P('M176 262C196 232 306 232 326 262C340 300 336 350 312 382C282 398 222 398 192 382C168 350 162 300 176 262Z'), hide(190, 240, 320, 390), { dark: 16, shade: c.coat[3] + 'c0', on: () => { g.fillStyle = ramp(g, 0, 250, 0, 390, k[4], k[5], k[6]); g.fill(P('M222 240C232 290 234 340 226 400H282C274 340 272 290 282 240Z')); poly(g, c.coat[0] + 'a0', 176, 250, 214, 236, 208, 300, 186, 340); } });
     form(g, P('M186 366Q252 392 320 364L318 386Q252 412 190 388Z'), ramp(g, 0, 366, 0, 400, ...(n > 1 ? c.trim : ['#ffa8d6', '#ff3d9a', '#a81266'])), { dark: 5, ink: 9 }); blob(g, 253, 392, 15, 13, EDGE); blob(g, 253, 391, 10.5, 9, c.trim[1]);
     // shoulders with spikes
-    for (const e of [-1, 1]) { for (let i = 0; i < 2 + (n > 1); i++) at(g, 252 + e * (78 + i * 17), 254 + i * 9, e * (.5 + i * .38), 1, () => form(g, P('M-11 6L0 -42 11 6Z'), ramp(g, -10, -40, 10, 6, ...c.trim), { dark: 4, ink: 9, light: 3 })); form(g, oval(252 + e * 88, 278, 34, 27, e * .3), hide(252 + e * 88 - 30, 250, 252 + e * 88 + 30, 300), { dark: 8 }); }
-    at(g, 250, 178, -.05, 1.02, () => rockHead(g, n, k));
+    for (const e of [-1, 1]) { if (!o.head) for (let i = 0; i < 2 + (n > 1); i++) at(g, 252 + e * (78 + i * 17), 254 + i * 9, e * (.5 + i * .38), 1, () => form(g, P('M-11 6L0 -42 11 6Z'), ramp(g, -10, -40, 10, 6, ...c.trim), { dark: 4, ink: 9, light: 3 })); form(g, oval(252 + e * 88, 278, 34, 27, e * .3), hide(252 + e * 88 - 30, 250, 252 + e * 88 + 30, 300), { dark: 8 }); }
+    at(g, 250, 178, -.05, 1.02, () => (o.head || rockHead)(g, n, k, c));
     // guitar and arms
-    at(g, 238, 348, -.36, [1.0, 1.04, .96, .98][n], () => axe(g, n, 1)); 
+    at(g, 238, 348, -.36, [1.0, 1.04, .96, .98][n], () => axe(g, n, 1, o.pic && c)); 
     form(g, P('M334 262C376 262 404 280 398 312L372 322C362 304 344 300 326 302Z'), hide(330, 260, 400, 320), { dark: 8 }); at(g, 380, 296, 1.15, 1.25, () => fist(g, k));
     form(g, P('M148 262C118 282 108 326 136 356L170 346C158 322 164 304 180 292Z'), hide(120, 260, 180, 350), { dark: 9 }); form(g, P('M126 330L158 318 172 346 138 362Z'), ramp(g, 130, 320, 170, 360, ...c.trim), { dark: 5, ink: 9 }); at(g, 172, 366, 2.6, 1.3, () => fist(g, k)); poly(g, '#ffffff', 196, 372, 216, 380, 198, 392);
   }
@@ -129,6 +132,6 @@
     party: g => { back(g, '#ffd8f4', '#d83ac8', '#4a1488'); rays(g, 200, 130, 14, '#ffffff30', .1); ground(g, 246, '#8edb3e', '#58b02c', '#3a8a22'); stack(g, 200, 150, 1.16, PIC[2].trim); ant(g, 74, 184, 1, -.35); ant(g, 330, 184, 1, .35); note(g, 96, 66, .8, '#ffe14a', -.2); note(g, 306, 62, .8, '#4fe4ff', .2); },
     solo: g => { back(g, '#fff3a0', '#ff4aa2', '#3a0f78'); rays(g, 200, 140, 14, '#ffffff38', .1); at(g, 196, 172, -.5, .78, () => axe(g, 2, 1)); zap(g, 74, 92, .8, .3); zap(g, 330, 200, .8, -.2); ant(g, 60, 232, .7, -.6, { out: 1 }); ant(g, 306, 60, .7, .6, { out: 1 }); }
   };
-  H.add('rocky', { parts, art: ART, emblem: EMBLEM });
+  H.add('rocky', { parts, art: ART, emblem: EMBLEM }); H.rocker = rocker; H.rockyParts = parts; H.BLUE = SKIN;
   H.PIVOT.guitar = [0, .4, .5]; H.PIVOT.hand = [-.4, .42, .06];
 })();

@@ -42,8 +42,8 @@
     for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => { g.fillStyle = limb; g.fill(P('M6 38C26 34 34 48 22 62C20 52 12 48 4 48Z')); });
   }
   // the boss: one big round ball with a horn, orange bands and wing cases
-  const NAVY = ['#8fb0ff', '#4467c8', '#25408f', '#101a45'], HOT = ['#ffd58a', '#ff9527', '#d9600c', '#5a2204'];
-  function beetle(g) {
+  const BLUE = ['#8fb0ff', '#4467c8', '#25408f', '#101a45'], AMBER = ['#ffd58a', '#ff9527', '#d9600c', '#5a2204'];
+  function beetle(g, NAVY = BLUE, HOT = AMBER) {
     for (const e of [-1, 1]) { line(g, `M${e * 48} 32L${e * 74} 26L${e * 78} 48M${e * 40} 48L${e * 58} 56L${e * 60} 74`, 15, NAVY[3]); for (const [x, y] of [[74, 26], [58, 56]]) blob(g, e * x, y, 6, 6, HOT[1]); }
     solid(g, P('M-26 -46C-26 -74 -18 -90 16 -106C12 -88 24 -76 28 -46Z'), HOT, -106, -46, () => line(g, 'M-13 -56C-12 -72 -7 -82 2 -90', 6, '#ffffffa0'));
     solid(g, oval(0, 0, 70, 64), NAVY, -64, 62, () => {
@@ -65,6 +65,11 @@
   }
   const url = (k, w, h, f) => made[k] || (made[k] = sheet(w, h, f).toDataURL());
   UpgradeArt.oneBug = n => n >= WaspArt.FIRST ? url('wasp', 226, 240, g => at(g, 113, 130, 0, 1.12, () => wasp(g))) : n >= BeetleArt.FIRST ? url('boss', 226, 240, g => at(g, 113, 137, 0, 1.22, () => beetle(g))) : url('o' + n, 220, 240, g => at(g, 110, 134, 0, 1.15, () => bug(g, n)));
+  // the ten bosses: horned, crowned and in their own colours
+  const mix = (a, b, k) => '#' + [16, 8, 0].map(q => Math.round((a >> q & 255) * (1 - k) + (b >> q & 255) * k).toString(16).padStart(2, '0')).join(''), shades = c => [mix(c, 0xffffff, .55), mix(c, 0xffffff, .08), mix(c, 0, .32), mix(c, 0, .74)];
+  UpgradeArt.king = k => url('king' + k, 226, 240, g => at(g, 113, 152, 0, 1.08, () => { const [body, dark, lit] = window.BossArt.KINGS[k], skin = shades(body);
+    for (const e of [-1, 1]) at(g, 0, 0, 0, e, () => solid(g, P('M44 -34C78 -40 92 -66 84 -100C108 -72 104 -18 58 -8Z'), shades(dark), -100, -8, () => line(g, 'M62 -26Q90 -42 92 -74', 6, '#ffffff80')));
+    beetle(g, skin, shades(lit)); solid(g, P('M-46 -50L-58 -104 -26 -80 0 -116 26 -80 58 -104 46 -50Q0 -66 -46 -50Z'), GOLD, -112, -50, () => line(g, 'M-40 -62Q0 -78 40 -62', 6, '#fff6c0')); for (const [x, y] of [[-57, -104], [0, -116], [57, -104]]) blob(g, x, y, 8, 8, '#ff4b57'); blob(g, 0, -76, 8, 9, '#ff4b57'); blob(g, -2, -79, 3, 3, '#fff'); }));
   UpgradeArt.bug = n => n >= WaspArt.FIRST ? url('wasps', 226, 226, g => { at(g, 82, 100, -.1, .82, () => wasp(g, -8)); at(g, 144, 134, .06, .84, () => wasp(g)); }) : url('p' + n, 226, 226, g => { at(g, 77, 125, 0, 1.13, () => bug(g, n, -15)); at(g, 149, 127, 0, 1.13, () => bug(g, n)); });
   // the bug boost: one in a hurry, with the blur he leaves behind
   const boost = UpgradeArt.boost; UpgradeArt.boost = kind => kind !== 'bug' ? boost(kind) : url('boost', 226, 226, g => { [[74, .25], [98, .5], [149, 1]].forEach(([x, a]) => { g.globalAlpha = a; g.drawImage(sheet(220, 240, q => at(q, 110, 134, 0, 1.13, () => bug(q, 0))), x - 110, -7, 220, 240); }); g.globalAlpha = 1; });

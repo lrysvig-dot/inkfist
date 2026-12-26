@@ -13,8 +13,9 @@
   // a flat shape pushed out into a plate with a thickness, its face towards +z
   const plate = (pts, deep) => { const h = new T.Shape(pts.map(q => new T.Vector2(...q))); return new T.ExtrudeGeometry(h, { depth: deep, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 1 }); };
   const heater = k => { const p = []; for (const e of [1, -1]) { const side = [[0, .4], [.34, .43], [.38, .1], [.27, -.22], [0, -.46]].map(([x, y]) => [x * k * e, y * k]); p.push(...(e > 0 ? side : side.reverse().slice(1, -1))); } return p; };
-  function croaks(n, team) {
-    const base = window.FrogArt.parts([0, 0, 0], team), { body, head } = base, c = STEEL[n], sword = new T.Group(), shield = new T.Group();
+  // `o` is a costume (see skins.js): its colours, and its own helmet, weapon and shield instead of the knight's
+  function croaks(n, team, o = {}) {
+    const base = window.FrogArt.parts([0, 0, 0], team === 'bot' ? 'orange' : team), { body, head } = base, c = (o.look || STEEL)[n], sword = new T.Group(), shield = new T.Group();
     const [chest, , legL, armL, fistL, , legR, armR, fistR] = body.children.slice(), skinOf = legL.material.color.getHex(), hand = fistL.material.color.getHex();
     for (const m of [armL, fistL, armR, fistR]) body.remove(m);
     const paint = (m, col) => { m.material = new T.MeshBasicMaterial({ color: col }); }; paint(chest, c.iron); if (n > 1) for (const m of [legL, legR]) paint(m, c.iron);
@@ -24,26 +25,31 @@
     // cape, longer with every look
     const long = [.0, .16, .3, .42][n]; put(body, once('k-cape' + n, () => skin(blend(.3, limb([-.2, .46, -.42], [-.3 - long * .4, .16, -.62 - long], .14, .15), limb([.2, .46, -.42], [.3 + long * .4, .16, -.62 - long], .14, .15), limb([0, .46, -.44], [0, .14, -.66 - long], .15, .16)), [-.7, -.08, -1.3], [.7, .68, -.2], .07)), c.cloth);
     // ---- helmet: open at the front so his eyes show, a strip down to the nose, holes, plume
+    const lids = base.lids; if (o.wear) o.wear(head, n, c, lids, body); else {
     wear(head, 'k-helm', .075, capShape, c.iron, c.rim);
     put(head, once('k-nose', () => slice(skin((x, y, z) => skull(x, y, z) - .1, LO, HI, .07), (x, y, z) => Math.max(Math.abs(x) - .075 + Math.max(0, z - .35) * .12, z - .56, .34 - y, .1 - z))[0]), c.trim, { flat: true });
     put(head, once('k-band', () => slice(skin((x, y, z) => skull(x, y, z) - .11, LO, HI, .07), (x, y, z) => Math.max(Math.abs((y - .5) * .5 + (z + .02) * .87) - .06, eyes(x, y, z), .2 - y))[0]), c.trim, { flat: true });
     for (const e of [-1, 1]) mark(head, skull, [e * .3, 1.3, -.28], [0, -1, 0], .05, .05, n ? c.trim : 0xe9eff5, .11);
-    const lids = base.lids; for (const L of lids) paint(L.children[0], n === 2 ? c.trim : c.iron);
+    for (const L of lids) paint(L.children[0], n === 2 ? c.trim : c.iron);
     if (n < 1) put(head, ball, c.trim, { s: [.09, .1, .09], p: [0, .86, -.16] });
     else {                                                         // plume: up, back and down, fuller each time
       const k = [0, .85, 1.08, 1.25][n]; put(head, once('k-stem', () => new T.CylinderGeometry(.075, .1, .16, 14)), c.trim, { p: [0, .86, -.14] });
       put(head, once('k-plume', () => skin(blend(.12, limb([0, 0, 0], [0, .2, -.1], .07, .13), limb([0, .2, -.1], [0, .22, -.36], .13, .16), limb([0, .22, -.36], [0, -.06, -.62], .16, .06)), [-.24, -.2, -.76], [.24, .46, .14], .06)), n === 3 ? 0xffffff : c.cloth, { p: [0, .9, -.12], s: [k, k, k] });
     }
     if (n === 3) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const f = put(head, ball, 0xffffff, { s: [.07, .24 - i * .035, .1], p: [e * (.6 + i * .03), .72 - i * .13, -.16 - i * .12] }); f.rotation.set(-.6 - i * .3, 0, -e * (.45 + i * .25)); }
+    }
     // ---- sword arm: hand out to the side, blade up and a little forward
     const long2 = [.86, 1, 1.14, 1.28][n], wide = [.075, .085, .1, .12][n], grip = new T.Group(); grip.position.set(-.2, -.06, .24); grip.rotation.set(-.32, 0, .42); sword.add(grip);
     put(sword, once('k-armS', () => skin(limb([0, 0, 0], [-.18, -.08, .2], .12, .1), [-.36, -.24, -.16], [.16, .16, .36], .055)), n > 1 ? c.iron : skinOf); put(sword, ball, hand, { s: [.135, .125, .135], p: [-.2, -.06, .24] });
+    if (o.blade) o.blade(grip, n, c, long2); else {
     put(grip, box, 0x6b3a1c, { s: [.075, .34, .075], p: [0, -.02, 0] }); put(grip, ball, c.trim, { s: [.075, .075, .075], p: [0, -.22, 0] }); put(grip, box, c.trim, { s: [.42, .085, .12], p: [0, .16, 0] });
     put(grip, once('k-blade' + n, () => plate([[-wide, 0], [wide, 0], [wide, long2 - .17], [0, long2], [-wide, long2 - .17]], .04).translate(0, .2, -.02)), c.blade, { edge: n === 3 ? 0x0a6fa0 : 0x5a6a7c });
     put(grip, box, n === 3 ? 0xffffff : 0xaab9c8, { s: [.035, long2 - .26, .1], p: [0, .2 + (long2 - .2) / 2, 0], flat: true });
+    }
     // ---- shield arm
     const k = [.72, .88, 1, 1.1][n], face = new T.Group(); face.position.set(.12, .0, .3); face.rotation.set(-.42, .3, 0); shield.add(face);
     put(shield, once('k-armH', () => skin(limb([0, 0, 0], [.1, -.06, .24], .12, .1), [-.16, -.22, -.16], [.28, .16, .4], .055)), n > 1 ? c.iron : skinOf);
+    if (o.guard) { o.guard(face, n, c, k); return { body, head, jaw: base.jaw, lids, sword, shield }; }
     if (n) { put(face, once('k-rim' + n, () => plate(heater(k), .05)), c.trim); put(face, once('k-face' + n, () => plate(heater(k * .82), .02).translate(0, .01 * k, .075)), c.cloth, { flat: true }); }
     else { const wheel = r => new T.CylinderGeometry(r, r, .08, 26).rotateX(Math.PI / 2); put(face, once('k-wood0', () => wheel(.36)), c.trim, { p: [0, 0, .02] }); put(face, once('k-wood1', () => wheel(.29)), 0xb07a42, { p: [0, 0, .045], flat: true }); put(face, ball, c.iron, { s: [.11, .11, .09], p: [0, 0, .1] }); }
     if (n) {                                                       // a crown on the shield
@@ -173,13 +179,13 @@
     const lit = sheet(W, W, q => { q.drawImage(flat(t, '#ffffff'), 0, 0); q.globalCompositeOperation = 'destination-out'; q.drawImage(t, 4.500 * u, 4 * u); });
     for (let i = 0; i < 20; i++) g.drawImage(dark, Math.cos(i * Math.PI / 10) * 6.500 * u, Math.sin(i * Math.PI / 10) * 6.500 * u); g.drawImage(t, 0, 0); g.drawImage(lit, 0, 0);
   }
-  function knight(g, n, team) {
-    const c = PIC[n], k = SKIN[team || 'you'], steel = (x, y, X, Y) => ramp(g, x, y, X, Y, c.iron[0], c.iron[1], c.iron[2], c.iron[3]), hide = (x, y, X, Y) => ramp(g, x, y, X, Y, '#b8743a', '#8a4e22', '#5a2e12');
+  function knight(g, n, team, o = {}) {
+    const c = (o.pic || PIC)[n], k = SKIN[team || 'you'], steel = (x, y, X, Y) => ramp(g, x, y, X, Y, c.iron[0], c.iron[1], c.iron[2], c.iron[3]), hide = (x, y, X, Y) => ramp(g, x, y, X, Y, '#b8743a', '#8a4e22', '#5a2e12');
     const seam = (d, w = 3) => { g.strokeStyle = darker(c.iron[3]) + 'b0'; g.lineWidth = w; g.lineCap = 'round'; g.stroke(P(d)); };
     // cape, thrown up behind him
     if (n) form(g, P('M250 246C300 206 344 232 392 206C430 186 462 204 494 172C492 214 512 246 492 284C500 312 484 340 456 362C446 342 430 344 424 366C402 350 384 362 374 386C330 366 284 326 264 288Z'), ramp(g, 260, 210, 470, 380, c.cloth[1], c.cloth[1], c.cloth[2], c.cloth[3]), { dark: 12, shade: c.cloth[3] + 'a0', on: () => { g.fillStyle = c.cloth[3]; for (const d of ['M282 262C350 276 400 306 424 372L380 392C366 340 332 296 282 262Z', 'M330 232C400 236 452 270 462 368L500 330C486 276 420 222 330 232Z']) g.fill(P(d)); g.fillStyle = c.cloth[0] + 'b0'; for (const d of ['M262 246C320 214 370 242 440 206C400 242 330 244 272 258Z', 'M452 206C470 204 484 196 492 182C488 206 474 218 450 222Z']) g.fill(P(d)); } });
     // sword arm, swung back
-    at(g, 402, 214, .44, 1, () => { g.scale(1.2, 1.27); bigSword(g, n === 3 ? Object.assign({}, c, { trim: PIC[1].trim }) : c); });
+    at(g, 402, 214, .44, 1, () => { g.scale(1.2, 1.27); if (o.sword) o.sword(g, n, c); else bigSword(g, n === 3 ? Object.assign({}, c, { trim: PIC[1].trim }) : c); });
     form(g, P('M292 262C318 246 350 252 372 220L404 246C386 288 344 304 312 302Z'), ramp(g, 310, 240, 370, 300, k[0], k[1], k[2]), { dark: 9, shade: k[3] + '90' });
     form(g, P('M338 254C352 246 362 234 372 216L408 242C398 262 386 276 368 286Z'), n > 1 ? steel(340, 220, 400, 280) : hide(340, 220, 400, 280), { dark: 8, on: () => { g.fillStyle = '#ffffff40'; g.fill(P('M344 254C358 244 366 232 374 218L382 224C374 240 364 252 350 262Z')); } }); g.strokeStyle = '#2a1408a0'; g.lineWidth = 3; g.beginPath(); g.moveTo(352, 248); g.lineTo(382, 276); g.stroke();
     at(g, 399, 238, .44, 1.2, () => fist(g, k));
@@ -197,17 +203,17 @@
     form(g, P('M214 344Q262 366 320 336L318 362Q264 388 224 370Z'), hide(220, 340, 310, 370), { dark: 6, ink: 9 }); form(g, P('M296 340C312 334 326 340 330 352C332 372 324 382 308 384C296 382 292 362 296 340Z'), hide(300, 336, 326, 384), { dark: 6, ink: 9 }); seam('M297 354Q312 360 329 352', 3.500); form(g, P('M250 348L282 344 288 376 256 382Z'), ramp(g, 250, 344, 288, 380, c.trim[0], c.trim[1], c.trim[3], c.trim[4]), { dark: 5, ink: 9 }); poly(g, c.trim[5], 260, 356, 275, 354, 278, 368, 263, 371);
     // the shoulder plate, in three overlapping bands
     if (n) for (const [d, a] of [['M296 270C322 262 350 274 354 300C340 312 318 314 300 306Z', 0], ['M288 252C318 240 350 256 354 284C338 298 312 298 294 288Z', 1], ['M276 236C308 220 344 236 348 264C330 280 300 280 280 266Z', 2]]) form(g, P(d), a > 1 ? ramp(g, 280, 226, 346, 276, c.trim[0], c.trim[1], c.trim[3]) : steel(280, 240, 350, 310), { dark: 7, shade: a > 1 ? c.trim[4] + '90' : c.iron[3] + 'a0', ink: 9, light: a > 1 ? 3 : 0 });
-    at(g, 214, 188, -.15, .97, () => knightHead(g, n, k));
+    at(g, 214, 188, -.15, .97, () => (o.head || knightHead)(g, n, k, c));
     // the shield, pushed out in front
-    at(g, 112, 352, -.2, 1.1, () => { if (n) { g.transform(.9, .13, -.07, 1, 0, 0); bigShield(g, c); } else roundShield(g, c); });
+    at(g, 112, 352, -.2, 1.1, () => { if (o.shield) { g.transform(.92, .1, -.05, 1, 0, 0); o.shield(g, n, c); } else if (n) { g.transform(.9, .13, -.07, 1, 0, 0); bigShield(g, c); } else roundShield(g, c); });
   }
   function roundShield(g, c) { const O = oval(0, 0, 82, 88); g.save(); g.translate(12, 6); edge(g, O, 15); g.fillStyle = c.trim[5]; g.fill(O); g.restore(); form(g, O, ramp(g, -60, -80, 60, 80, c.trim[0], c.trim[1], c.trim[3], c.trim[4]), { dark: 7 }); const W = oval(0, 0, 63, 68); edge(g, W, 8); inside(g, W, () => { g.fillStyle = ramp(g, -50, -60, 50, 60, ...c.cloth.slice(0, 3)); g.fillRect(-90, -90, 180, 180); g.fillStyle = c.cloth[3]; for (const x of [-34, -2, 30]) g.fillRect(x, -90, 5, 180); poly(g, '#ffffff40', -70, 0, 20, -90, 44, -90, -70, 30); }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2; blob(g, Math.cos(a) * 73, Math.sin(a) * 78, 5.500, 5.500, c.trim[5]); blob(g, Math.cos(a) * 73 - 1, Math.sin(a) * 78 - 1.500, 3.600, 3.600, '#fff'); } form(g, oval(0, 0, 25, 27), ramp(g, -20, -20, 20, 24, c.iron[0], c.iron[1], c.iron[3]), { dark: 7, ink: 10 }); }
   function sideHelm(g, n) { const c = DRAWN[n]; cel(g, P('M-20 -72C-52 -104 -88 -98 -112 -70C-88 -76 -72 -66 -62 -48Z'), ...c.cloth, null); cel(g, P('M-70 22C-92 -24 -66 -74 -12 -74C18 -74 40 -62 52 -46C30 -42 14 -32 6 -18C-18 -12 -44 6 -58 30Z'), ...c.iron, { dash: [40, 14, 10, 900], off: -96 }); cel(g, P('M-66 -2C-46 -24 -20 -34 8 -36L10 -22C-14 -20 -40 -8 -58 14Z'), ...c.trim, null, { ink: 6 }); }
   // heroes still to come, as shapes only
   const NEXT = [['Baron Bullfrog', g => { front(g, { arms: 0, over: () => { cel(g, P('M-44 -66V-138H44V-66Z'), '#fff', '#fff'); cel(g, P('M-78 -60H78V-78H-78Z'), '#fff', '#fff'); } }); }], ['Swamp Witch', g => { front(g, { arms: 0, over: () => { cel(g, P('M-52 -62C-30 -104 -16 -132 34 -160C22 -124 34 -96 52 -62Z'), '#fff', '#fff'); cel(g, oval(0, -62, 104, 17), '#fff', '#fff'); } }); }], ['General Hopps', g => { front(g, { arms: 0, over: () => { cel(g, P('M-92 -58C-86 -112 86 -112 92 -58Q0 -84 -92 -58Z'), '#fff', '#fff'); cel(g, oval(0, -100, 20, 22), '#fff', '#fff'); } }); }]];
-  window.HeroArt = { brush: { SKIN, PIC, EDGE, FIRE, ramp, poly, inside, edge, darker, shard, flare, crescent, form, blob, foot, fist, finish } };
+  window.HeroArt = { brush: { SKIN, PIC, EDGE, FIRE, ramp, poly, inside, edge, darker, shard, flare, crescent, form, blob, foot, fist, finish }, knight, croaks };
   const ART = { croaks: CROAKS }, made = {}, once2 = (k, w, h, f, jpg) => made[k] || (made[k] = jpg ? sheet(w, h, f).toDataURL('image/jpeg', .92) : sheet(w, h, f).toDataURL());
-  window.HeroArt = { brush: window.HeroArt.brush, PIVOT, look, add: (type, q) => { MODELS[type] = q.parts; ART[type] = q.art; EMBLEM[type] = q.emblem; }, parts: (type, n, team) => MODELS[type](n, team),
+  window.HeroArt = { brush: window.HeroArt.brush, knight, croaks, PIVOT, look, add: (type, q) => { MODELS[type] = q.parts; ART[type] = q.art; EMBLEM[type] = q.emblem; }, parts: (type, n, team) => MODELS[type](n, team),
     portrait: (type, n, team) => once2('p' + type + n + (team || ''), 260, 260, g => ART[type].portrait(g, n, team)), whole: (type, n, team) => once2('w' + type + n + (team || ''), 700, 700, g => ART[type].whole(g, n, team)), emblem: (type, id) => once2('e' + type + id, 260, 260, g => EMBLEM[type][id](g)), icon: (type, id) => once2('i' + type + id, 400, 300, g => ART[type][id](g), true),
     next: NEXT.map(([name, f], i) => ({ name, get pic() { return once2('n' + i, 260, 260, g => at(g, 130, 172, 0, .98, () => f(g))); } })) };
 })();
