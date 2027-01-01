@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ink Kingdoms</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="top"><span id="gold"></span><span id="army"></span><span id="mine"></span><span id="theirs"></span></div>
+  <button id="leaveB">Leave</button>
+  <div id="panel" hidden></div>
+  <div id="cards" hidden></div>
+  <div id="note" role="status"></div>
+  <div id="bar"></div>
+  <div id="box" hidden></div>
+  <div id="stick"><i></i></div><button id="jumpB">Jump</button><button id="waveB">Wave</button>
+</div>
+
+<div id="menu">
+  <h1>Ink Kingdoms</h1>
+  <p>Take the spots, grow your army, destroy the other headquarters.</p>
+  <label>Your name <input id="name" maxlength="12" autocomplete="off"></label>
+  <div id="nations"></div>
+  <div class="pick"><span>Kingdom color</span><div id="colors"></div></div>
+  <div class="pick"><span>Hat</span><div id="hats"></div></div>
+  <div id="ways">
+    <button id="hostB">Play a friend</button>
+    <span><input id="codeIn" placeholder="Code" aria-label="Game code" maxlength="5" autocomplete="off" autocapitalize="characters"><button id="joinB">Join</button></span>
+    <button id="soloB">Practise against a bot</button>
+  </div>
+  <div id="wait" hidden><p id="waitText"></p><button id="copyB" hidden>Copy link</button> <button id="stopB">Cancel</button></div>
+  <p id="error" role="alert"></p>
+  <small>Walk with WASD, Shift to sprint, Space to jump, hold the right mouse button to look around, scroll to zoom. Left click picks a troop, drag a box for a group, right click sends them. B builds, Q picks all troops, F opens the spot next to you, E waves.<br>On a phone: stick to walk, drag to look, tap to pick and to send.</small>
+</div>
+
+<div id="end" hidden><h1 id="endText"></h1><p id="endMore"></p><button id="againB">Play again</button> <button id="homeB">Menu</button></div>
+
+<script src="../frogs-vs-bugs/vendor/three.min.js"></script>
+<script src="../frogs-vs-bugs/vendor/peerjs.min.js"></script>
+<script src="js/nations.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/net.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
