@@ -10,7 +10,10 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - **Pick one of three upgrades** at every new age
 - **Troops:** left click or drag a box to pick them, double click (or right click) what they should do: go there, take that spot, attack that troop or building. Train them from anywhere and plant a flag where new ones should go
 
-**Keys** (K shows them in the game): B build, T train, 1-9 pick what to build or train, or a saved troop group (hold the number to save), Tab next build tab, R upgrade, X remove, Q all troops, G hold ground, N next age, V airstrike, H go home.
+- **Every troop beats another:** Minutemen beat SEALs, SEALs beat tanks, tanks and howitzers beat groups of Minutemen, Rangers hunt howitzers. Howitzers also outrange machine guns
+- **The bot** has three levels and plays a different plan each match
+
+**Keys** (K shows them in the game): B build, T train, 1-9 pick what to build or train, or a saved troop group (hold the number to save), Tab next build tab, R upgrade, X remove, Q all troops, G hold ground, C fall back, Shift while sending: do it after what they are doing now, N next age, V airstrike, H go home.
 
 **Play locally:** open `index.html` in a browser, with the `frogs-vs-bugs` folder next to this one (three.js and PeerJS are loaded from its `vendor` folder). There is nothing to install or build.
 

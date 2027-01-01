@@ -221,10 +221,10 @@
   $('panel').addEventListener('pointerdown', press); $('panel').addEventListener('click', press);
   function hud() {
     const r = S.rules(g, me), p = g.players[me], pct = i => Math.ceil(g.spots[i].hp / g.spots[i].max * 100) + '%';
-    text($('gold'), `Gold ${Math.floor(p.gold)} (+${S.income(g, me).toFixed(1)}/s)`); news(); text($('army'), `Army ${S.count(g, me)}/${S.room(g, me)}`);
+    tips(); text($('gold'), `Gold ${Math.floor(p.gold)} (+${S.income(g, me).toFixed(1)}/s)`); news(); text($('army'), `Army ${S.count(g, me)}/${S.room(g, me)}`);
     text($('mine'), 'Your HQ ' + pct(me)); $('mine').style.color = css(mine); $('theirs').style.color = css(theirs); bars(); text($('theirs'), (solo ? 'Bot' : Net.rival) + ' HQ ' + pct(1 - me));
     const now = performance.now();
-    if (!solo && !ended && Net.silent() > 3000) note('Waiting for ' + Net.rival, 400);
+    if (!solo && !ended && Net.silent() > 3000) note(`Waiting for ${Net.rival}${Net.silent() > 10000 ? ` (${Math.round(Net.silent() / 1000)}s). They can still come back` : ''}`, 400);
     else if (now > noteT) { const q = near(); text($('note'), q >= 0 && q !== picked && !tool && !mode ? (COARSE ? 'Tap to open: ' : 'F: open ') + S.rules(g, me).spots[g.spots[q].k].name : ''); }
   }
   // ---------- the bars: what to build, which troops are picked, and the upgrade to pick ----------
@@ -243,6 +243,10 @@
     if (P) return does(tool.k, 0) + (P.limit ? `. You have ${S.owned(g, me, tool.k)} of ${P.limit}` : '') + (P.base ? '. Only in your base' : '');
     return { bridge: 'Troops can cross the stream there. Both sides can use it', trench: 'Slows everybody down', burn: 'Opens the way through a forest', up: 'Click or drag over what you built: one level up', remove: 'Click or drag over what you built: half the gold back', power: 'Click where it should hit' }[tool.t];
   }
+  let look4 = ''; function role(k) {                  // what a troop is good at, in a few words
+    const r = S.rules(g, me), q = r.troops[k], foe = S.rules(g, 1 - me).troops, a = Object.entries(q.strong || {}).filter(([e]) => foe[e]).map(([e, v]) => `${v}x damage to ${foe[e].name}s`); if (q.splash) a.push('hits groups'); if (q.breaks) a.push('breaks guns and walls'); if (q.siege >= 1) a.push('hurts the headquarters'); if (q.speed > 6) a.push('fast');
+    return `${q.name}: ${a.join(', ') || 'cheap all-rounder'}`;
+  }
   const trainable = () => { const r = S.rules(g, me); return Object.keys(r.troops).filter(k => !r.troops[k].free && r.troops[k].age <= g.players[me].age); };
   function bars() {
     const r = S.rules(g, me), my = g.players[me], list = army().map(unit), kinds = {}; for (const u of list) kinds[u.k] = (kinds[u.k] || 0) + 1; const calm = list.length && list.every(u => u.hold); let h = '';
@@ -250,9 +254,9 @@
     else if (tool) h = `<p>${about()}</p>`;
     else if (mode === 'train') {
       const q = g.spots.filter(p => p.o === me && p.q.length), n = q.reduce((a, p) => a + p.q.length, 0), to = my.rally, place = to && (to.i === undefined ? 'the flag' : r.spots[g.spots[to.i].k].name);
-      h = `<p>${n ? `Training ${n}. ` : ''}${to ? `New troops go to ${place}` : COARSE ? 'Tap the ground to choose where new troops go' : 'Right click the ground to choose where new troops go'}</p><div class="bits">${trainable().map((k, i) => { const no = S.why(g, me, { t: 'train', k }); return `<button data-train="${k}" class="${no ? 'poor' : ''}">${key(i + 1)}${r.troops[k].name}<small>${no && !/gold/.test(no) ? no : S.price.troop(g, me, k)}</small></button>`; }).join('')}${to ? '<button data-do="stay">Forget the flag</button>' : ''}</div>`;
+      h = `<p>${look4 && r.troops[look4] ? role(look4) : ''}</p><p>${n ? `Training ${n}. ` : ''}${to ? `New troops go to ${place}` : COARSE ? 'Tap the ground to choose where new troops go' : 'Right click the ground to choose where new troops go'}</p><div class="bits">${trainable().map((k, i) => { const no = S.why(g, me, { t: 'train', k }); return `<button data-train="${k}" class="${no ? 'poor' : ''}">${key(i + 1)}${r.troops[k].name}<small>${no && !/gold/.test(no) ? no : S.price.troop(g, me, k)}</small></button>`; }).join('')}${to ? '<button data-do="stay">Forget the flag</button>' : ''}</div>`;
     }
-    if (list.length && mode !== 'build' && !tool) h += `<div class="bits">${Object.entries(kinds).map(([k, n]) => `<button data-kind="${k}">${n} ${r.troops[k].name}</button>`).join('')}<button data-do="hold">${key('G')}${calm ? 'Chase again' : 'Hold ground'}</button><button data-do="none" aria-label="Unselect">✕</button></div>`;
+    if (list.length && mode !== 'build' && !tool) h += `<div class="bits">${Object.entries(kinds).map(([k, n]) => `<button data-kind="${k}">${n} ${r.troops[k].name}</button>`).join('')}<button data-do="hold">${key('G')}${calm ? 'Chase again' : 'Hold ground'}</button><button data-do="back">${key('C')}Fall back</button><button data-do="none" aria-label="Unselect">✕</button></div>`;
     const sets = COARSE || mode ? [] : [...groups.keys()].sort().filter(n => alive(n).length); if (sets.length) h += `<div class="bits tabs">${sets.map(n => `<button data-set="${n}">${key(n)}${alive(n).length} troops</button>`).join('')}</div>`;
     h += `<div class="bits"><button data-do="build" class="${mode === 'build' ? 'on' : ''}">${key('B')}Build</button><button data-do="train" class="${mode === 'train' ? 'on' : ''}">${key('T')}Train</button><button data-do="all">${key('Q')}All troops</button>${COARSE ? `<button data-do="box" class="${boxing ? 'on' : ''}">Select</button>` : ''}</div>`;
     if (h !== barDrawn) { barDrawn = h; $('bar').innerHTML = h; $('hud').style.setProperty('--bar', $('bar').offsetHeight + 'px'); }
@@ -262,19 +266,33 @@
     const age = S.picking(g, me), c = age ? `<b>${r.ages[age].name} age: pick one upgrade</b><div>${r.paths[age].map((p, n) => `<button data-pick="${n}"><b>${p.name}</b><small>${p.text}</small></button>`).join('')}</div>` : ''; if (c !== cardsDrawn) { cardsDrawn = c; $('cards').innerHTML = c; $('cards').hidden = !c; }
     const o = 1 - me, now = g.players[o].paths.join(); if (now !== theirPaths) { if (theirPaths) { const i = g.players[o].paths.findIndex((n, q) => String(n) !== theirPaths.split(',')[q]), p = S.rules(g, o).paths[i]; if (p && p[g.players[o].paths[i]]) note(`${solo ? 'Bot' : Net.rival} picked ${p[g.players[o].paths[i]].name}`, 4000); } theirPaths = now; }
   }
+  /* The first match: one thing to do at a time, until all are done. [what to do, on a phone, is it done?] */
+  const TIPS = [
+    ['Press Q to pick your troops, then double click the gold mine ahead', 'Tap All troops, then double tap the gold mine ahead', () => S.held(g, me, 'gold') > 0 || g.units.some(u => u.s === me && u.to > 1)],
+    ['Press B, then click near you to build a farm. It earns gold', 'Tap Build, then tap near you to build a farm. It earns gold', () => g.pieces.some(p => p.s === me && S.rules(g, me).pieces[p.k] && S.rules(g, me).pieces[p.k].income)],
+    ['Press T, then 1, to train more troops', 'Tap Train, then pick a troop', () => g.players[me].tally.trained > 0],
+    ['Take more spots. Gold mines earn gold, and barracks train troops too', 'Take more spots. Gold mines earn gold, and barracks train troops too', () => g.spots.filter((p, i) => i > 1 && p.o === me).length > 3],
+    ['Save up for the next age (N). It brings better troops', 'Save up for the next age, at the top. It brings better troops', () => g.players[me].age > 0 || g.players[me].aging > 0],
+    ['Only heavy troops really hurt a headquarters. Gather them and attack together', 'Only heavy troops really hurt a headquarters. Gather them and attack together', () => g.spots[1 - me].hp < g.spots[1 - me].max * .95]
+  ];
+  let tip = 0; try { tip = +localStorage.getItem('ink-kingdoms-tip') || 0; } catch (e) { /* private window */ }
+  const learnt = n => { tip = n; try { localStorage.setItem('ink-kingdoms-tip', n); } catch (e) { /* private window */ } };
+  function tips() { while (TIPS[tip] && TIPS[tip][2]()) learnt(tip + 1); const t = TIPS[tip]; $('tip').hidden = !t || ended; if (t) text($('tipText'), t[COARSE ? 1 : 0]); }
+  $('tipX').onclick = e => { e.target.blur(); learnt(TIPS.length); tips(); };
   const setMode = m => { mode = m; tool = null; boxing = false; if (m === 'build') { chosen.clear(); setTool(tools()[0][0]); } else if (m) { picked = pieceAt = -1; panel(); } bars(); };
   const choose = ids => { setMode(''); chosen.clear(); for (const id of ids) chosen.add(id); picked = pieceAt = -1; panel(); bars(); }, all = () => choose(g.units.filter(u => u.s === me).map(u => u.id));
   const openTab = n => { group = (n + GROUPS.length) % GROUPS.length; setTool(tools()[0][0]); };
   const DO = {
-    build: () => setMode(mode === 'build' ? '' : 'build'), train: () => setMode(mode === 'train' ? '' : 'train'), all, none: () => chosen.clear(), stay: () => order({ t: 'rally' }), age: () => order({ t: 'age' }),
+    build: () => setMode(mode === 'build' ? '' : 'build'), train: () => setMode(mode === 'train' ? '' : 'train'), all, none: () => chosen.clear(), back: () => { const a = army(); if (a.length && order({ t: 'move', u: a, i: me, run: true })) note('Falling back to your headquarters without fighting'); }, stay: () => order({ t: 'rally' }), age: () => order({ t: 'age' }),
     box: () => { const on = !boxing; setMode(''); boxing = on; }, hold: () => { const a = army(); if (a.length) order({ t: 'stance', u: a, hold: !a.every(id => unit(id).hold) }); },
     power: () => { const on = tool && tool.t === 'power', P = S.rules(g, me).power; if (!P) return; if (on) { setMode(''); return; } const no = S.why(g, me, { t: 'power', c: 0 }); if (no) note(no); else { setMode(''); setTool({ t: 'power' }); } }
   };
   const tapBar = e => {
     const b = e.target.closest('button'); if (!b || b.disabled || (e.type === 'click' && e.detail)) return; const d = b.dataset;
-    if (d.tool) setTool(JSON.parse(d.tool)); else if (d.group) openTab(+d.group); else if (d.pick) order({ t: 'pick', n: +d.pick }); else if (d.train) order({ t: 'train', k: d.train }); else if (d.set) choose(alive(+d.set)); else if (d.kind) { for (const id of army()) if (unit(id).k !== d.kind) chosen.delete(id); } else if (d.do) DO[d.do](); bars();
+    if (d.tool) setTool(JSON.parse(d.tool)); else if (d.group) openTab(+d.group); else if (d.pick) order({ t: 'pick', n: +d.pick }); else if (d.train) { look4 = d.train; order({ t: 'train', k: d.train }); } else if (d.set) choose(alive(+d.set)); else if (d.kind) { for (const id of army()) if (unit(id).k !== d.kind) chosen.delete(id); } else if (d.do) DO[d.do](); bars();
   };
   for (const id of ['bar', 'cards', 'side']) { $(id).addEventListener('pointerdown', tapBar); $(id).addEventListener('click', tapBar); }
+  $('bar').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest('[data-train]'); if (b && b.dataset.train !== look4) { look4 = b.dataset.train; bars(); } });
   // ---------- what just happened: spots won and lost, new ages, enemies in my base ----------
   let old = null; function news() {
     const now = { o: g.spots.map(p => p.o), ages: g.players.map(p => p.age), hp: g.spots[me].hp, in: g.units.some(u => u.s !== me && seen.has(u.id) && S.inBase(g, me, u)), hit: old ? old.hit : 0 }, r = S.rules(g, me), t = performance.now();
@@ -308,15 +326,15 @@
     return foe ? { foe } : h ? { i: h.object.spot } : { c: ground(x, y) };
   }
   // the picked troops do what is there: attack it, take or guard that spot, or go there. Without troops, while training: new troops go there
-  function sendTo(x, y) {
+  function sendTo(x, y, later) {                      // later: after what they are doing now
     const u = army(), { foe, i, c } = what(x, y), p = foe || (i === undefined ? c >= 0 && S.mid(c) : g.spots[i]); if (!p) return;
     if (!u.length) { if ((mode === 'train' || picked === me) && !foe && order(i === undefined ? { t: 'rally', c } : { t: 'rally', i })) { pip(p.x, p.z, 0xffd54a); note('New troops will go here'); bars(); } return; }
-    if (order(foe ? { t: 'attack', u, id: foe.id } : i === undefined ? { t: 'move', u, c } : { t: 'move', u, i })) pip(p.x, p.z, foe || (i !== undefined && p.o === 1 - me) ? 0xff4030 : 0x40e060);
+    const o = foe ? { t: 'attack', u, id: foe.id } : i === undefined ? { t: 'move', u, c } : { t: 'move', u, i }; if (later) { o.q = true; note('After that: ' + (foe ? 'attack' : i === undefined ? 'go there' : S.rules(g, me).spots[g.spots[i].k].name)); } if (order(o)) pip(p.x, p.z, foe || (i !== undefined && p.o === 1 - me) ? 0xff4030 : 0x40e060);
   }
   // a double click: the first click may have unpicked the troops, so they are picked again
   let first = null; function tapTwice(x, y, more, touch) {
     const now = performance.now(), again = first && now - first.at < 380 && Math.hypot(x - first.x, y - first.y) < (touch ? 26 : 12) && first.ids.length;
-    if (again) { chosen.clear(); for (const id of first.ids) chosen.add(id); first = null; picked = pieceAt = -1; sendTo(x, y); panel(); bars(); return; }
+    if (again) { chosen.clear(); for (const id of first.ids) chosen.add(id); first = null; picked = pieceAt = -1; sendTo(x, y, more); panel(); bars(); return; }
     const twin = first && first.kind && now - first.at < 380 && Math.hypot(x - first.x, y - first.y) < (touch ? 26 : 12) ? first.kind : ''; first = { at: now, x, y, ids: army() };
     const hit = tapOn(x, y, more, touch); if (!hit) return; first = { at: now, x, y, ids: [], kind: hit };      // on my own troops a click picks one, and a double click all of that kind in view
     if (twin === hit) { for (const u of g.units) { const p = u.s === me && u.k === hit && onScreen(u); if (p && p[0] > 0 && p[1] > 0 && p[0] < innerWidth && p[1] < innerHeight) chosen.add(u.id); } first = null; bars(); }
@@ -342,7 +360,7 @@
   const playing = () => g && !ended;
   const goHome = () => { const d = me ? -1 : 1, b = g.spots[me]; Object.assign(you, { x: b.x + d * 7.5, y: 0, z: 0, r: d * Math.PI / 2, v: 0, up: 0 }); yaw = you.r; Object.assign(eye, { x: you.x, y: 0, z: 0, yaw }); };
   const KEYS = {
-    Space: jump, KeyE: () => { you.w = 1.5; }, KeyF: () => { const q = near(); if (q >= 0) { setMode(''); picked = q; panel(); } }, KeyB: DO.build, KeyT: DO.train, KeyQ: all, KeyG: DO.hold, KeyN: DO.age, KeyV: DO.power, KeyH: goHome, KeyK: () => { $('keys').hidden = !$('keys').hidden; },
+    Space: jump, KeyE: () => { you.w = 1.5; }, KeyF: () => { const q = near(); if (q >= 0) { setMode(''); picked = q; panel(); } }, KeyB: DO.build, KeyT: DO.train, KeyQ: all, KeyG: DO.hold, KeyC: DO.back, KeyN: DO.age, KeyV: DO.power, KeyH: goHome, KeyK: () => { $('keys').hidden = !$('keys').hidden; },
     Tab: () => { if (mode === 'build') openTab(group + 1); else if (!mode) setMode('build'); },
     KeyR: () => { if (mode === 'build') { setTool({ t: 'up' }); return; } const c = mouse.in ? mineAt(mouse.x, mouse.y) : -1, q = c >= 0 ? c : pieceAt; if (q >= 0) order({ t: 'up', c: q }); },
     KeyX: () => { if (mode === 'build') setTool({ t: 'remove' }); else if (pieceAt >= 0) order({ t: 'remove', c: pieceAt }); },
@@ -351,7 +369,7 @@
   // a number: in build mode a piece, in training one more of that troop (held down: many), else a group of troops: held down it saves the picked ones
   let held = null; const number = (n, again) => {
     if (mode === 'build') { const q = tools()[n - 1]; if (q && q[3] === n && !again) setTool(q[0]); }
-    else if (mode === 'train') { const k = trainable()[n - 1]; if (k) order({ t: 'train', k }); }
+    else if (mode === 'train') { const k = trainable()[n - 1]; if (k) { look4 = k; order({ t: 'train', k }, again); bars(); } }
     else if (!again) held = { n, t: setTimeout(() => { held = null; const a = army(); if (a.length) { groups.set(n, a); note(`Group ${n} saved: ${a.length} troops`); bars(); } }, 350) };
   };
   addEventListener('keydown', e => {
@@ -377,13 +395,15 @@
   const drop = e => {
     if (!drag || e.pointerId !== drag.id) return; const d = drag, tap = d.far < 8 && e.type === 'pointerup', x = e.clientX, y = e.clientY; drag = null; box.hidden = true; if (!playing() || e.type !== 'pointerup' || d.does === 'paint') return;
     if (!tap) { if (d.does !== 'box') return; if (!e.shiftKey && !d.touch) chosen.clear(); for (const u of g.units) if (u.s === me) { const p = onScreen(u); if (p && p[0] > Math.min(x, d.sx) && p[0] < Math.max(x, d.sx) && p[1] > Math.min(y, d.sy) && p[1] < Math.max(y, d.sy)) chosen.add(u.id); } if (chosen.size) { picked = pieceAt = -1; boxing = false; } panel(); bars(); return; }
-    if (!d.touch && d.button === 2) sendTo(x, y); else if (d.touch && tool) place(ground(x, y)); else if (d.touch || d.button === 0) tapTwice(x, y, e.shiftKey, d.touch);
+    if (!d.touch && d.button === 2) sendTo(x, y, e.shiftKey); else if (d.touch && tool) place(ground(x, y)); else if (d.touch || d.button === 0) tapTwice(x, y, e.shiftKey, d.touch);
   };
   canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
   canvas.addEventListener('wheel', e => { e.preventDefault(); eye.want = Math.max(6, Math.min(45, eye.want * (1 + Math.sign(e.deltaY) * .12))); }, { passive: false });
   const pad = $('stick'), nub = pad.firstElementChild, steer = e => { const b = pad.getBoundingClientRect(); let x = (e.clientX - b.left - 55) / 45, y = (b.top + 55 - e.clientY) / 45; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; nub.style.transform = `translate(${x * 35}px,${-y * 35}px)`; }, free = () => { stick.x = stick.y = 0; nub.style.transform = ''; };
   pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) steer(e); }); pad.addEventListener('pointerup', free); pad.addEventListener('pointercancel', free);
-  $('jumpB').onpointerdown = jump; $('waveB').onclick = e => { you.w = 1.5; e.target.blur(); }; $('leaveB').onclick = () => home(''); $('homeKey').onclick = e => { goHome(); e.target.blur(); }; $('keysB').onclick = e => { KEYS.KeyK(); e.target.blur(); };
+  $('jumpB').onpointerdown = jump; $('waveB').onclick = e => { you.w = 1.5; e.target.blur(); }; let sure = 0; $('leaveB').onclick = e => { e.target.blur(); if (performance.now() < sure) { sure = 0; text($('leaveB'), 'Leave'); home(''); return; } sure = performance.now() + 3000; text($('leaveB'), 'Sure? Leave'); setTimeout(() => text($('leaveB'), 'Leave'), 3000); };      // one wrong press must not end a long match
+  addEventListener('beforeunload', e => { if (playing()) { e.preventDefault(); e.returnValue = ''; } });
+  $('homeKey').onclick = e => { goHome(); e.target.blur(); }; $('keysB').onclick = e => { KEYS.KeyK(); e.target.blur(); };
 
   // ---------- the clock ----------
   let last = performance.now(), slow = 0;
@@ -391,7 +411,7 @@
     left = Math.min(left + dt * (solo ? 1 : Net.rate()), solo ? .5 : 2);
     while (left >= S.DT && !ended) {
       if (!solo && !Net.ready()) { left = S.DT * .999; break; }
-      left -= S.DT; remember(); if (solo) { if (g.n % 40 === 0) for (const c of S.bot(g, 1)) S.command(g, 1, c); S.step(g); } else Net.run(g);
+      left -= S.DT; remember(); if (solo) { if (g.n % 40 === 0) for (const c of S.bot(g, 1, look.bot)) S.command(g, 1, c); S.step(g); } else Net.run(g);
       if (!document.hidden) shots(); if (g.n % 4 === 0) spy(); if (g.over) finish();
     }
     if (!solo) Net.flush();
@@ -414,7 +434,11 @@
     const d = seat ? -1 : 1; Object.assign(you, { x: g.spots[seat].x + d * 7.5, y: 0, z: 0, r: d * Math.PI / 2, v: 0, w: 0, up: 0 }); yaw = you.r; pitch = .35; Object.assign(eye, { x: you.x, y: 0, z: 0, yaw, pitch }); hero.o.visible = true; hero.name.write(myName(), css(mine)); pal.name.write(alone ? 'Bot' : Net.rival, css(theirs));
     $('menu').hidden = true; $('end').hidden = true; $('hud').hidden = false; spy(); hud(); panel();
   }
-  function finish() { ended = true; if (!solo) Net.done(); spy(); text($('endText'), g.winner < 0 ? 'Draw' : g.winner === me ? 'You won' : 'You lost'); text($('endMore'), ''); $('againB').hidden = false; $('againB').disabled = false; $('end').hidden = false; }
+  function finish() { ended = true; if (!solo) Net.done(); spy(); text($('endText'), g.winner < 0 ? 'Draw' : g.winner === me ? 'You won' : 'You lost'); text($('endMore'), ''); tally(); $('againB').hidden = false; $('againB').disabled = false; $('end').hidden = false; }
+  function tally() {                                  // both kingdoms side by side
+    const o = 1 - me, a = g.players[me].tally, b = g.players[o].tally, age = s => S.rules(g, s).ages[g.players[s].age].name, rows = [['', myName(), solo ? 'Bot' : Net.rival], ['Age reached', age(me), age(o)], ['Gold earned', Math.round(a.earned), Math.round(b.earned)], ['Troops trained', a.trained, b.trained], ['Troops lost', a.lost, b.lost], ['Pieces built', a.built, b.built], ['Spots held', ...[me, o].map(s => g.spots.filter((p, i) => i > 1 && p.o === s).length)]];
+    const m = Math.floor(g.n * S.DT / 60), el = $('tally'); el.replaceChildren(...rows.map(r => { const tr = document.createElement('tr'); for (const v of r) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } return tr; })); text($('endTime'), `The match took ${m} min ${Math.floor(g.n * S.DT % 60)} s`);
+  }
   function home(why) { Net.leave(); g = null; ended = false; hero.o.visible = pal.o.visible = false; $('hud').hidden = $('end').hidden = $('wait').hidden = true; $('menu').hidden = $('ways').hidden = false; text($('error'), why || ''); }
   $('againB').onclick = () => { if (solo) start(g.nations, me, true, botLook()); else { $('againB').disabled = true; text($('endMore'), 'Waiting for ' + Net.rival); Net.again(); } }; $('homeB').onclick = () => home('');
 
@@ -422,11 +446,11 @@
   let nation = Object.keys(N.all)[0]; const myName = () => Net.tidyName($('name').value || 'Player');
   function nations() { $('nations').replaceChildren(...Object.entries(N.all).map(([id, n]) => { const b = document.createElement('button'), add = (t, tag = 'small') => { const e = document.createElement(tag); e.textContent = t; b.append(e); }; b.className = id === nation ? 'on' : ''; b.setAttribute('aria-pressed', id === nation); add(n.flag + ' ' + n.name, 'b'); for (const p of n.perks) add(p.name + ': ' + p.text); if (n.power) add('Power: ' + n.power.name); if (N.own(id).length) add('Only here: ' + N.own(id).join(', ')); b.onclick = () => { nation = id; nations(); }; return b; })); } nations();
   // how my kingdom looks: kept in the browser, and sent to the friend
-  const lookIn = o => ({ color: o && Number.isInteger(o.color) && COLORS[o.color] ? o.color : 0, hat: o && Number.isInteger(o.hat) && HATS[o.hat] ? o.hat : 0 }), botLook = () => ({ color: Math.floor(Math.random() * COLORS.length), hat: Math.floor(Math.random() * HATS.length) });
+  const lookIn = o => ({ color: o && Number.isInteger(o.color) && COLORS[o.color] ? o.color : 0, hat: o && Number.isInteger(o.hat) && HATS[o.hat] ? o.hat : 0, bot: o && [0, 1, 2].includes(o.bot) ? o.bot : 0 }), botLook = () => ({ color: Math.floor(Math.random() * COLORS.length), hat: Math.floor(Math.random() * HATS.length) });
   let look = lookIn(null); try { look = lookIn(JSON.parse(localStorage.getItem('ink-kingdoms-look'))); } catch (e) { /* private window */ }
   function looks() {
     const row = (id, list, now, make, set) => $(id).replaceChildren(...list.map((v, i) => { const b = document.createElement('button'); make(b, v, i); b.classList.toggle('on', i === now); b.setAttribute('aria-pressed', i === now); b.onclick = () => { set(i); try { localStorage.setItem('ink-kingdoms-look', JSON.stringify(look)); } catch (e) { /* private window */ } looks(); }; return b; }));
-    row('colors', COLORS, look.color, (b, c, i) => { b.style.background = '#' + c.toString(16).padStart(6, '0'); b.setAttribute('aria-label', 'Color ' + (i + 1)); }, i => { look.color = i; }); row('hats', HATS, look.hat, (b, n) => { b.textContent = n; }, i => { look.hat = i; });
+    row('colors', COLORS, look.color, (b, c, i) => { b.style.background = '#' + c.toString(16).padStart(6, '0'); b.setAttribute('aria-label', 'Color ' + (i + 1)); }, i => { look.color = i; }); row('hats', HATS, look.hat, (b, n) => { b.textContent = n; }, i => { look.hat = i; }); row('bots', ['Easy', 'Normal', 'Hard'], look.bot, (b, n) => { b.textContent = n; }, i => { look.bot = i; });
   } looks();
   const hooks = () => ({
     name: myName(), nation: () => nation, look: () => look, code(c) { link = location.href.split('#')[0] + '#' + c; text($('waitText'), 'Code: ' + c + '. Send it or the link to your friend and keep this page open.'); $('copyB').hidden = false; },

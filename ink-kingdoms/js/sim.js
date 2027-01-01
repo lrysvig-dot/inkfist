@@ -24,7 +24,7 @@
   }
 
   const R = (g, s) => N.rules(g.nations[s]), dist = (a, b) => { const x = a.x - b.x, z = a.z - b.z; return Math.sqrt(x * x + z * z); };
-  const M = (g, s, k) => { const r = R(g, s); let v = r.mult[k]; g.players[s].paths.forEach((n, i) => { if (n >= 0) v *= r.paths[i][n].mult[k] || 1; }); for (const p of g.pieces) if (p.s === s && p.t <= 0 && p.k !== 'bridge') { const q = r.pieces[p.k].mult; if (q && q[k]) for (let i = 0; i <= p.lv; i++) v *= q[k]; } return v; };     // a country's perks, the picked upgrades and the buildings together
+  const M = (g, s, k) => { const r = R(g, s); let v = r.mult[k]; g.players[s].paths.forEach((n, i) => { if (n >= 0) v *= r.paths[i][n].mult[k] || 1; }); if (r.boosts[k]) for (const p of g.pieces) if (p.s === s && p.t <= 0 && p.k !== 'bridge') { const q = r.pieces[p.k].mult; if (q && q[k]) for (let i = 0; i <= p.lv; i++) v *= q[k]; } return v; };     // a country's perks, the picked upgrades and the buildings together
   const held = (g, s, k) => g.spots.reduce((n, p) => n + (p.o === s && p.k === k ? 1 : 0), 0);
   const count = (g, s) => g.units.reduce((n, u) => n + (u.s === s && !R(g, s).troops[u.k].free ? 1 : 0), 0) + g.spots.reduce((n, p) => n + (p.o === s ? p.q.length : 0), 0);
   const sum = (g, s, f) => { const r = R(g, s); let n = 0; for (const p of g.pieces) if (p.s === s && p.t <= 0 && p.hp > 0 && p.k !== 'bridge') n += f(r.pieces[p.k], p, r.levels[p.lv]); return n; };
@@ -38,14 +38,14 @@
 
   function create(nations) {
     const g = { n: 0, nations: nations.map(N.known), players: [], spots: [], units: [], pieces: [], trench: [], fire: [-1, -1, -1, -1], strikes: [], shots: [], id: 1, ver: 1, over: false, winner: -1 };     // fire: seconds a forest still burns, -1: standing, 0: gone. ver goes up whenever the way changes
-    for (const s of [0, 1]) g.players.push({ gold: R(g, s).gold, age: 0, aging: 0, cool: 0, rally: null, paths: R(g, s).ages.map(() => -1) });
+    for (const s of [0, 1]) g.players.push({ gold: R(g, s).gold, age: 0, aging: 0, cool: 0, rally: null, tally: { trained: 0, lost: 0, built: 0, earned: 0 }, paths: R(g, s).ages.map(() => -1) });
     MAP.forEach(([k, x, z], i) => { const hp = i < 2 ? R(g, i).spots.hq.hp : 0; g.spots.push({ k, x, z, o: i < 2 ? i : -1, hp, max: hp, q: [], t: 0, cap: 0, by: -1, cd: 0, hold: 0 }); });
     for (const s of [0, 1]) for (const k of R(g, s).start) spawn(g, s, k, s);
     return g;
   }
   function spawn(g, s, k, i) {
     const T = R(g, s).troops[k], p = g.spots[i], id = g.id++, o = SLOTS[(id >> 1) % SLOTS.length], f = s ? -1 : 1, hp = T.hp * age(g, s).power * M(g, s, 'troopHp');
-    g.units.push({ id, s, k, x: p.x + o[0] * f, z: p.z + o[1] * f, hp, max: hp, cd: 0, to: i, c: 0, slot: 0, aim: 0, hold: false, trap: 0 });
+    g.units.push({ id, s, k, x: p.x + o[0] * f, z: p.z + o[1] * f, hp, max: hp, cd: 0, to: i, c: 0, slot: 0, aim: 0, hold: false, run: false, then: [], trap: 0 });
     const q = g.players[s].rally, u = g.units[g.units.length - 1]; if (q) { u.to = q.i === undefined ? -1 : q.i; u.c = q.i === undefined ? q.c : 0; u.slot = id >> 1; }      // new troops go to the meeting point
   }
   // where a unit is going: to a spot (`to`), or, if that is -1, to its place in a group round square `c`
@@ -108,7 +108,8 @@
 
   // ---------- moves ----------
   /* { t: 'attack', u: [ids], id: an enemy troop or piece },
-     { t: 'move', u: [ids], i: spot } or { t: 'move', u: [ids], c: square }, { t: 'stance', u: [ids], hold: true or false }, { t: 'up', c: square of a piece },
+     { t: 'move', u: [ids], i: spot } or { t: 'move', u: [ids], c: square } (run: true: without stopping to fight),
+     both with q: true: after what they are doing now, { t: 'stance', u: [ids], hold: true or false }, { t: 'up', c: square of a piece },
      { t: 'train', i: spot, k: troop } or, wherever the queue is shortest, { t: 'train', k: troop }, { t: 'cancel', i: spot, n: place in the queue },
      { t: 'rally', i: spot } or { t: 'rally', c: square }: where new troops go, { t: 'rally' }: they stay where they were trained,
      { t: 'send', i: spot, n: how many (0: all) }, { t: 'age' }, { t: 'pick', n: which upgrade }, { t: 'power', i: spot } or { t: 'power', c: square },
@@ -130,7 +131,7 @@
     if (c.t === 'pick') { const i = picking(g, s); return !i ? 'Nothing to pick' : Number.isInteger(c.n) && r.paths[i][c.n] ? '' : 'No such upgrade'; }
     if (c.t === 'rally' && c.i === undefined && c.c === undefined) return '';
     if (c.t === 'move' || c.t === 'stance' || c.t === 'attack' || c.t === 'rally') {
-      if (c.t !== 'rally' && (!Array.isArray(c.u) || !c.u.length || c.u.length > 100 || !c.u.every(Number.isInteger))) return 'No troops selected';
+      if (c.t !== 'rally' && (!Array.isArray(c.u) || !c.u.length || c.u.length > 400 || !c.u.every(Number.isInteger))) return 'No troops selected';
       if (c.t === 'attack') return Number.isInteger(c.id) && (g.units.some(q => q.id === c.id && q.s !== s) || g.pieces.some(q => q.id === c.id && q.s !== s)) ? '' : 'It is gone already';
       if (c.t === 'stance') return typeof c.hold === 'boolean' ? '' : 'Hold or not?';
       return c.i !== undefined ? Number.isInteger(c.i) && p ? '' : 'No such spot' : Number.isInteger(c.c) && c.c >= 0 && c.c < CELLS && !HOUSE[c.c] && !(WATER[c.c] && !ways(g).at.has(c.c)) && !(WOOD[c.c] >= 0 && g.fire[WOOD[c.c]] !== 0) ? '' : 'They can\'t stand there';
@@ -164,6 +165,8 @@
   function put(g, s, k, c, hp, t) { g.pieces.push(Object.assign({ id: g.id++, s, k, c, hp, max: hp, t, lv: 0, cd: 0, used: 0 }, mid(c))); g.ver++; }
   const wallish = P => P.solid && !P.dmg && !P.heal && !P.base;
   const worth = (g, s, q) => { let n = price.piece(g, s, q.k, R(g, s).pieces[q.k].more ? Math.max(0, owned(g, s, q.k) - 1) : 0); for (let i = 0; i < q.lv; i++) n += price.up(g, s, { k: q.k, lv: i }); return n; };     // what a piece has cost so far
+  function begin(u, o) { u.run = !!o.run; if (o.id) { u.aim = o.id; return; } u.aim = 0; u.to = Number.isInteger(o.i) ? o.i : -1; u.c = u.to < 0 ? o.c : 0; u.slot = o.slot; }      // what a troop does now
+  const there = (g, u) => !u.aim && (u.to >= 0 ? g.spots[u.to].o === u.s && dist(u, g.spots[u.to]) < NEAR : dist(u, mid(u.c)) < 6);      // done with it?
   function command(g, s, c) {
     if (why(g, s, c)) return false; c = full(g, s, c);
     const r = R(g, s), me = g.players[s], p = g.spots[c.i];
@@ -173,19 +176,23 @@
       for (const q of g.pieces) if (q.s === s && q.k !== 'bridge' && wallish(r.pieces[q.k])) { q.hp *= up; q.max *= up; }
     }
     else if (c.t === 'rally') me.rally = c.i !== undefined ? { i: c.i } : c.c !== undefined ? { c: c.c } : null;
-    else if (c.t === 'cancel') { me.gold += price.troop(g, s, p.q[c.n]); p.q.splice(c.n, 1); if (!c.n) p.t = 0; }
-    else if (c.t === 'train') { me.gold -= price.troop(g, s, c.k); p.q.push(c.k); }
-    else if (c.t === 'build') { const P = r.pieces[c.k]; me.gold -= price.piece(g, s, c.k); put(g, s, c.k, c.c, P.hp * age(g, s).power * M(g, s, 'buildHp') * (wallish(P) ? M(g, s, 'wallHp') : 1), r.buildTime); }
-    else if (c.t === 'remove') { const q = ways(g).at.get(c.c); me.gold += (q.k === 'bridge' ? price.tool(g, s, 'bridge') : worth(g, s, q)) / 2; g.pieces = g.pieces.filter(a => a !== q); g.ver++; }
+    else if (c.t === 'cancel') { me.gold += price.troop(g, s, p.q[c.n]); p.q.splice(c.n, 1); me.tally.trained--; if (!c.n) p.t = 0; }
+    else if (c.t === 'train') { me.gold -= price.troop(g, s, c.k); p.q.push(c.k); me.tally.trained++; }
+    else if (c.t === 'build') { const P = r.pieces[c.k]; me.tally.built++; me.gold -= price.piece(g, s, c.k); put(g, s, c.k, c.c, P.hp * age(g, s).power * M(g, s, 'buildHp') * (wallish(P) ? M(g, s, 'wallHp') : 1), r.buildTime); }
+    else if (c.t === 'remove') { const q = ways(g).at.get(c.c); me.gold += (q.k === 'bridge' ? price.tool(g, s, 'bridge') : worth(g, s, q)) / 2 * q.hp / q.max; g.pieces = g.pieces.filter(a => a !== q); g.ver++; }
     else if (c.t === 'up') { const q = ways(g).at.get(c.c), x = r.levels[q.lv + 1].hp / r.levels[q.lv].hp; me.gold -= price.up(g, s, q); q.lv++; q.hp *= x; q.max *= x; q.t = Math.max(q.t, 1); }
-    else if (c.t === 'move') { let n = 0; for (const u of g.units) if (u.s === s && c.u.includes(u.id)) { u.to = c.i === undefined ? -1 : c.i; u.c = c.i === undefined ? c.c : 0; u.slot = n++; u.aim = 0; } }
-    else if (c.t === 'attack') { for (const u of g.units) if (u.s === s && c.u.includes(u.id)) u.aim = c.id; }
+    else if (c.t === 'move' || c.t === 'attack') {
+      const ids = new Set(c.u); let n = 0; for (const u of g.units) if (u.s === s && ids.has(u.id)) {
+        const o = c.t === 'attack' ? { id: c.id } : { i: c.i, c: c.c, run: c.run === true, slot: n++ };
+        if (c.q === true) { if (u.then.length < 8) u.then.push(o); } else { u.then = []; begin(u, o); }
+      }
+    }
     else if (c.t === 'stance') { for (const u of g.units) if (u.s === s && c.u.includes(u.id)) u.hold = c.hold; }
     else if (c.t === 'bridge') { me.gold -= price.tool(g, s, 'bridge'); put(g, s, 'bridge', c.c, r.tools.bridge.hp, 0); }
     else if (c.t === 'trench') { me.gold -= price.tool(g, s, 'trench'); g.trench.push(c.c); g.ver++; }
     else if (c.t === 'burn') { me.gold -= price.tool(g, s, 'burn'); g.fire[WOOD[c.c]] = r.tools.burn.time; }
     else if (c.t === 'power') { me.cool = r.power.cool * M(g, s, 'powerCool'); const a = p || mid(c.c); g.strikes.push({ s, x: a.x, z: a.z, t: r.power.delay }); }
-    else if (c.t === 'send') { const mine = g.units.filter(u => u.s === s && (u.to !== c.i || u.aim)).map(u => [dist(u, p), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id); for (const [, u] of c.n ? mine.slice(0, c.n) : mine) { u.to = c.i; u.aim = 0; } }
+    else if (c.t === 'send') { const mine = g.units.filter(u => u.s === s && (u.to !== c.i || u.aim)).map(u => [dist(u, p), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id); for (const [, u] of c.n ? mine.slice(0, c.n) : mine) { u.to = c.i; u.aim = 0; u.run = false; u.then = []; } }
     return true;
   }
 
@@ -194,7 +201,7 @@
   function step(g) {
     g.shots = []; if (g.over) return; g.n++;
     for (const s of [0, 1]) {
-      const me = g.players[s]; me.gold += income(g, s) * DT; me.cool = Math.max(0, me.cool - DT);
+      const me = g.players[s]; const won = income(g, s) * DT; me.gold += won; me.tally.earned += won; me.cool = Math.max(0, me.cool - DT);
       if (me.aging > 0) { me.aging -= DT; if (me.aging <= 0) { me.aging = 0; me.age++; } }
     }
     g.fire.forEach((t, i) => { if (t > 0) { g.fire[i] = Math.max(0, t - DT); if (!g.fire[i]) g.ver++; } });
@@ -211,33 +218,36 @@
     apart(g, w);
     for (const p of g.pieces) if (p.k !== 'bridge') work(g, p, side[p.s]);
     g.spots.forEach((p, i) => hold(g, p, i, side));
-    g.units = g.units.filter(u => u.hp > 0);
+    for (const u of g.units) if (u.hp <= 0) g.players[u.s].tally.lost++; g.units = g.units.filter(u => u.hp > 0);
     if (g.pieces.some(p => p.hp <= 0)) { g.pieces = g.pieces.filter(p => p.hp > 0); g.ver++; }
     // no time limit: a match goes on until a headquarters falls
     const a = g.spots[0], b = g.spots[1]; if (a.hp <= 0 || b.hp <= 0) { g.over = true; g.winner = a.hp > 0 ? 0 : b.hp > 0 ? 1 : -1; }
   }
-  const nearest = (u, list, far) => { let out = null; for (const e of list) { if (e.hp <= 0) continue; const d = dist(u, e); if (d < far) { far = d; out = e; } } return out; };
+  // these run many times a step, so they work the distance out in place
+  const nearest = (u, list, far) => { let out = null, best = far * far; const x = u.x, z = u.z; for (const e of list) { if (e.hp <= 0) continue; const a = e.x - x, b = e.z - z, d = a * a + b * b; if (d < best) { best = d; out = e; } } return out; };
   function act(g, w, u, me) {
     if (u.aim && !me.find.has(u.aim)) { u.aim = 0; u.to = -1; u.c = at(u.x, u.z); u.slot = 0; }      // it is gone: wait here
+    if (u.then.length && there(g, u)) begin(u, u.then.shift()); if (u.run && there(g, u)) u.run = false;
     const prey = u.aim ? me.find.get(u.aim) : null; if (prey) { u.to = -1; u.c = at(prey.x, prey.z); }
     const T = me.r.troops[u.k], goal = prey || goalOf(g, u), hq = g.spots[1 - u.s], px = u.x, pz = u.z; u.cd = Math.max(0, u.cd - DT); if (u.hp <= 0) return;
     const foe = nearest(u, me.foes, Math.max(T.range, 10)), close = foe && dist(u, foe) <= T.range, v0 = T.speed * me.speed * DT; let mark = close ? foe : dist(u, hq) < T.range + 3 ? hq : null, go = !close && !(mark === hq && goal === hq);
-    if (prey) { go = dist(u, prey) > T.range; if (!go) mark = prey; }      // on the way it shoots at others, but keeps going
+    if (go && T.breaks && !u.run && !prey && !mark) { mark = nearest(u, me.guns, T.range); if (mark) go = false; }      // siege troops stop and shell a gun from where they are
+    if (u.run) { mark = null; go = true; } else if (prey) { go = dist(u, prey) > T.range; if (!go) mark = prey; }      // on the way it shoots at others, but keeps going
     if (go) {
       let { x, z } = prey || placeOf(g, u);
-      if (foe && !prey && !mark && !u.hold && clear(w, u.s, u, foe.x, foe.z)) { x = foe.x; z = foe.z; }
+      if (foe && !prey && !mark && !u.hold && !u.run && clear(w, u.s, u, foe.x, foe.z)) { x = foe.x; z = foe.z; }
       else if (!clear(w, u.s, u, x, z)) { const q = steer(g, w, u); if (q && q.wall) { if (dist(u, q.wall) < Math.max(3, T.range)) { mark = mark || q.wall; go = false; } else { x = q.wall.x; z = q.wall.z; } } else if (q) { x = q.x; z = q.z; } }
       const dx = x - u.x, dz = z - u.z, d = Math.sqrt(dx * dx + dz * dz), on = at(u.x, u.z), v = v0 * (w.ditch[on] ? me.r.tools.trench.speed : w.cost[u.s][on] === 5 ? R(g, 1 - u.s).pieces[w.at.get(on).k].slow : w.cost[u.s][on] === 100 ? .35 : 1);     // over their own walls they climb
       if (go && d > .3) {
         shift(w, u, dx / d * Math.min(v, d), dz / d * Math.min(v, d));
-        for (const p of g.spots) { const e = dist(u, p), R0 = round(p.k); if (e < R0 && e > 0) { const nx = (u.x - p.x) / e, nz = (u.z - p.z) / e; shift(w, u, p.x + nx * R0 - nz * v * .7 - u.x, p.z + nz * R0 + nx * v * .7 - u.z); } }   // walk round buildings
+        for (const p of g.spots) { const ex = u.x - p.x, ez = u.z - p.z; if (ex * ex + ez * ez > 36) continue; const e = Math.sqrt(ex * ex + ez * ez), R0 = round(p.k); if (e < R0 && e > 0) { const nx = (u.x - p.x) / e, nz = (u.z - p.z) / e; shift(w, u, p.x + nx * R0 - nz * v * .7 - u.x, p.z + nz * R0 + nx * v * .7 - u.z); } }   // walk round buildings
       }
       const c = at(u.x, u.z), t = w.at.get(c), P = t && t.s !== u.s && t.k !== 'bridge' && R(g, t.s).pieces[t.k];
       if (P && P.uses && t.t <= 0 && u.trap !== t.id && t.hp > 0) { u.trap = t.id; const n = P.dmg * age(g, t.s).power * R(g, t.s).levels[t.lv].power; if (P.splash) { for (const q of me.mates) if (dist(q, t) < P.splash) q.hp -= n; g.shots.push({ boom: P.splash, x: t.x, z: t.z }); } else u.hp -= n; if (++t.used >= P.uses) t.hp = 0; }
     }
-    if (!mark) mark = nearest(u, me.guns, T.range); const mx = u.x - px, mz = u.z - pz;
-    if (!mark && mx * mx + mz * mz < v0 * v0 * .04) mark = nearest(u, me.marks, T.range);      // standing around: take apart whatever is near
-    if (mark && u.cd <= 0) { u.cd = T.rate; if (mark === hq) hitHq(g, hq, T.dmg * me.force * T.siege); else mark.hp -= T.dmg * me.force; g.shots.push({ s: u.s, x: u.x, z: u.z, tx: mark.x, tz: mark.z }); }
+    if (!mark && !u.run) mark = nearest(u, me.guns, T.range); const mx = u.x - px, mz = u.z - pz;
+    if (!mark && !u.run && mx * mx + mz * mz < v0 * v0 * .04) mark = nearest(u, me.marks, T.range);      // standing around: take apart whatever is near
+    if (mark && u.cd <= 0) { u.cd = T.rate; if (mark === hq) hitHq(g, hq, T.dmg * me.force * T.siege); else { const n = T.dmg * me.force; if (mark.lv !== undefined) mark.hp -= n * (T.breaks || 1); else for (const q of T.splash ? me.foes : [mark]) if (q === mark || dist(q, mark) < T.splash) q.hp -= n * ((T.strong && T.strong[q.k]) || 1); } g.shots.push({ s: u.s, x: u.x, z: u.z, tx: mark.x, tz: mark.z }); }
   }
   function apart(g, w) {                              // nobody stands inside somebody else
     const a = g.units, nudge = (u, x, z) => { if (open(w, u.s, at(u.x + x, u.z + z))) { u.x += x; u.z += z; } };
@@ -259,13 +269,13 @@
     if (P.heal) for (const u of g.units) if (u.s === p.s && u.hp > 0 && dist(u, p) < P.range) u.hp = Math.min(u.max, u.hp + P.heal * me.heal * me.r.levels[p.lv].power * DT);
   }
   function hold(g, p, i, side) {
-    const here = [0, 0]; for (const u of g.units) if (u.hp > 0 && dist(u, p) < NEAR) here[u.s]++;
+    const here = [0, 0]; for (const u of g.units) { const x = u.x - p.x, z = u.z - p.z; if (u.hp > 0 && x * x + z * z < NEAR * NEAR) here[u.s]++; }
     if (p.o >= 0) {
       const s = p.o, r = R(g, s), own = r.spots[p.k];
       if (own.guns) shoot(g, p, own.gun, s, own.guns, side[s]);
       if (own.heal) { for (const u of g.units) if (u.s === s && u.hp > 0 && dist(u, p) < NEAR + 1) u.hp = Math.min(u.max, u.hp + own.heal * DT); if (p.hp > 0) p.hp = Math.min(p.max, p.hp + own.heal * DT); }
       if (p.q.length) { p.t += DT; if (p.t >= r.troops[p.q[0]].time * M(g, s, 'troopTime')) { p.t = 0; spawn(g, s, p.q.shift(), i); } } else p.t = 0;
-      if (own.gives) { if (!g.units.some(u => u.s === s && u.k === own.gives)) p.hold += DT; if (p.hold >= own.hold) { p.hold = 0; spawn(g, s, own.gives, i); } }
+      if (own.gives) { if (!g.units.some(u => u.k === own.gives && u.s === s)) p.hold += DT; if (p.hold >= own.hold) { p.hold = 0; spawn(g, s, own.gives, i); } }
     }
     if (i < 2) return;
     const s = here[0] && !here[1] ? 0 : here[1] && !here[0] ? 1 : -1;
@@ -279,23 +289,39 @@
   }
 
   // ---------- for the connection: are both sides still the same? ----------
-  function check(g) { let h = g.n | 0; const mix = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; mix(g.ver); for (const p of g.players) { mix(p.gold); mix(p.age); mix(p.cool); mix(p.rally ? p.rally.i === undefined ? p.rally.c + 100 : p.rally.i : -1); p.paths.forEach(mix); } for (const p of g.spots) { mix(p.o); mix(p.hp); mix(p.cap); } for (const p of g.pieces) { mix(p.c); mix(p.hp); mix(p.lv); } for (const u of g.units) { mix(u.id); mix(u.x); mix(u.z); mix(u.hp); mix(u.aim); } return h; }
+  function check(g) { let h = g.n | 0; const mix = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; mix(g.ver); for (const p of g.players) { mix(p.gold); mix(p.age); mix(p.cool); mix(p.rally ? p.rally.i === undefined ? p.rally.c + 100 : p.rally.i : -1); p.paths.forEach(mix); } for (const p of g.spots) { mix(p.o); mix(p.hp); mix(p.cap); } for (const p of g.pieces) { mix(p.c); mix(p.hp); mix(p.lv); } for (const u of g.units) { mix(u.id); mix(u.x); mix(u.z); mix(u.hp); mix(u.aim); mix(u.run ? 1 : 0); mix(u.then.length); } return h; }
 
-  // ---------- a very simple player to practise against: the moves it wants to make now ----------
-  function bot(g, s) {
-    const r = R(g, s), me = g.players[s], out = [], mine = g.units.filter(u => u.s === s), pick = a => a[Math.floor(Math.random() * a.length)], ok = c => !why(g, s, c) && out.push(c), base = g.spots[s];
-    ok({ t: 'pick', n: pick([0, 1, 2]) }); if (mine.length > 8) ok({ t: 'age' });
-    const saving = mine.length > 14 && r.ages[me.age + 1] && !me.aging;
-    if (!saving) for (const [i, p] of g.spots.entries()) if (p.o === s && p.q.length < 2) ok({ t: 'train', i, k: pick(Object.keys(r.troops).filter(k => !me.age || r.troops[k].siege >= 1 || Math.random() < .3)) });
-    if (Math.random() < .25) { const a = Math.random() * 6.283, d = Math.random() * 40, mid0 = baseOf(g, s); ok({ t: 'build', k: pick(['farm', 'farm', 'farm', 'house', 'school', 'armory', 'workshop', 'radar']), c: at(mid0.x + Math.cos(a) * d, mid0.z + Math.sin(a) * d) }); }
-    if (!saving && me.gold > 60 && Math.random() < .35) {       // a gun, a trap or a bit of wall on the side the enemy comes from
-      const p = pick(g.spots.filter(p => p.o === s)), f = s ? -1 : 1, x = p.x + f * (9 + Math.random() * 4), z = p.z + Math.random() * 16 - 8, k = pick(['wall', 'wall', me.age ? 'steel' : 'wall', 'turret', 'trap', 'wire', 'garrison', 'sniper', 'mortar', 'mine']);
-      for (let i = k === 'wall' ? -2 : 0; i <= (k === 'wall' ? 2 : 0); i++) ok({ t: 'build', k, c: at(x, z + i * C) });
+  // ---------- a player to practise against: the moves it wants to make now. It only plays against one person, so it may use Math.random ----------
+  /* A plan for each match. farms: how many it wants, army: troops it wants before each new age, guns: in each age, go: troops it attacks with,
+     group: how many take a spot, spots: how many it wants. level 0 to 2: how often it thinks, and whether it trains what beats your army. */
+  const PLANS = [{ farms: 5, army: [12, 20], guns: 1, go: 28, group: 4, spots: 12 }, { farms: 12, army: [14, 26], guns: 2, go: 45, group: 4, spots: 9 }, { farms: 8, army: [12, 24], guns: 5, go: 45, group: 4, spots: 7 }, { farms: 5, army: [16, 28], guns: 2, go: 38, group: 4, spots: 16 }], EASY = { farms: 3, army: [20, 30], guns: 1, go: 26, group: 4, spots: 5 }, minds = new WeakMap();
+  function bot(g, s, level = 1, plan) {
+    const any = a => a[Math.floor(Math.random() * a.length)]; if (!minds.has(g)) minds.set(g, {}); const all = minds.get(g), B = all[s] || (all[s] = { plan: plan || (level === 2 ? any(PLANS.slice(1)) : level ? any(PLANS) : EASY), push: false }), P = B.plan, out = [];
+    if (Math.random() < [.6, .4, 0][level]) return out;
+    const r = R(g, s), me = g.players[s], mine = g.units.filter(u => u.s === s), foes = g.units.filter(u => u.s !== s), n = count(g, s), home = g.spots[s], b = baseOf(g, s), f = s ? -1 : 1, kinds = Object.keys(r.troops).filter(k => !r.troops[k].free && r.troops[k].age <= me.age), T = u => r.troops[u.k];
+    let gold = me.gold; const ok = (c, cost = 0) => { if (gold < cost || why(g, s, c)) return false; gold -= cost; out.push(c); return true; }, build = (k, c) => ok({ t: 'build', k, c }, price.piece(g, s, k));
+    const inside = k => { const a = Math.random() * 6.283, d = Math.random() * 38; return r.pieces[k] && build(k, at(b.x + Math.cos(a) * d, b.z + Math.sin(a) * d)); };
+    const age = picking(g, s); if (age) ok({ t: 'pick', n: Math.floor(Math.random() * r.paths[age].length) });
+    // gold: farms first, then the next age, then troops; guns and the rest in between
+    const farms = owned(g, s, 'farm'), early = n >= 5 && farms < Math.min(P.farms, 2 + Math.floor(g.n / 600)); if (early) inside('farm');
+    const next = r.ages[me.age + 1], saving = next && !me.aging && n >= (P.army[me.age] || 30); if (saving) ok({ t: 'age' }, price.age(g, s, me.age + 1));
+    if (!saving) {
+      const guns = Object.keys(r.pieces).filter(k => r.pieces[k].dmg && r.pieces[k].range && r.pieces[k].age <= me.age), have = guns.reduce((v, k) => v + owned(g, s, k), 0);
+      if (guns.length && n > 8 && have < P.guns * (1 + me.age) && Math.random() < .5) build(any(guns), at(home.x + f * (9 + Math.random() * 12), Math.random() * 36 - 18));
+      if (n > 14 && Math.random() < .25) { const k = any(['house', 'school', 'armory', 'workshop', 'garrison', 'wall', 'trap', 'wire', 'mine'].filter(q => r.pieces[q])); if (r.pieces[k].base) inside(k); else { const z = Math.random() * 30 - 15; for (let i = 0; i < (k === 'wall' ? 5 : 1); i++) build(k, at(home.x + f * 24, z + i * C)); } }
+      if (level && gold > 250 && Math.random() < .3) { const q = any(g.pieces.filter(q => q.s === s && q.k !== 'bridge').concat(null)); if (q) ok({ t: 'up', c: q.c }, r.levels[q.lv + 1] ? price.up(g, s, q) : 0); }
+      // what to train: a mix, with siege troops in it; the best level looks at what it is up against
+      const score = k => { const q = r.troops[k]; let v = Math.random() + (q.age === me.age && me.age ? .3 : 0) + (q.siege >= 1 && mine.filter(u => T(u).siege >= 1).length < n * .3 ? .5 : 0); if (level === 2 && foes.length) for (const e of foes) v += (((q.strong || {})[e.k] || 1) - 1 + (q.splash && e.k === 'infantry' ? .8 : 0) - (((R(g, 1 - s).troops[e.k].strong || {})[k] || 1) - 1) * .5) / foes.length * .6; return v; };
+      for (let i = 0; i < (level ? 4 : 1); i++) { const k = kinds.map(q => [score(q), q]).sort((a, c) => c[0] - a[0]).map(q => q[1])[0]; if (k && !(early && gold < 110)) ok({ t: 'train', k }, price.troop(g, s, k)); }
     }
-    if (!saving && me.gold > 200 && g.pieces.length) { const q = pick(g.pieces); if (q.s === s) ok({ t: 'up', c: q.c }); }
-    const idle = mine.filter(u => u.to >= 0 && dist(u, g.spots[u.to]) < NEAR + 2 && g.spots[u.to].o === s);
-    if (idle.length >= 5) { const want = g.spots.map((p, i) => [dist(p, base), i]).filter(q => g.spots[q[1]].o !== s && q[1] !== 1 - s).sort((a, b) => a[0] - b[0]); const i = mine.length > 50 || mine.length > 20 && mine.filter(u => r.troops[u.k].siege >= 1).length > 5 ? 1 - s : want.length ? pick(want.slice(0, 3))[1] : s; ok({ t: 'send', i, n: i < 2 ? 0 : 5 }); if (i < 2 || Math.random() < .3) ok({ t: 'power', i }); }
+    // troops: take spots, attack together, and go home when it goes wrong
+    const near = (p, d) => foes.filter(e => dist(e, p) < d).length, danger = near(home, 34), ids = a => a.map(u => u.id), siege = mine.filter(u => T(u).siege >= 1).length;
+    if (!B.push && danger > 3) { const u = mine.filter(q => q.to !== s && dist(q, home) < 90 && !q.aim); if (u.length) ok({ t: 'move', u: ids(u), i: s }); if (Math.random() < .5) { const e = foes.find(q => dist(q, home) < 34); if (e) ok({ t: 'power', c: at(e.x, e.z) }); } return out; }
+    if (!B.push && mine.length >= P.go && siege >= 6) { B.push = true; B.big = mine.length; ok({ t: 'send', i: 1 - s, n: 0 }); } else if (B.push && mine.length < B.big * .4) { B.push = false; if (level) ok({ t: 'move', u: ids(mine), i: s, run: true }); }
+    if (B.push) { const late = mine.filter(u => u.to !== 1 - s && !u.aim); if (late.length >= 6) ok({ t: 'move', u: ids(late), i: 1 - s }); const front = mine.filter(u => dist(u, g.spots[1 - s]) < 45); if (front.length > 5) { const gun = g.pieces.find(q => q.s !== s && r.power && dist(q, front[0]) < 25); ok(gun ? { t: 'power', c: gun.c } : { t: 'power', i: 1 - s }); } return out; }
+    const idle = mine.filter(u => !u.aim && u.to >= 0 && g.spots[u.to].o === s && dist(u, g.spots[u.to]) < NEAR + 2), held = g.spots.filter(p => p.o === s).length - 1;
+    if (idle.length >= P.group) { const want = g.spots.map((p, i) => [dist(p, home) + near(p, 14) * 12 + (p.o === 1 - s ? 20 : 0), i]).filter(q => q[1] > 1 && g.spots[q[1]].o !== s && !mine.some(u => u.to === q[1])).sort((a, c) => a[0] - c[0]).slice(0, 2); if (want.length && (held < P.spots || Math.random() < .1)) { const i = any(want)[1]; ok({ t: 'move', u: ids(idle.sort((a, c) => dist(a, g.spots[i]) - dist(c, g.spots[i])).slice(0, P.group + me.age * 2)), i }); } }
     return out;
   }
-  root.Sim = { DT, W, H, C, COLS, CELLS, NEAR, MAP, WATER, WOOD, FORESTS, at, mid, create, step, command, why, allowed: (g, s, c) => !why(g, s, c), check, save: g => JSON.stringify(g), load: t => JSON.parse(t), rules: R, income, held, count, price, picking, placeOf, onLand, inBase, baseOf, owned, room, dist, bot };
+  root.Sim = { DT, W, H, C, COLS, CELLS, NEAR, MAP, WATER, WOOD, FORESTS, at, mid, create, step, command, why, allowed: (g, s, c) => !why(g, s, c), check, save: g => JSON.stringify(g), load: t => JSON.parse(t), rules: R, income, held, count, price, picking, placeOf, onLand, inBase, baseOf, PLANS, owned, room, dist, bot };
 })(typeof window === 'undefined' ? globalThis : window);

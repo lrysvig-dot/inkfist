@@ -13,13 +13,14 @@
     ages: [{ name: 'Age 1', power: 1 }, { name: 'Age 2', cost: 600, time: 30, power: 1.25 }, { name: 'Age 3', cost: 1800, time: 45, power: 1.6 }],
     /* cost in gold, time in seconds to train, rate: seconds between shots, age: the age it opens at (0 is the first),
        siege: how much of its damage counts against a headquarters, so a starter army can't win the match,
+       strong: times the damage against those troops, splash: a shot also hits everyone that close to the target, breaks: times the damage against pieces,
        heavy: counts for heavyCost, forges: how many forges you must hold, size and shape: how the block looks (box, cone, cylinder) */
     troops: {
-      infantry: { name: 'Infantry', cost: 30, time: 3, hp: 100, dmg: 9, rate: .8, range: 6, speed: 5, siege: .05, age: 0, size: 1, shape: 'box' },
-      scout: { name: 'Scout', cost: 25, time: 2, hp: 60, dmg: 6, rate: .6, range: 5, speed: 8.5, siege: .03, age: 0, size: .8, shape: 'cone' },
-      artillery: { name: 'Artillery', cost: 90, time: 6, hp: 80, dmg: 40, rate: 2.4, range: 15, speed: 3.2, siege: 2.5, heavy: true, age: 1, size: 1.3, shape: 'cylinder' },
-      tank: { name: 'Tank', cost: 160, time: 9, hp: 480, dmg: 34, rate: 1.3, range: 8, speed: 4, siege: 2, heavy: true, age: 2, size: 2, shape: 'box' },
-      elite: { name: 'Elite', cost: 110, time: 5, hp: 220, dmg: 24, rate: .6, range: 8, speed: 7, siege: .5, age: 1, forges: 2, size: 1.2, shape: 'cone' },
+      infantry: { name: 'Infantry', cost: 30, time: 3, hp: 100, dmg: 9, rate: .8, range: 6, speed: 5, siege: .05, strong: { elite: 1.5 }, age: 0, size: 1, shape: 'box' },
+      scout: { name: 'Scout', cost: 25, time: 2, hp: 70, dmg: 6, rate: .6, range: 5, speed: 8.5, siege: .03, strong: { artillery: 6 }, age: 0, size: .8, shape: 'cone' },
+      artillery: { name: 'Artillery', cost: 90, time: 6, hp: 70, dmg: 26, rate: 2.4, range: 16, speed: 3.2, splash: 2, breaks: 2, siege: 2.5, heavy: true, age: 1, size: 1.3, shape: 'cylinder' },
+      tank: { name: 'Tank', cost: 160, time: 9, hp: 560, dmg: 40, rate: 1.3, range: 8, speed: 4, splash: 1.2, siege: 1.6, heavy: true, age: 2, size: 2, shape: 'box' },
+      elite: { name: 'Elite', cost: 110, time: 5, hp: 270, dmg: 29, rate: .6, range: 8, speed: 7, siege: .5, strong: { tank: 3 }, age: 1, forges: 2, size: 1.2, shape: 'cone' },
       beast: { name: 'Beast', hp: 1500, dmg: 60, rate: .9, range: 7, speed: 6, siege: .5, age: 0, free: true, size: 3.4, shape: 'cone' }   // never trained: the nest gives it
     },
     /* What players place on their own land, one grid square each. age: when it opens. solid: enemy troops can't walk through it, gate: your own can.
@@ -105,7 +106,10 @@
   function rules(id) {
     if (made[id]) return made[id];
     const n = NATIONS[id], r = over(BASE, n.rules || {}); r.id = id; r.power = n.power || null; r.mult = {};
-    for (const list of [r.troops, r.pieces]) for (const k of Object.keys(list)) if (!list[k]) delete list[k]; r.ages = r.ages.filter(Boolean);
+    for (const list of [r.troops, r.pieces]) for (const k of Object.keys(list)) if (!list[k]) delete list[k];
+    for (const g of ['troops', 'pieces', 'spots']) { const keys = [...new Set(Object.values(r[g]).flatMap(v => Object.keys(v)))]; for (const k of Object.keys(r[g])) { const v = {}; for (const q of keys) v[q] = r[g][k][q]; r[g][k] = v; } }      // all with the same fields in the same order: browsers read that much faster
+    r.ages = r.ages.filter(Boolean);
+    r.boosts = {}; for (const k of MULT) r.boosts[k] = Object.values(r.pieces).some(p => p.mult && p.mult[k]);      // which numbers a building can change
     for (const k of MULT) r.mult[k] = (n.perks || []).reduce((v, p) => v * ((p.mult || {})[k] || 1), 1);
     return (made[id] = r);
   }
