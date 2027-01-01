@@ -1,13 +1,14 @@
 /* Every country. To add one, copy the `usa` block, give it a new key and change what you like: it shows up in the menu by itself.
 
-   rules:  anything in BASE below can be changed here (names, prices, strengths, ages, spots, even new troops). What you leave out stays as in BASE.
+   rules:  anything in BASE below can be changed here (names, prices, strengths, ages, spots, even new troops). What you leave out stays as in BASE, and null takes
+           something away (troops: { scout: null }). A troop or piece that BASE doesn't have is that country's own, and the menu says so.
    perks:  shown in the menu. `mult` multiplies one of the numbers in MULT; several perks on the same number stack.
    paths:  (in rules) three upgrades for each new age; the player picks one. They use `mult` like the perks.
    power:  the country's own ability, aimed at a spot. kind 'strike' is the only kind so far (see `power` in sim.js). */
 (function (root) {
   'use strict';
   const BASE = {
-    gold: 120, income: 3, cap: 60,                                   // gold at the start, gold a second, most troops at once
+    gold: 120, income: 3, cap: 60, start: ['infantry', 'infantry', 'infantry', 'infantry'],      // gold at the start, gold a second, most troops at once, the first troops
     // power multiplies the health and damage of everything you have
     ages: [{ name: 'Age 1', power: 1 }, { name: 'Age 2', cost: 600, time: 30, power: 1.25 }, { name: 'Age 3', cost: 1800, time: 45, power: 1.6 }],
     /* cost in gold, time in seconds to train, rate: seconds between shots, age: the age it opens at (0 is the first),
@@ -23,8 +24,17 @@
     },
     /* What players place on their own land, one grid square each. age: when it opens. solid: enemy troops can't walk through it, gate: your own can.
        dmg with range: it shoots, one shot every `rate` seconds; splash: a shot also hits everyone that close to the target. heal with range: it
-       heals. uses: it hurts who steps on it and is gone after that many. slow: how fast enemies still go on it. hides: the enemy can't see it. */
+       heals. uses: it hurts who steps on it and is gone after that many. slow: how fast enemies still go on it. hides: the enemy can't see it.
+       base: only in your own base, the area round your headquarters where nobody else can ever build. limit: how many you can have, more: how much
+       dearer each next one gets. income: gold a second, room: more troops, mult: like the perks (# in its text becomes the percentage), sight: how far it sees, repair: health a second for
+       every piece in range. */
     pieces: {
+      farm: { name: 'Farm', cost: 80, hp: 150, income: .6, base: true, limit: 12, more: .2, age: 0 },
+      house: { name: 'House', cost: 120, hp: 300, solid: true, room: 4, base: true, limit: 4, more: .25, age: 0 },
+      school: { name: 'School', cost: 150, hp: 300, solid: true, mult: { troopTime: .92 }, text: 'Troops train #% faster', base: true, limit: 2, more: .5, age: 0 },
+      radar: { name: 'Radar', cost: 150, hp: 200, solid: true, sight: 50, base: true, limit: 1, age: 1 },
+      armory: { name: 'Armory', cost: 250, hp: 350, solid: true, mult: { troopDmg: 1.06 }, text: 'Troops do #% more damage', base: true, limit: 2, more: .5, age: 1 },
+      workshop: { name: 'Workshop', cost: 180, hp: 300, solid: true, repair: 6, range: 12, base: true, limit: 3, age: 1 },
       wall: { name: 'Wall', cost: 10, hp: 200, solid: true, age: 0 },
       steel: { name: 'Steel wall', cost: 35, hp: 650, solid: true, age: 1 },
       gate: { name: 'Gate', cost: 15, hp: 200, solid: true, gate: true, age: 0 },
@@ -36,16 +46,16 @@
       mortar: { name: 'Mortar', cost: 170, hp: 260, solid: true, dmg: 32, splash: 4, rate: 3, range: 19, age: 1 },
       garrison: { name: 'Garrison', cost: 70, hp: 200, solid: true, heal: 5, range: 9, age: 0 }
     },
-    // every piece can go up in level. cost: times the piece's own price, hp and power: times what the first level has (power is damage or healing)
+    // every piece can go up in level. cost: times the piece's own price, hp and power: times what the first level has (power is damage, healing, repair or income; room, sight and mult count once more)
     levels: [{ hp: 1, power: 1 }, { cost: 1, hp: 1.8, power: 1.5 }, { cost: 2, hp: 3, power: 2.2 }],
-    most: 150, buildTime: 2, land: 15.6, landHq: 28,                // land: how far round your spots you can build
+    most: 200, buildTime: 2, land: 15.6, base: 44, back: 18,                // land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
     // what changes the map itself, for both players
     tools: { bridge: { name: 'Bridge', cost: 60, hp: 400 }, trench: { name: 'Trench', cost: 15, speed: .4 }, burn: { name: 'Burn forest', cost: 40, time: 5 } },
     // for every age after the first: the upgrades to pick one from
     paths: [],
-    // guns: turrets built into it; heal: health a second for it and the troops there; armor: the part of every hit that gets through
+    // guns: how many guns are built into it, and gun: what each is like; heal: health a second for it and the troops there; armor: the part of every hit that gets through
     spots: {
-      hq: { name: 'Headquarters', hp: 12000, armor: .2, guns: 3, heal: 10, sight: 22 },
+      hq: { name: 'Headquarters', hp: 12000, armor: .2, guns: 3, gun: { dmg: 12, rate: .6, range: 14 }, heal: 10, sight: 22 },
       gold: { name: 'Gold mine', income: 1.5, sight: 16 },
       tower: { name: 'Watchtower', sight: 44 },
       barracks: { name: 'Barracks', sight: 16 },
@@ -53,7 +63,7 @@
       nest: { name: 'Nest', hold: 150, gives: 'beast', sight: 16 }
     }
   };
-  const MULT = ['income', 'troopCost', 'troopTime', 'troopHp', 'troopDmg', 'troopSpeed', 'buildCost', 'buildHp', 'wallHp', 'turretDmg', 'heavyCost', 'powerCool', 'capture', 'ageCost', 'ageTime'];
+  const MULT = ['income', 'troopCost', 'troopTime', 'troopHp', 'troopDmg', 'troopSpeed', 'buildCost', 'buildHp', 'wallHp', 'turretDmg', 'heavyCost', 'powerCool', 'capture', 'ageCost', 'ageTime', 'farm', 'room', 'heal'];      // farm: what farms earn, room: what houses hold, heal: healing and repairs
 
   const NATIONS = {
     usa: {
@@ -69,7 +79,8 @@
           infantry: { name: 'Minuteman' }, scout: { name: 'Ranger' }, artillery: { name: 'Howitzer' },
           tank: { name: 'Abrams tank' }, elite: { name: 'Navy SEAL' }, beast: { name: 'Giant eagle', speed: 9 }
         },
-        pieces: { turret: { name: 'Machine gun' }, garrison: { name: 'Field hospital' } },
+        pieces: { turret: { name: 'Machine gun' }, garrison: { name: 'Field hospital' }, school: { name: 'Boot camp' }, workshop: { name: 'Engineers' },
+          airfield: { name: 'Airfield', cost: 300, hp: 400, solid: true, mult: { powerCool: .8 }, text: 'Airstrikes recharge #% faster', base: true, limit: 2, more: .5, age: 1 } },
         paths: [null, [
           { name: 'Steelworks', text: 'Walls and gates +50% health', mult: { wallHp: 1.5 } },
           { name: 'Railroads', text: 'Troops move 25% faster', mult: { troopSpeed: 1.25 } },
@@ -87,16 +98,19 @@
   // BASE with a country's own changes laid over it
   const over = (a, b) => {
     if (b === undefined) return a;
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return b;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || (Array.isArray(b) && b.every(v => typeof v === 'string'))) return b;      // a list of names is replaced whole
     const out = Array.isArray(b) ? [] : {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = over(a[k], b[k]); return out;
   };
   const made = {};
   function rules(id) {
     if (made[id]) return made[id];
     const n = NATIONS[id], r = over(BASE, n.rules || {}); r.id = id; r.power = n.power || null; r.mult = {};
+    for (const list of [r.troops, r.pieces]) for (const k of Object.keys(list)) if (!list[k]) delete list[k]; r.ages = r.ages.filter(Boolean);
     for (const k of MULT) r.mult[k] = (n.perks || []).reduce((v, p) => v * ((p.mult || {})[k] || 1), 1);
     return (made[id] = r);
   }
   const known = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(NATIONS, id) ? id : Object.keys(NATIONS)[0];
-  root.Nations = { all: NATIONS, rules, known };
+  // the troops and pieces only this country has
+  const own = id => { const r = rules(id); return [...Object.keys(r.troops).filter(k => !BASE.troops[k]).map(k => r.troops[k].name), ...Object.keys(r.pieces).filter(k => !BASE.pieces[k]).map(k => r.pieces[k].name)]; };
+  root.Nations = { all: NATIONS, rules, known, own };
 })(typeof window === 'undefined' ? globalThis : window);

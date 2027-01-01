@@ -5,7 +5,7 @@
    If a connection drops, the player who joined dials again and both resend what the other missed. */
 (function () {
   'use strict';
-  const S = window.Sim, VERSION = 2, STEP = S.DT * 1000, NAME = 'inkfist-ink-kingdoms-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;   // raise VERSION whenever sim.js or nations.js change
+  const S = window.Sim, VERSION = 3, STEP = S.DT * 1000, NAME = 'inkfist-ink-kingdoms-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;   // raise VERSION whenever sim.js or nations.js change
   const GONE = 30000, QUIET = 4000, CHECK = 60;       // ms without a word before giving up, and before dialling again; steps between checks
   let peer = null, conn = null, role = null, code = '', on = {}, met = null, timer = 0, dialled = 0, heard = 0, shown = false, secret = '';
   let m = null, wants = [false, false], rounds = 0, lag = 80;
