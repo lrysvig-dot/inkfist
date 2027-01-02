@@ -47,7 +47,7 @@
     // ---------- one of them ----------
     class One {
       constructor(s, seed = Math.random()) {
-        this.s = s; this.a = new Rig.Actor(s.skel); this.row = takeRow(); this.h = s.mount ? new Rig.Actor('horse') : null; this.hrow = s.mount ? takeRow() : -1; this.seed = seed; this.t = seed * 9; this.m = seed; this.v = 0; this.act = null; this.since = 99; this.wait = 2 + seed * 9; this.dead = ''; this.nth = Math.floor(seed * 7); this.skip = Math.floor(seed * 3); this.late = 0; this.fresh = true; this.set = s.P ? s.P.set : { idle: 'Idle', ready: 'Idle', hit: ['Attack'], acts: [], walk: 'Walk', run: s.skel === 'wolf' || s.skel === 'lion' ? 'Gallop' : 'Walk' };
+        this.s = s; this.a = new Rig.Actor(s.skel); this.row = takeRow(); this.h = s.mount ? new Rig.Actor('horse') : null; this.hrow = s.mount ? takeRow() : -1; this.seed = seed; this.t = seed * 9; this.m = seed; this.v = 0; this.act = null; this.since = 99; this.wait = 1 + seed * 5; this.hwait = 2 + seed * 11; this.hact = null; this.last = ''; this.soft = false; this.change = 14 + seed * 20; this.dead = ''; this.nth = Math.floor(seed * 7); this.skip = Math.floor(seed * 3); this.late = 0; this.fresh = true; this.stance = s.P && s.P.set.idles ? s.P.set.idles[Math.floor(seed * 97) % s.P.set.idles.length] : ''; this.set = s.P ? s.P.set : { idle: 'Idle', ready: 'Idle', hit: ['Attack'], acts: s.skel === 'wolf' || s.skel === 'lion' ? ['Sniff'] : [], walk: 'Walk', run: s.skel === 'wolf' || s.skel === 'lion' ? 'Gallop' : 'Walk' };
       }
       free() { if (this.row >= 0) free.push(this.row); if (this.hrow >= 0) free.push(this.hrow); this.row = this.hrow = -1; }
       clip(n) { return this.a.k.clips[n]; }
@@ -66,17 +66,24 @@
       /* dt seconds later, going v fast. pose: a clip that replaces standing (working, for instance) */
       step(dt, v, pose) {
         const S = this.set, a = this.a; this.t += dt; this.since += dt; this.late += dt; if (this.dead) { this.dt += dt; a.play(this.dead, this.dt, false, .1); a.top(); if (this.h) this.h.play('Fall', this.dt, false, .12); return; }
-        this.v += (v - this.v) * Math.min(1, dt * 12); const go = this.v > .45, A = this.act; if (A) { A.t += dt; if (A.t >= A.c.len) this.act = null; } const act = this.act;
+        this.v += (v - this.v) * Math.min(1, dt * 12); const go = this.v > .45, A = this.act; if (A) { A.t += dt; if (A.t >= A.c.len || (A.kind === 'habit' && (go || pose || this.since < 3))) this.act = null; } const calm = this.since > 4 && !go && !pose; if (calm) this.habit(dt); const act = this.act;
         if (this.h) {
-          const n = go ? this.v > 3.4 ? 'Gallop' : 'Walk' : 'Idle', c = this.h.k.clips[n]; if (go) this.m += this.v * dt / c.go; const u = this.m % 1; this.h.play(n, go ? u * c.len : this.t, true, .22); const r = go ? this.v > 3.4 ? 'Ride_Gallop' : 'Ride_Walk' : 'Ride'; a.play(r, go ? u * this.clip(r).len : this.t, true, .2);
-          const k = go && this.v > 5 && S.charge ? S.charge : S.carry; if (act) a.top(act.n, act.t, false, .1); else if (k) a.top(k, this.t, true, .25); else a.top();
+          if (!calm) this.hact = null; else if (this.hact) { if ((this.hact.t += dt) >= this.h.k.clips[this.hact.n].len) this.hact = null; } else if ((this.hwait -= dt) < 0) { this.hwait = 5 + Math.random() * 11; this.hact = { n: pick(['Graze', 'Toss', 'Paw', 'Graze']), t: 0 }; }
+          const n = go ? this.v > 3.4 ? 'Gallop' : 'Walk' : 'Idle', c = this.h.k.clips[n]; if (go) this.m += this.v * dt / c.go; const u = this.m % 1; if (this.hact) this.h.play(this.hact.n, this.hact.t, false, .35); else this.h.play(n, go ? u * c.len : this.t, true, .3); const r = go ? this.v > 3.4 ? 'Ride_Gallop' : 'Ride_Walk' : 'Ride'; a.play(r, go ? u * this.clip(r).len : this.t, true, .2);
+          const k = go && this.v > 5 && S.charge ? S.charge : S.carry; if (act) this.over(act.n, act.t, false, .1); else if (k) this.over(k, this.t, true, .25); else this.over();
         } else if (go) {
           const n = pose && this.clip(pose).go ? pose : this.v < 2.5 ? S.walk || 'Walk' : this.v < 6 && !this.s.beast ? (S.run === 'Charge' ? 'Run' : S.run) : S.run || 'Charge', c = this.clip(n); this.m += this.v * dt / (c.go * this.s.tall || 2); a.play(n, (this.m % 1) * c.len, true, .18); if (act && !this.s.beast) a.top(act.n, act.t, false, .1); else if (S.carry) a.top(S.carry, this.t, true, .2); else a.top();
         } else {
-          const calm = this.since > 5, still = pose || (calm ? S.idle : S.ready || S.idle); if (act && !act.c.mask) { a.play(act.n, act.t, false, act.kind === 'hit' ? .09 : .2); a.top(); } else { a.play(still, this.t, true, .25); if (act) a.top(act.n, act.t, false, .1); else a.top(); }
-          if (calm && !act && !pose && S.acts && S.acts.length && (this.wait -= dt) < 0) { this.wait = 6 + Math.random() * 12; this.once(pick(S.acts), 0, 'habit'); }
+          const rest = this.since > 4, still = pose || (rest ? this.stance || S.idle : S.ready || S.idle); if (act && !act.c.mask) { a.play(act.n, act.t, false, act.kind === 'hit' ? .09 : act.kind === 'habit' ? .35 : .2); this.over(); } else { a.play(still, this.t, true, rest ? .45 : .25); if (act) this.over(act.n, act.t, false, .1); else this.over(); }
         }
       }
+      /* waiting: now and then a small habit, never the same twice in a row, and after a while another way of standing */
+      habit(dt) {
+        const S = this.set, own = S.acts || [], more = S.more || []; if (S.idles && S.idles.length > 1 && (this.change -= dt) < 0) { this.change = 16 + Math.random() * 24; this.stance = pick(S.idles.filter(n => n !== this.stance)); }
+        if (this.act || !(own.length || more.length) || (this.wait -= dt) >= 0) return; this.wait = 2.5 + Math.random() * 6; let n = ''; for (let i = 0; i < 4 && (!n || n === this.last); i++) n = own.length && (!more.length || Math.random() < .4) ? pick(own) : pick(more); this.last = n; this.once(n, 0, 'habit');
+      }
+      /* the upper body: what it does, or nothing. Habits come and go softly */
+      over(n, t, loop, fade) { const A = this.act; if (A && A.kind === 'habit') this.soft = true; else if (n || A) this.soft = false; this.a.top(n, t, loop, this.soft ? .42 : fade || .12); }
       /* m: where it stands. o: { mine: outlined, ghost, red, dim } */
       draw(m, o = {}) {
         const e = m.elements, s = this.s; at.set(e[12], e[13] + 1.2, e[14]); ball.center.copy(at); ball.radius = s.beast ? 4 : 3; if (view && !view.intersectsSphere(ball)) return false; const d = lens.distanceTo(at) / api.detail, lod = o.lod !== undefined ? o.lod : d < 12 ? 0 : d < 38 ? 1 : 2; api.drawn++;

@@ -124,13 +124,22 @@
     for (const u of g.units) if (u.s === me || ended || (!(foe[u.k].hides && !(u.shown > 0)) && (posts.some(([p, r]) => S.dist(p, u) < r) || own.some(q => S.dist(q, u) < 16)))) seen.add(u.id);
   }
   const booms = [];      // explosions of the last moment: who falls near one is thrown
+  /* Where a troop is drawn. In a crowd troops nudge each other a little; who stands does not show that: it keeps its feet where they are until it really goes somewhere.
+     ox, oz: how far the picture is from the true place, gx, gz: how fast it really gets on, calm: how long it has been standing */
+  const SLACK = .28;
+  function steady(v, x, z, dt) {
+    if (v.lx === undefined) { v.lx = x; v.lz = z; v.ox = v.oz = v.gx = v.gz = v.calm = 0; } const mx = x - v.lx, mz = z - v.lz, k = Math.min(1, dt * 7); v.lx = x; v.lz = z;
+    if (dt > 0) { v.gx += (mx / dt - v.gx) * k; v.gz += (mz / dt - v.gz) * k; } const on = Math.hypot(v.gx, v.gz); v.calm = on < .7 ? v.calm + dt : on > 1.4 ? 0 : v.calm;
+    if (v.calm > .2) { v.ox -= mx; v.oz -= mz; const l = Math.hypot(v.ox, v.oz); if (l > 2) v.ox = v.oz = 0; else if (l > SLACK) { const q = 1 - Math.min(1, dt * 1.6) * (l - SLACK) / l; v.ox *= q; v.oz *= q; } } else { const q = Math.exp(-dt * 6); v.ox *= q; v.oz *= q; }
+    v.position.x = x + v.ox; v.position.z = z + v.oz; return { x: v.position.x, z: v.position.z, go: v.calm > .2 ? 0 : on };
+  }
   function drawTroops(part, dt) {
     const live = new Set(), rushing = g.players.map(p => p.rush > 0), all = new Map(g.units.map(u => [u.id, u]));
     for (const u of g.units) {
       if (!seen.has(u.id)) continue; live.add(u.id); const K = S.rules(g, u.s).troops[u.k]; let v = troops.get(u.id), b = before.get(u.id) || [u.x, u.z]; const age = g.players[u.s].age;
       if (!v) { v = { position: new T.Vector3(u.x, 0, u.z), age, wait: 0, pop: u.hp >= u.max ? .01 : 1, was: u.hp, s: u.s, k: u.k, f: new cast.Fighter({ nation: g.nations[u.s], k: u.k, age, color: side(u.s), id: u.id, x: u.x, z: u.z, ry: u.s ? -Math.PI / 2 : Math.PI / 2, flies: !!K.flies }) }; troops.set(u.id, v); if (ready && u.hp >= u.max && S.dist(u, g.spots[u.s]) < 9) { fx.dust(u.x, u.z, 4, 1); if (u.s === me) Sound.at('ready', u.x, u.z); v.f.cry(1); } }
       const f = v.f; if (v.age !== age) { v.wait += dt; if (v.wait > Math.hypot(u.x - g.spots[u.s].x, u.z) / 45) { v.age = f.age = age; v.wait = 0; v.pop = .3; f.look(); fx.many(9, u.x, 1, u.z, { c: 0xffd54a, v: 1.6, up: 3, g: 5, life: .7, s: .14 }); } }
-      const x = b[0] + (u.x - b[0]) * part, z = b[1] + (u.z - b[1]) * part, dx = u.x - b[0], dz = u.z - b[1], go = Math.sqrt(dx * dx + dz * dz) / S.DT; v.position.x = x; v.position.z = z; v.pop = Math.min(1, v.pop + dt * 3.2);
+      const x = b[0] + (u.x - b[0]) * part, z = b[1] + (u.z - b[1]) * part, dx = u.x - b[0], dz = u.z - b[1], go = Math.sqrt(dx * dx + dz * dz) / S.DT; const at = steady(v, x, z, dt); v.pop = Math.min(1, v.pop + dt * 3.2);
       let busy, toward; if (K.builds && u.job && go < .5) { const q = u.job > 0 ? g.pieces.find(p => p.id === u.job) : g.spots[-u.job]; if (q && S.dist(u, q) < 6) { busy = 'Hammer'; toward = Math.atan2(q.x - u.x, q.z - u.z); if (f.a && !(f.beat > clock)) { f.beat = clock + .8; fx.sparks(x + Math.sin(f.ry) * .7, .9, z + Math.cos(f.ry) * .7, false, 'hammer'); fx.dust(x + Math.sin(f.ry) * .8, z + Math.cos(f.ry) * .8, 1, .6); } } }
       if (u.hp < v.was - .4) f.hurt((v.was - u.hp) / u.max); else if (u.hp > v.was + .05 && u.hp < u.max && Math.random() < dt * 2) fx.bit(x, 2, z, { k: 'plus', up: 1.3, life: .9, s: .24 }); v.was = u.hp;
       f.step(dt, x, z, go, go > .6 ? Math.atan2(dx, dz) : f.ry, K.rate > .6 ? u.cd - left : undefined, busy, toward); const shy = K.hides && u.s === me && !(u.shown > 0), full = f.size; if (v.pop < 1) f.size = full * (.3 + .7 * v.pop); f.draw({ mine: u.s === me, ghost: shy }); f.size = full;      // my own ninjas look like glass while nobody sees them
