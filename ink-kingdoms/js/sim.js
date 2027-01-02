@@ -26,14 +26,17 @@
   const R = (g, s) => N.rules(g.nations[s], g.players[s] ? g.players[s].age : 0), dist = (a, b) => { const x = a.x - b.x, z = a.z - b.z; return Math.sqrt(x * x + z * z); };
   const M = (g, s, k) => { const r = R(g, s); let v = r.mult[k]; g.players[s].paths.forEach((n, i) => { if (n >= 0) v *= r.paths[i][n].mult[k] || 1; }); if (r.boosts[k]) for (const p of g.pieces) if (p.s === s && p.t <= 0 && p.k !== 'bridge') { const q = r.pieces[p.k].mult; if (q && q[k]) for (let i = 0; i <= p.lv; i++) v *= q[k]; } return v; };     // a country's perks, the picked upgrades and the buildings together
   const held = (g, s, k) => g.spots.reduce((n, p) => n + (p.o === s && p.k === k ? 1 : 0), 0);
-  const count = (g, s) => g.units.reduce((n, u) => n + (u.s === s && !R(g, s).troops[u.k].free ? 1 : 0), 0) + g.spots.reduce((n, p) => n + (p.o === s ? p.q.length : 0), 0);
+  const count = (g, s) => g.units.reduce((n, u) => n + (u.s === s && !R(g, s).troops[u.k].free && !R(g, s).troops[u.k].builds ? 1 : 0), 0) + g.spots.reduce((n, p) => n + (p.o === s ? p.q.filter(k => !R(g, s).troops[k].builds).length : 0), 0), builders = (g, s) => g.units.reduce((n, u) => n + (u.s === s && R(g, s).troops[u.k].builds ? 1 : 0), 0);
+  const best = (g, s, k) => g.spots.reduce((n, p) => n + (p.o === s && p.k === k ? R(g, s).spots[k].each[p.lv] : 0), 0);      // spots held, the better ones counting for more
   const sum = (g, s, f) => { const r = R(g, s); let n = 0; for (const p of g.pieces) if (p.s === s && p.t <= 0 && p.hp > 0 && p.k !== 'bridge') n += f(r.pieces[p.k], p, r.levels[p.lv]); return n; };
   const room = (g, s) => R(g, s).cap + sum(g, s, (P, p) => (P.room || 0) * (p.lv + 1)) * M(g, s, 'room'), owned = (g, s, k) => g.pieces.reduce((n, p) => n + (p.s === s && p.k === k ? 1 : 0), 0);
   const grown = (g, P, p) => P.grow ? Math.min(P.grow.to, 1 + (P.grow.to - 1) * (g.n - p.b) * DT / P.grow.time) : 1;
-  const income = (g, s) => { const r = R(g, s); return (r.income + held(g, s, 'gold') * r.spots.gold.income + sum(g, s, (P, p, L) => (P.income || 0) * L.power * grown(g, P, p)) * M(g, s, 'farm') + (r.tribute ? r.tribute * g.spots.reduce((n, p, i) => n + (i > 1 && p.o === s ? 1 : 0), 0) : 0)) * M(g, s, 'income'); };
+  const income = (g, s) => { const r = R(g, s); return (r.income + best(g, s, 'gold') * r.spots.gold.income + sum(g, s, (P, p, L) => (P.income || 0) * L.power * grown(g, P, p)) * M(g, s, 'farm') + (r.tribute ? r.tribute * g.spots.reduce((n, p, i) => n + (i > 1 && p.o === s ? 1 : 0), 0) : 0)) * M(g, s, 'income') * age(g, s).earn; };
   const age = (g, s) => R(g, s).ages[g.players[s].age];
-  const might = (g, s) => age(g, s).power * (1 + held(g, s, 'forge') * R(g, s).spots.forge.dmg);
-  const price = { troop: (g, s, k) => { const T = R(g, s).troops[k]; return Math.round(T.cost * M(g, s, 'troopCost') * (T.heavy ? M(g, s, 'heavyCost') : 1)); }, piece: (g, s, k, n = owned(g, s, k)) => Math.round(R(g, s).pieces[k].cost * (1 + n * (R(g, s).pieces[k].more || 0)) * M(g, s, 'buildCost')), up: (g, s, p) => Math.round(R(g, s).pieces[p.k].cost * R(g, s).levels[p.lv + 1].cost * M(g, s, 'buildCost')), tool: (g, s, k) => R(g, s).tools[k].cost, age: (g, s, i) => Math.round(R(g, s).ages[i].cost * M(g, s, 'ageCost')) };
+  const might = (g, s) => age(g, s).power * (1 + best(g, s, 'forge') * R(g, s).spots.forge.dmg);
+  const trainTime = (g, s, k, p) => R(g, s).troops[k].time * age(g, s).pace * M(g, s, 'troopTime') * (p && p.k === 'barracks' ? R(g, s).spots.barracks.each[p.lv] : 1);
+  const workOf = (g, s, cost) => Math.max(2, cost * R(g, s).work);      // seconds of one builder's work
+  const price = { troop: (g, s, k) => { const T = R(g, s).troops[k]; return Math.round(T.cost * M(g, s, 'troopCost') * (T.heavy ? M(g, s, 'heavyCost') : 1)); }, piece: (g, s, k, n = owned(g, s, k)) => Math.round(R(g, s).pieces[k].cost * (1 + n * (R(g, s).pieces[k].more || 0)) * M(g, s, 'buildCost')), up: (g, s, p) => Math.round(R(g, s).pieces[p.k].cost * R(g, s).levels[p.lv + 1].cost * M(g, s, 'buildCost')), tool: (g, s, k) => R(g, s).tools[k].cost, better: (g, s, p) => Math.round(R(g, s).spots[p.k].up[p.lv].cost * M(g, s, 'buildCost')), fort: (g, s, p) => Math.round(R(g, s).fort[p.fort].cost * M(g, s, 'buildCost')), age: (g, s, i) => Math.round(R(g, s).ages[i].cost * M(g, s, 'ageCost')) };
   // the age whose upgrade is still to be picked, or 0
   // some troops and pieces only come with an upgrade: has it been picked?
   const opened = (g, s, k) => { const r = R(g, s), q = r.troops[k] || r.pieces[k]; return !q.needs || g.players[s].paths.some((n, i) => n >= 0 && r.paths[i][n].opens === k); };
@@ -43,18 +46,18 @@
   function create(nations) {
     const g = { n: 0, nations: nations.map(N.known), players: [], spots: [], units: [], pieces: [], trench: [], fire: [-1, -1, -1, -1], strikes: [], storms: [], shots: [], id: 1, ver: 1, over: false, winner: -1 };     // fire: seconds a forest still burns, -1: standing, 0: gone. ver goes up whenever the way changes
     for (const s of [0, 1]) g.players.push({ gold: N.rules(g.nations[s]).gold, age: 0, aging: 0, cool: 0, rush: 0, rally: null, tally: { trained: 0, lost: 0, built: 0, earned: 0 }, paths: R(g, s).ages.map(() => -1) });
-    MAP.forEach(([k, x, z], i) => { const hp = i < 2 ? R(g, i).spots.hq.hp : 0; g.spots.push({ k, x, z, o: i < 2 ? i : -1, hp, max: hp, q: [], t: 0, cap: 0, by: -1, cd: 0, hold: 0 }); });
-    for (const s of [0, 1]) for (const k of R(g, s).start) spawn(g, s, k, s);
+    MAP.forEach(([k, x, z], i) => { const hp = i < 2 ? R(g, i).spots.hq.hp : 0; g.spots.push({ k, x, z, o: i < 2 ? i : -1, hp, max: hp, q: [], t: 0, cap: 0, by: -1, cd: 0, hold: 0, lv: 0, fort: 0, job: '', work: 0, all: 0 }); });      // job: what builders are doing to it ('better' or 'fort'), work: seconds of work left, all: of how many
+    for (const s of [0, 1]) { for (const k of R(g, s).start) spawn(g, s, k, s); for (let i = 0; i < R(g, s).crew; i++) spawn(g, s, 'builder', s); }
     return g;
   }
   function spawn(g, s, k, i) {
     const T = R(g, s).troops[k], p = g.spots[i], id = g.id++, o = SLOTS[(id >> 1) % SLOTS.length], f = s ? -1 : 1, hp = T.hp * age(g, s).power * M(g, s, 'troopHp');
-    g.units.push({ id, s, k, x: p.x + o[0] * f, z: p.z + o[1] * f, hp, max: hp, cd: 0, to: i, c: 0, slot: 0, aim: 0, hold: false, run: false, then: [], trap: 0, shown: 0 });
-    const q = g.players[s].rally, u = g.units[g.units.length - 1]; if (q) { u.to = q.i === undefined ? -1 : q.i; u.c = q.i === undefined ? q.c : 0; u.slot = id >> 1; }      // new troops go to the meeting point
+    g.units.push({ id, s, k, x: p.x + o[0] * f, z: p.z + o[1] * f, hp, max: hp, cd: 0, to: i, c: 0, slot: 0, ox: 0, oz: 0, pace: 0, on: 0, job: 0, aim: 0, hold: false, run: false, then: [], trap: 0, shown: 0 });
+    const q = g.players[s].rally, u = g.units[g.units.length - 1]; if (q && !T.builds) { u.to = q.i === undefined ? -1 : q.i; u.c = q.i === undefined ? q.c : 0; u.slot = id >> 1; }      // new troops go to the meeting point
   }
   // where a unit is going: to a spot (`to`), or, if that is -1, to its place in a group round square `c`
   const goalOf = (g, u) => u.to >= 0 ? g.spots[u.to] : mid(u.c);
-  const placeOf = (g, u) => { const p = goalOf(g, u), f = u.s ? -1 : 1, o = u.to >= 0 ? SLOTS[(u.id >> 1) % SLOTS.length] : SPREAD[u.slot % SPREAD.length]; return { x: p.x + o[0] * f, z: p.z + o[1] * f }; };
+  const placeOf = (g, u) => { const p = goalOf(g, u), f = u.s ? -1 : 1, o = u.to >= 0 ? SLOTS[(u.id >> 1) % SLOTS.length] : SPREAD[u.slot % SPREAD.length]; if (u.to < 0 && u.slot < 0) return { x: Math.max(1 - W, Math.min(W - 1, p.x + u.ox)), z: Math.max(1 - H, Math.min(H - 1, p.z + u.oz)) }; return { x: p.x + o[0] * f, z: p.z + o[1] * f }; };
 
   // ---------- finding the way ----------
   /* Worked out from the match whenever `ver` has changed, and never saved. For each side: cost is how hard a square is to cross
@@ -114,6 +117,7 @@
   /* { t: 'attack', u: [ids], id: an enemy troop or piece },
      { t: 'move', u: [ids], i: spot } or { t: 'move', u: [ids], c: square } (run: true: without stopping to fight),
      both with q: true: after what they are doing now, { t: 'stance', u: [ids], hold: true or false }, { t: 'up', c: square of a piece },
+     { t: 'better', i: spot } and { t: 'fort', i: spot }: builders improve or fortify it,
      { t: 'train', i: spot, k: troop } or, wherever the queue is shortest, { t: 'train', k: troop }, { t: 'cancel', i: spot, n: place in the queue },
      { t: 'rally', i: spot } or { t: 'rally', c: square }: where new troops go, { t: 'rally' }: they stay where they were trained,
      { t: 'send', i: spot, n: how many (0: all) }, { t: 'age' }, { t: 'pick', n: which upgrade }, { t: 'power', i: spot } or { t: 'power', c: square },
@@ -123,11 +127,12 @@
   const baseOf = (g, s) => ({ x: g.spots[s].x + (s ? 1 : -1) * R(g, s).back, z: 0, r: R(g, s).base }), inBase = (g, s, p) => { const b = baseOf(g, s); return dist(b, p) < b.r; };      // nobody but its owner builds in a base, whoever holds the spots next to it
   const onLand = (g, s, p) => { const r = R(g, s); return inBase(g, s, p) || (!inBase(g, 1 - s, p) && g.spots.some((q, i) => i > 1 && q.o === s && dist(q, p) < r.land)); };
   // where a troop is trained if the player doesn't say: the shortest queue, and of those the nearest to the meeting point
-  function where(g, s) {
+  function where(g, s, k) {
+    if (R(g, s).troops[k] && R(g, s).troops[k].builds) return s;      // builders come from the headquarters
     const q = g.players[s].rally, to = q ? q.i === undefined ? mid(q.c) : g.spots[q.i] : g.spots[s]; let best = -1, len = 5, far = 0;
     g.spots.forEach((p, i) => { if (p.o !== s || (p.k !== 'hq' && p.k !== 'barracks')) return; const d = dist(p, to); if (p.q.length < len || (best >= 0 && p.q.length === len && d < far)) { best = i; len = p.q.length; far = d; } }); return best;
   }
-  const full = (g, s, c) => c && c.t === 'train' && c.i === undefined ? { t: 'train', k: c.k, i: where(g, s) } : c;
+  const full = (g, s, c) => c && c.t === 'train' && c.i === undefined ? { t: 'train', k: c.k, i: where(g, s, String(c.k)) } : c;
   const powerless = (g, s) => { const r = R(g, s), me = g.players[s]; return !r.power ? 'No power' : me.age < r.power.age ? 'Needs ' + r.ages[r.power.age].name : me.cool > 0 ? 'Ready in ' + Math.ceil(me.cool) + 's' : ''; };
   function why(g, s, c) {
     if (g.over || !c || typeof c !== 'object') return 'The match is over'; c = full(g, s, c); if (c.i === -1 && c.t === 'train') return 'Every queue is full';
@@ -144,7 +149,7 @@
     if (c.t === 'build' || c.t === 'remove' || c.t === 'up' || c.t === 'bridge' || c.t === 'trench' || c.t === 'burn') {
       if (!Number.isInteger(c.c) || c.c < 0 || c.c >= CELLS) return 'Off the map'; const q = mid(c.c), w = ways(g), there = w.at.get(c.c);
       if (c.t === 'remove') return there && there.s === s ? '' : 'Nothing of yours here';
-      if (c.t === 'up') return !there || there.s !== s || there.k === 'bridge' ? 'Nothing of yours here' : !r.levels[there.lv + 1] ? 'Highest level' : poor(price.up(g, s, there));
+      if (c.t === 'up') return !there || there.s !== s || there.k === 'bridge' ? 'Nothing of yours here' : there.t > 0 || there.up > 0 ? 'Builders are on it already' : !r.levels[there.lv + 1] ? 'Highest level' : poor(price.up(g, s, there));
       if (c.t === 'build') {
         if (!has(r.pieces, c.k)) return 'No such piece'; if (me.age < r.pieces[c.k].age) return 'Needs ' + r.ages[r.pieces[c.k].age].name; if (!opened(g, s, c.k)) return 'Needs an upgrade you didn\'t pick'; if (inBase(g, 1 - s, q)) return 'Only the other player can build in their base'; if (r.pieces[c.k].base && !inBase(g, s, q)) return 'Only in your own base'; if (!onLand(g, s, q)) return 'Not your land';
         if (r.pieces[c.k].limit && owned(g, s, c.k) >= r.pieces[c.k].limit) return 'You can have only ' + r.pieces[c.k].limit + ' of these';
@@ -158,21 +163,37 @@
       if (c.t === 'burn') return WOOD[c.c] < 0 || g.fire[WOOD[c.c]] === 0 ? 'Only on a forest' : g.fire[WOOD[c.c]] > 0 ? 'Already burning' : poor(price.tool(g, s, 'burn'));
       return there || HOUSE[c.c] || WATER[c.c] || w.ditch[c.c] || (WOOD[c.c] >= 0 && g.fire[WOOD[c.c]] !== 0) ? 'Something is in the way' : poor(price.tool(g, s, 'trench'));
     }
+    if (c.t === 'better' || c.t === 'fort') {
+      if (!Number.isInteger(c.i) || !p || c.i < 2) return 'No such spot'; if (p.o !== s) return 'Not your spot'; if (p.job) return 'Builders are on it already';
+      return c.t === 'better' ? !r.spots[p.k].up ? 'Nothing to make better here' : !r.spots[p.k].up[p.lv] ? 'Highest level' : poor(price.better(g, s, p)) : !r.fort[p.fort] ? 'Highest level' : poor(price.fort(g, s, p));
+    }
     if (c.t === 'power' && r.power && r.power.kind === 'rush') return powerless(g, s);
     if (c.t === 'power' && c.i === undefined ? !Number.isInteger(c.c) || c.c < 0 || c.c >= CELLS : !Number.isInteger(c.i) || !p) return 'No such spot';
     if (c.t === 'send') return Number.isInteger(c.n) && c.n >= 0 ? '' : 'How many?';
     if (c.t === 'power') return powerless(g, s) || (r.power.kind === 'call' && inBase(g, 1 - s, p || mid(c.c)) ? 'Not in the enemy base' : r.power.kind === 'call' && !p && !open(ways(g), s, c.c) ? 'They can\'t stand there' : '');
     if (c.t === 'cancel') return p.o === s && Number.isInteger(c.n) && c.n >= 0 && c.n < p.q.length ? '' : 'Nothing to cancel';
     if (c.t !== 'train') return 'Unknown move';
-    if (p.o !== s) return 'Not your spot'; if (!has(r.troops, c.k) || r.troops[c.k].free || (p.k !== 'hq' && p.k !== 'barracks')) return 'Can\'t train that here';
+    if (!p || p.o !== s) return 'Not your spot'; if (!has(r.troops, c.k) || r.troops[c.k].free || (p.k !== 'hq' && (p.k !== 'barracks' || r.troops[c.k].builds))) return 'Can\'t train that here';
     const T = r.troops[c.k];
-    return me.age < T.age ? 'Needs ' + r.ages[T.age].name : !opened(g, s, c.k) ? 'Needs an upgrade you didn\'t pick' : T.limit && g.units.filter(u => u.s === s && u.k === c.k).length + g.spots.reduce((n, q) => n + (q.o === s ? q.q.filter(k => k === c.k).length : 0), 0) >= T.limit ? 'You can have only ' + T.limit : held(g, s, 'forge') < (T.forges || 0) ? 'Hold ' + T.forges + ' forges' : p.q.length >= 5 ? 'Queue is full' : count(g, s) >= room(g, s) ? 'Army is full' : poor(price.troop(g, s, c.k));
+    return me.age < T.age ? 'Needs ' + r.ages[T.age].name : !opened(g, s, c.k) ? 'Needs an upgrade you didn\'t pick' : T.limit && g.units.filter(u => u.s === s && u.k === c.k).length + g.spots.reduce((n, q) => n + (q.o === s ? q.q.filter(k => k === c.k).length : 0), 0) >= T.limit ? 'You can have only ' + T.limit : held(g, s, 'forge') < (T.forges || 0) ? 'Hold ' + T.forges + ' forges' : p.q.length >= 5 ? 'Queue is full' : !T.builds && count(g, s) >= room(g, s) ? 'Army is full' : poor(price.troop(g, s, c.k));
   }
-  function put(g, s, k, c, hp, t) { g.pieces.push(Object.assign({ id: g.id++, s, k, c, hp, max: hp, t, b: g.n, lv: 0, cd: 0, used: 0 }, mid(c))); g.ver++; }
+  function put(g, s, k, c, hp, t) { g.pieces.push(Object.assign({ id: g.id++, s, k, c, hp: t > 0 ? hp * .15 : hp, max: hp, t, all: t, up: 0, b: g.n, lv: 0, cd: 0, used: 0 }, mid(c))); g.ver++; }
   const wallish = P => P.solid && !P.dmg && !P.heal && !P.base;
   const worth = (g, s, q) => { let n = price.piece(g, s, q.k, R(g, s).pieces[q.k].more ? Math.max(0, owned(g, s, q.k) - 1) : 0); for (let i = 0; i < q.lv; i++) n += price.up(g, s, { k: q.k, lv: i }); return n; };     // what a piece has cost so far
-  function begin(u, o) { u.run = !!o.run; if (o.id) { u.aim = o.id; return; } u.aim = 0; u.to = Number.isInteger(o.i) ? o.i : -1; u.c = u.to < 0 ? o.c : 0; u.slot = o.slot; }      // what a troop does now
-  const there = (g, u) => !u.aim && (u.to >= 0 ? g.spots[u.to].o === u.s && dist(u, g.spots[u.to]) < NEAR : dist(u, mid(u.c)) < 6);      // done with it?
+  function begin(u, o) { u.run = !!o.run; if (o.id) { u.aim = o.id; return; } u.aim = 0; u.job = 0; u.to = Number.isInteger(o.i) ? o.i : -1; u.c = u.to < 0 ? o.c : 0; u.slot = o.slot; u.ox = o.ox || 0; u.oz = o.oz || 0; u.pace = o.pace || 0; }      // what a troop does now
+  const there = (g, u) => !u.aim && (u.to >= 0 ? g.spots[u.to].o === u.s && dist(u, g.spots[u.to]) < NEAR : (dist(u, mid(u.c)) < 6 || dist(u, placeOf(g, u)) < 2));      // done with it?
+  /* An army that is sent somewhere walks at one speed and arrives in ranks: swords and spears in front, then guns and bows, then healers and siege troops.
+     Siege troops are slower and simply follow. Returns what each troop has to do. */
+  const rank = T => T.breaks && T.range > 6 ? 3 : T.heals ? 2 : T.range <= 5 ? 0 : 1;
+  function ranks(g, s, list, c) {
+    const r = R(g, s), T = u => r.troops[u.k], n = list.length, out = new Map(); let pace = 0, x = 0, z = 0; for (const u of list) { x += u.x / n; z += u.z / n; if (!T(u).heavy && (!pace || T(u).speed < pace)) pace = T(u).speed; }
+    if (n < 2 || c.run === true) { list.forEach((u, i) => out.set(u, { i: c.i, c: c.c, run: c.run === true, slot: i })); return out; }
+    if (c.i !== undefined) { list.forEach((u, i) => out.set(u, { i: c.i, run: false, slot: i, pace })); return out; }
+    const p = mid(c.c); let fx = p.x - x, fz = p.z - z; const l = Math.sqrt(fx * fx + fz * fz); if (l > 3) { fx /= l; fz /= l; } else { fx = s ? -1 : 1; fz = 0; }
+    const order = list.map(u => [rank(T(u)), (u.x - x) * -fz + (u.z - z) * fx, u]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].id - b[2].id), wide = Math.max(3, Math.ceil(Math.sqrt(n * 2.2))), rows = [];
+    for (const q of order) { const last = rows[rows.length - 1]; if (!last || last.length >= wide || (last[0][0] !== q[0] && last.length > wide / 2)) rows.push([q]); else last.push(q); }
+    rows.forEach((row, j) => { row.sort((a, b) => a[1] - b[1] || a[2].id - b[2].id); row.forEach((q, i) => { const a = (i - (row.length - 1) / 2) * 1.75, b = ((rows.length - 1) / 2 - j) * 2; out.set(q[2], { c: c.c, run: false, slot: -1, pace, ox: -fz * a + fx * b, oz: fx * a + fz * b }); }); }); return out;
+  }
   function command(g, s, c) {
     if (why(g, s, c)) return false; c = full(g, s, c);
     const r = R(g, s), me = g.players[s], p = g.spots[c.i];
@@ -184,12 +205,14 @@
     else if (c.t === 'rally') me.rally = c.i !== undefined ? { i: c.i } : c.c !== undefined ? { c: c.c } : null;
     else if (c.t === 'cancel') { me.gold += price.troop(g, s, p.q[c.n]); p.q.splice(c.n, 1); me.tally.trained--; if (!c.n) p.t = 0; }
     else if (c.t === 'train') { me.gold -= price.troop(g, s, c.k); p.q.push(c.k); me.tally.trained++; }
-    else if (c.t === 'build') { const P = r.pieces[c.k]; me.tally.built++; me.gold -= price.piece(g, s, c.k); put(g, s, c.k, c.c, P.hp * age(g, s).power * M(g, s, 'buildHp') * (wallish(P) ? M(g, s, 'wallHp') : 1), r.buildTime); }
-    else if (c.t === 'remove') { const q = ways(g).at.get(c.c); me.gold += (q.k === 'bridge' ? price.tool(g, s, 'bridge') : worth(g, s, q)) / 2 * q.hp / q.max; g.pieces = g.pieces.filter(a => a !== q); g.ver++; }
-    else if (c.t === 'up') { const q = ways(g).at.get(c.c), x = r.levels[q.lv + 1].hp / r.levels[q.lv].hp; me.gold -= price.up(g, s, q); q.lv++; q.hp *= x; q.max *= x; q.t = Math.max(q.t, 1); }
+    else if (c.t === 'build') { const P = r.pieces[c.k]; me.tally.built++; me.gold -= price.piece(g, s, c.k); put(g, s, c.k, c.c, P.hp * age(g, s).power * M(g, s, 'buildHp') * (wallish(P) ? M(g, s, 'wallHp') : 1), workOf(g, s, P.cost)); }
+    else if (c.t === 'better') { me.gold -= price.better(g, s, p); p.job = 'better'; p.work = p.all = r.spots[p.k].up[p.lv].work; }
+    else if (c.t === 'fort') { me.gold -= price.fort(g, s, p); p.job = 'fort'; p.work = p.all = r.fort[p.fort].work; }
+    else if (c.t === 'remove') { const q = ways(g).at.get(c.c); me.gold += q.t > 0 ? worth(g, s, q) : (q.k === 'bridge' ? price.tool(g, s, 'bridge') : worth(g, s, q)) / 2 * q.hp / q.max; g.pieces = g.pieces.filter(a => a !== q); g.ver++; }
+    else if (c.t === 'up') { const q = ways(g).at.get(c.c), n = price.up(g, s, q); me.gold -= n; q.up = q.all = workOf(g, s, n * .7); }
     else if (c.t === 'move' || c.t === 'attack') {
-      const ids = new Set(c.u); let n = 0; for (const u of g.units) if (u.s === s && ids.has(u.id)) {
-        const o = c.t === 'attack' ? { id: c.id } : { i: c.i, c: c.c, run: c.run === true, slot: n++ };
+      const ids = new Set(c.u), list = g.units.filter(u => u.s === s && ids.has(u.id) && !(c.t === 'attack' && r.troops[u.k].builds)), plan = c.t === 'attack' ? null : ranks(g, s, list, c); for (const u of list) {
+        const o = plan ? plan.get(u) : { id: c.id };
         if (c.q === true) { if (u.then.length < 8) u.then.push(o); } else { u.then = []; begin(u, o); }
       }
     }
@@ -201,7 +224,7 @@
       if (P.kind === 'strike') g.strikes.push({ s, x: a.x, z: a.z, t: P.delay }); else if (P.kind === 'rush') me.rush = P.time; else if (P.kind === 'storm') g.storms.push({ s, x: a.x, z: a.z, t: P.time });
       else for (let i = 0; i < P.count; i++) { spawn(g, s, P.troop, s); const u = g.units[g.units.length - 1], o = SPREAD[i]; u.to = -1; u.c = at(a.x, a.z); u.slot = i; u.x = a.x + o[0] * (s ? -1 : 1); u.z = a.z + o[1] * (s ? -1 : 1); if (p) u.to = c.i; }
     }
-    else if (c.t === 'send') { const mine = g.units.filter(u => u.s === s && (u.to !== c.i || u.aim)).map(u => [dist(u, p), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id); for (const [, u] of c.n ? mine.slice(0, c.n) : mine) { u.to = c.i; u.aim = 0; u.run = false; u.then = []; } }
+    else if (c.t === 'send') { const mine = g.units.filter(u => u.s === s && !r.troops[u.k].builds && (u.to !== c.i || u.aim)).map(u => [dist(u, p), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id); const go = (c.n ? mine.slice(0, c.n) : mine).map(q => q[1]), plan = ranks(g, s, go, { i: c.i }); for (const u of go) { u.then = []; begin(u, plan.get(u)); } }
     return true;
   }
 
@@ -223,8 +246,8 @@
     }
     g.strikes = g.strikes.filter(a => a.t > 0);
     for (const a of g.storms) { a.t -= DT; const P = R(g, a.s).power; for (const u of g.units) if (u.s !== a.s && dist(u, a) < P.radius) u.hp -= P.dmg * DT; } g.storms = g.storms.filter(a => a.t > 0);
-    const w = ways(g), side = [0, 1].map(s => { const r = R(g, s), o = R(g, 1 - s), rush = g.players[s].rush > 0 ? r.power : null, seen = g.units.filter(u => u.s !== s && !(o.troops[u.k].hides && !(u.shown > 0))), mates = g.units.filter(u => u.s === s); return { force: might(g, s) * M(g, s, 'troopDmg') * (rush ? rush.dmg : 1), speed: M(g, s, 'troopSpeed') * (rush ? rush.speed : 1), storms: g.storms.filter(a => a.s !== s), storm: o.power,
-      auras: [...mates.filter(u => r.troops[u.k].aura).map(u => ({ x: u.x, z: u.z, a: r.troops[u.k].aura })), ...g.pieces.filter(p => p.s === s && p.t <= 0 && p.k !== 'bridge' && r.pieces[p.k].aura).map(p => ({ x: p.x, z: p.z, a: r.pieces[p.k].aura }))], gun: age(g, s).power * M(g, s, 'turretDmg'), heal: M(g, s, 'heal'), mates, foes: seen, marks: g.pieces.filter(p => p.s !== s && !(p.k !== 'bridge' && R(g, p.s).pieces[p.k].hides)), find: new Map([...seen, ...g.pieces].filter(q => q.s !== s && q.hp > 0).map(q => [q.id, q])), guns: g.pieces.filter(p => p.s !== s && p.k !== 'bridge' && R(g, p.s).pieces[p.k].range && R(g, p.s).pieces[p.k].dmg), r }; });
+    const w = ways(g); const side = [0, 1].map(s => { const r = R(g, s), o = R(g, 1 - s), rush = g.players[s].rush > 0 ? r.power : null, seen = g.units.filter(u => u.s !== s && !(o.troops[u.k].hides && !(u.shown > 0))), mates = g.units.filter(u => u.s === s); return { force: might(g, s) * M(g, s, 'troopDmg') * (rush ? rush.dmg : 1), speed: M(g, s, 'troopSpeed') * (rush ? rush.speed : 1), storms: g.storms.filter(a => a.s !== s), storm: o.power,
+      auras: [...mates.filter(u => r.troops[u.k].aura).map(u => ({ x: u.x, z: u.z, a: r.troops[u.k].aura })), ...g.pieces.filter(p => p.s === s && p.t <= 0 && p.k !== 'bridge' && r.pieces[p.k].aura).map(p => ({ x: p.x, z: p.z, a: r.pieces[p.k].aura }))], gun: age(g, s).power * M(g, s, 'turretDmg'), heal: M(g, s, 'heal'), mates, foes: seen, marks: g.pieces.filter(p => p.s !== s && !(p.k !== 'bridge' && R(g, p.s).pieces[p.k].hides)), find: new Map([...seen, ...g.pieces].filter(q => q.s !== s && q.hp > 0).map(q => [q.id, q])), guns: g.pieces.filter(p => p.s !== s && p.k !== 'bridge' && R(g, p.s).pieces[p.k].range && R(g, p.s).pieces[p.k].dmg), r, them: { r: o } }; });
     for (let i = 0, n = g.units.length; i < n; i++) { const u = g.units[g.n % 2 ? i : n - 1 - i]; act(g, w, u, side[u.s]); }   // take turns at going first, or one side wins more
     apart(g, w); for (const u of g.units) { const q = R(g, u.s).troops[u.k].heals; if (q && u.hp > 0) for (const e of side[u.s].mates) if (e.hp > 0 && e.hp < e.max && e !== u && dist(e, u) < q.range) e.hp = Math.min(e.max, e.hp + q.hp * DT * side[u.s].heal); }
     for (const p of g.pieces) if (p.k !== 'bridge') work(g, p, side[p.s]);
@@ -237,15 +260,40 @@
   // these run many times a step, so they work the distance out in place
   // troops that fly go straight; nothing on the ground stops them
   const nearest = (u, list, far) => { let out = null, best = far * far; const x = u.x, z = u.z; for (const e of list) { if (e.hp <= 0) continue; const a = e.x - x, b = e.z - z, d = a * a + b * b; if (d < best) { best = d; out = e; } } return out; };
+  /* Who to shoot at: somebody close, better still one it is good against or that is nearly down, and it stays with the one it started on.
+     Those that can't be reached without walking come after those that can. Builders are left for last. */
+  function prefer(u, T, list, far, g, side) {
+    let out = null, best = 1e9; const x = u.x, z = u.z, near = T.range * T.range, lim = far * far;
+    for (const e of list) { if (e.hp <= 0) continue; const a = e.x - x, b = e.z - z, d = a * a + b * b; if (d >= lim) continue; const E = side.r.troops[e.k], good = T.strong && T.strong[E.as || e.k] || 1, v = Math.sqrt(d) + (d > near ? 6 : 0) - (good > 1 ? Math.min(4, good * 1.6) : 0) + e.hp / e.max * 2 + (E.builds ? 7 : 0) - (e.id === u.on ? 2.5 : 0); if (v < best) { best = v; out = e; } }
+    u.on = out ? out.id : 0; return out;
+  }
+  // ---------- builders: they look for the nearest thing to put up, improve or repair, unless the player sends them somewhere ----------
+  const site = (g, u) => u.job > 0 ? g.pieces.find(p => p.id === u.job) : u.job < 0 ? g.spots[-u.job] : null, needs = (q, s) => q.q ? q.o === s && q.job ? 1 : 0 : q.s !== s || q.hp <= 0 ? 0 : q.t > 0 || q.up > 0 ? 1 : q.hp < q.max * .97 ? 2 : 0;
+  function toil(g, u, me) {                           // true: it has work and is there
+    if (!u.job && u.to < 0) { if (!there(g, u) && u.slot !== -2) return false; u.slot = -2; }      // first where the player sent it
+    let q = site(g, u); if (q && !needs(q, u.s)) { q = null; u.job = 0; }
+    if (!q || (needs(q, u.s) === 2 && (g.n + u.id) % 20 === 0)) {
+      let best = 1e9; const on = {}; for (const e of me.mates) if (e.job && e !== u) on[e.job] = (on[e.job] || 0) + 1;
+      if (!q && (g.n + u.id) % 5) return false; const look = (e, id) => { const n = needs(e, u.s); if (!n) return; const v = dist(u, e) + (on[id] || 0) * 9 + (n === 2 ? 60 : 0); if (v < best) { best = v; q = e; u.job = id; } }; u.job = 0; q = null;
+      for (const e of g.pieces) if (e.k !== 'bridge') look(e, e.id); g.spots.forEach((e, i) => i > 1 && look(e, -i));
+      if (!q) { if (u.to < 0) { u.to = u.s; u.slot = 0; } return false; }
+      u.to = -1; u.slot = -2; u.c = q.q ? at(q.x + (u.id % 3 - 1) * 2.4, q.z + (q.z > 0 ? -1 : 1) * 4.4) : q.c;
+    }
+    if (dist(u, q) > (q.q ? 5.6 : 2.5)) return false;
+    const T = me.r.troops[u.k], n = T.builds * DT; if (q.q) { q.work -= n; if (q.work <= 0) { if (q.job === 'fort') q.fort++; else q.lv++; q.job = ''; q.work = 0; } }
+    else if (q.t > 0) { q.hp = Math.min(q.max, q.hp + q.max * .85 * Math.min(n, q.t) / q.all); q.t = Math.max(0, q.t - n); if (!q.t) q.b = g.n; }
+    else if (q.up > 0) { q.up -= n; if (q.up <= 0) { const L = me.r.levels, x = L[q.lv + 1].hp / L[q.lv].hp; q.up = 0; q.lv++; q.hp *= x; q.max *= x; } }
+    else q.hp = Math.min(q.max, q.hp + me.r.mend * age(g, u.s).power * DT); return true;
+  }
   function act(g, w, u, me) {
     if (u.aim && !me.find.has(u.aim)) { u.aim = 0; u.to = -1; u.c = at(u.x, u.z); u.slot = 0; }      // it is gone: wait here
     if (u.then.length && there(g, u)) begin(u, u.then.shift()); if (u.run && there(g, u)) u.run = false;
-    const prey = u.aim ? me.find.get(u.aim) : null; if (prey) { u.to = -1; u.c = at(prey.x, prey.z); }
+    if (u.pace && there(g, u)) u.pace = 0; const prey = u.aim ? me.find.get(u.aim) : null; if (prey) { u.to = -1; u.c = at(prey.x, prey.z); }
     const T = me.r.troops[u.k], goal = prey || goalOf(g, u), hq = g.spots[1 - u.s], px = u.x, pz = u.z; u.cd = Math.max(0, u.cd - DT); if (u.hp <= 0) return;
-    const foe = nearest(u, me.foes, Math.max(T.range, 10)), close = foe && dist(u, foe) <= T.range; let fast = 1, hard = 1;
+    if (T.builds) { if (toil(g, u, me)) { u.cd = 1; return; } } const foe = T.builds ? null : prefer(u, T, me.foes, Math.max(T.range, 10), g, me.them), close = foe && dist(u, foe) <= T.range; let fast = 1, hard = 1;
     for (const q of me.auras) if (dist(u, q) < q.a.range) { fast = Math.max(fast, q.a.speed); hard = Math.max(hard, q.a.dmg); } for (const q of me.storms) if (dist(u, q) < me.storm.radius) fast *= me.storm.slow;      // the strongest aura counts, not all of them together
     if (T.hides) { u.shown = Math.max(0, u.shown - DT); if (nearest(u, me.foes, 6) || nearest(u, me.guns, 6)) u.shown = 1; }
-    const v0 = T.speed * me.speed * fast * DT; let mark = close ? foe : dist(u, hq) < T.range + 3 ? hq : null, go = (!close || !!T.moves) && !(mark === hq && goal === hq);
+    const v0 = (u.pace && !foe && u.pace < T.speed ? u.pace : T.speed) * me.speed * fast * DT; let mark = close ? foe : !T.builds && dist(u, hq) < T.range + 3 ? hq : null, go = (!close || !!T.moves) && !(mark === hq && goal === hq);
     if (go && T.breaks && !u.run && !prey && !mark) { mark = nearest(u, me.guns, T.range); if (mark) go = false; }      // siege troops stop and shell a gun from where they are
     if (u.run) { mark = null; go = true; } else if (prey) { go = dist(u, prey) > T.range; if (!go) mark = prey; }      // on the way it shoots at others, but keeps going
     if (go) {
@@ -261,7 +309,7 @@
       const c = at(u.x, u.z), t = w.at.get(c), P = t && t.s !== u.s && t.k !== 'bridge' && R(g, t.s).pieces[t.k];
       if (P && P.uses && !T.flies && t.t <= 0 && u.trap !== t.id && t.hp > 0) { u.trap = t.id; const n = P.dmg * age(g, t.s).power * R(g, t.s).levels[t.lv].power; if (P.splash) { for (const q of me.mates) if (dist(q, t) < P.splash) q.hp -= n; g.shots.push({ boom: P.splash, x: t.x, z: t.z }); } else u.hp -= n; if (++t.used >= P.uses) t.hp = 0; }
     }
-    if (!mark && !u.run) mark = nearest(u, me.guns, T.range); const mx = u.x - px, mz = u.z - pz;
+    if (T.builds) return; if (!mark && !u.run) mark = nearest(u, me.guns, T.range); const mx = u.x - px, mz = u.z - pz;
     if (!mark && !u.run && mx * mx + mz * mz < v0 * v0 * .04) mark = nearest(u, me.marks, T.range);      // standing around: take apart whatever is near
     if (mark && u.cd <= 0) { u.cd = T.rate; if (T.hides) u.shown = 2; if (mark === hq) hitHq(g, hq, T.dmg * me.force * hard * T.siege); else { const n = T.dmg * me.force * hard; if (mark.lv !== undefined) mark.hp -= n * (T.breaks || 1); else for (const q of T.splash ? me.foes : [mark]) if (q === mark || dist(q, mark) < T.splash) q.hp -= n * ((T.strong && T.strong[role(g, q.s, q.k)]) || 1); } g.shots.push({ s: u.s, id: u.id, k: u.k, x: u.x, z: u.z, tx: mark.x, tz: mark.z, on: mark.id || 0, splash: T.splash || 0 }); }
   }
@@ -279,33 +327,33 @@
     p.cd = P.rate; const n = P.dmg * times * me.gun; if (P.splash) { for (const q of me.foes) if (dist(q, e) < P.splash) q.hp -= n; } else e.hp -= n; g.shots.push({ s, id: p.id || 0, k: p.k, x: p.x, z: p.z, high: true, tx: e.x, tz: e.z, on: e.id, splash: P.splash || 0 });
   }
   function work(g, p, me) {
-    if (p.t > 0) { p.t = Math.max(0, p.t - DT); return; } const P = me.r.pieces[p.k]; if (p.hp <= 0) return;
+    if (p.t > 0) return; const P = me.r.pieces[p.k]; if (p.hp <= 0) return;
     if (P.dmg && P.range) shoot(g, p, P, p.s, me.r.levels[p.lv].power, me);
     if (P.repair) for (const q of g.pieces) if (q.s === p.s && q.hp > 0 && q.hp < q.max && dist(q, p) < P.range) q.hp = Math.min(q.max, q.hp + P.repair * me.heal * me.r.levels[p.lv].power * DT);
     if (P.heal) for (const u of g.units) if (u.s === p.s && u.hp > 0 && dist(u, p) < P.range) u.hp = Math.min(u.max, u.hp + P.heal * me.heal * me.r.levels[p.lv].power * DT);
   }
   function hold(g, p, i, side) {
-    const here = [0, 0]; for (const u of g.units) { const x = u.x - p.x, z = u.z - p.z; if (u.hp > 0 && x * x + z * z < NEAR * NEAR) here[u.s]++; }
+    const here = [0, 0]; for (const u of g.units) { const x = u.x - p.x, z = u.z - p.z; if (u.hp > 0 && x * x + z * z < NEAR * NEAR && !side[u.s].r.troops[u.k].builds) here[u.s]++; }
     if (p.o >= 0) {
       const s = p.o, r = R(g, s), own = r.spots[p.k];
-      if (own.guns) shoot(g, p, own.gun, s, own.guns, side[s]);
+      if (own.guns) shoot(g, p, own.gun, s, own.guns, side[s]); else if (p.fort) shoot(g, p, r.post, s, r.fort[p.fort - 1].guns, side[s]);
       if (own.heal) { for (const u of g.units) if (u.s === s && u.hp > 0 && dist(u, p) < NEAR + 1) u.hp = Math.min(u.max, u.hp + own.heal * DT); if (p.hp > 0) p.hp = Math.min(p.max, p.hp + own.heal * DT); }
-      if (p.q.length) { p.t += DT; if (p.t >= r.troops[p.q[0]].time * M(g, s, 'troopTime')) { p.t = 0; spawn(g, s, p.q.shift(), i); } } else p.t = 0;
+      if (p.q.length) { p.t += DT; if (p.t >= trainTime(g, s, p.q[0], p)) { p.t = 0; spawn(g, s, p.q.shift(), i); } } else p.t = 0;
       if (own.gives) { if (!g.units.some(u => u.k === own.gives && u.s === s)) p.hold += DT; if (p.hold >= own.hold) { p.hold = 0; spawn(g, s, own.gives, i); } }
     }
     if (i < 2) return;
     const s = here[0] && !here[1] ? 0 : here[1] && !here[0] ? 1 : -1;
     if (s >= 0 && s !== p.o) {
-      const v = Math.min(here[s], 6) * 4 * DT * M(g, s, 'capture');
+      const v = Math.min(here[s], 6) * 4 * DT * M(g, s, 'capture') / (p.fort && p.o >= 0 ? R(g, p.o).fort[p.fort - 1].slow : 1);
       if (p.by !== s) { p.cap -= v; if (p.cap <= 0) { p.cap = 0; p.by = s; } } else if ((p.cap += v) >= 100) {
-        p.o = s; p.cap = 0; p.by = -1; p.q = []; p.t = 0; p.hold = 0;
+        p.o = s; p.cap = 0; p.by = -1; p.fort = 0; p.job = ''; p.work = 0; p.q = []; p.t = 0; p.hold = 0;
         for (const q of g.pieces) if (q.k !== 'bridge' && !onLand(g, q.s, q)) q.hp = 0;      // what stood on that land falls down
       }
     } else if (!(here[0] && here[1])) p.cap = Math.max(0, p.cap - 5 * DT);
   }
 
   // ---------- for the connection: are both sides still the same? ----------
-  function check(g) { let h = g.n | 0; const mix = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; mix(g.ver); for (const p of g.players) { mix(p.gold); mix(p.age); mix(p.cool); mix(p.rush); mix(p.rally ? p.rally.i === undefined ? p.rally.c + 100 : p.rally.i : -1); p.paths.forEach(mix); } for (const a of g.storms) { mix(a.x); mix(a.t); } for (const p of g.spots) { mix(p.o); mix(p.hp); mix(p.cap); } for (const p of g.pieces) { mix(p.c); mix(p.hp); mix(p.lv); } for (const u of g.units) { mix(u.id); mix(u.x); mix(u.z); mix(u.hp); mix(u.aim); mix(u.run ? 1 : 0); mix(u.then.length); } return h; }
+  function check(g) { let h = g.n | 0; const mix = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; mix(g.ver); for (const p of g.players) { mix(p.gold); mix(p.age); mix(p.cool); mix(p.rush); mix(p.rally ? p.rally.i === undefined ? p.rally.c + 100 : p.rally.i : -1); p.paths.forEach(mix); } for (const a of g.storms) { mix(a.x); mix(a.t); } for (const p of g.spots) { mix(p.o); mix(p.hp); mix(p.cap); mix(p.lv); mix(p.fort); mix(p.work); } for (const p of g.pieces) { mix(p.t + p.up); mix(p.c); mix(p.hp); mix(p.lv); } for (const u of g.units) { mix(u.id); mix(u.x); mix(u.z); mix(u.hp); mix(u.aim); mix(u.job); mix(u.on); mix(u.run ? 1 : 0); mix(u.then.length); } return h; }
 
   // ---------- a player to practise against: the moves it wants to make now. It only plays against one person, so it may use Math.random ----------
   /* A plan for each match. farms: how many it wants, army: troops it wants before each new age, guns: in each age, go: troops it attacks with,
@@ -314,11 +362,14 @@
   function bot(g, s, level = 1, plan) {
     const any = a => a[Math.floor(Math.random() * a.length)]; if (!minds.has(g)) minds.set(g, {}); const all = minds.get(g), B = all[s] || (all[s] = { plan: plan || (level === 2 ? any(PLANS.slice(1)) : level ? any(PLANS) : EASY), push: false }), P = B.plan, out = [];
     if (Math.random() < [.6, .4, 0][level]) return out;
-    const r = R(g, s), me = g.players[s], mine = g.units.filter(u => u.s === s), foes = g.units.filter(u => u.s !== s), n = count(g, s), home = g.spots[s], b = baseOf(g, s), f = s ? -1 : 1, kinds = Object.keys(r.troops).filter(k => !r.troops[k].free && r.troops[k].age <= me.age && opened(g, s, k)), T = u => r.troops[u.k];
+    const r = R(g, s), me = g.players[s], mine = g.units.filter(u => u.s === s && !R(g, s).troops[u.k].builds), foes = g.units.filter(u => u.s !== s), n = count(g, s), home = g.spots[s], b = baseOf(g, s), f = s ? -1 : 1, kinds = Object.keys(r.troops).filter(k => !r.troops[k].free && !r.troops[k].builds && r.troops[k].age <= me.age && opened(g, s, k)), T = u => r.troops[u.k];
     let gold = me.gold; const ok = (c, cost = 0) => { if (gold < cost || why(g, s, c)) return false; gold -= cost; out.push(c); return true; }, build = (k, c) => ok({ t: 'build', k, c }, price.piece(g, s, k));
-    const earns = Object.keys(r.pieces).filter(k => r.pieces[k].income && r.pieces[k].age <= me.age), anywhere = k => { const p = any(g.spots.filter(q => q.o === s)), a = Math.random() * 6.283, d = 9 + Math.random() * 6; return r.pieces[k] && build(k, at(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d)); }, put2 = k => r.pieces[k] && (r.pieces[k].base || Math.random() < .6 ? inside(k) : anywhere(k));
+    const earns = Object.keys(r.pieces).filter(k => r.pieces[k].income && k !== 'monument' && r.pieces[k].age <= me.age), anywhere = k => { const p = any(g.spots.filter(q => q.o === s)), a = Math.random() * 6.283, d = 9 + Math.random() * 6; return r.pieces[k] && build(k, at(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d)); }, put2 = k => r.pieces[k] && (r.pieces[k].base || Math.random() < .6 ? inside(k) : anywhere(k));
     const inside = k => { const a = Math.random() * 6.283, d = Math.random() * 38; return r.pieces[k] && build(k, at(b.x + Math.cos(a) * d, b.z + Math.sin(a) * d)); };
     const age = picking(g, s); if (age) ok({ t: 'pick', n: Math.floor(Math.random() * r.paths[age].length) });
+    // builders first, then better mines and guns at the spots
+    const crew = builders(g, s) + home.q.filter(k => r.troops[k].builds).length, wait = g.pieces.filter(p => p.s === s && p.t > 0).length; if (crew < (level ? [2, 4, 6] : [2, 3, 3])[me.age] && (n >= 5 || crew < 2)) ok({ t: 'train', k: 'builder' }, price.troop(g, s, 'builder')); if (wait > crew * 2) gold = Math.min(gold, 160);
+    if (level && n > 7 && Math.random() < .2) { const i = any(g.spots.map((p, i) => i).filter(i => i > 1 && g.spots[i].o === s).concat(-1)); if (i > 0) { const q = g.spots[i]; if (q.k === 'gold' && r.spots.gold.up[q.lv]) ok({ t: 'better', i }, price.better(g, s, q)); else if (gold > 260 && r.fort[q.fort]) ok({ t: 'fort', i }, price.fort(g, s, q)); } }
     // gold: farms first, then the next age, then troops; guns and the rest in between
     const farms = earns.reduce((v, k) => v + owned(g, s, k), 0), early = n >= 5 && farms < Math.min(P.farms, 2 + Math.floor(g.n / 600)); if (early) put2(any(earns));
     const next = r.ages[me.age + 1], saving = next && !me.aging && n >= (P.army[me.age] || 30); if (saving) ok({ t: 'age' }, price.age(g, s, me.age + 1));
@@ -340,5 +391,5 @@
     if (idle.length >= P.group) { const want = g.spots.map((p, i) => [dist(p, home) + near(p, 14) * 12 + (p.o === 1 - s ? 20 : 0), i]).filter(q => q[1] > 1 && g.spots[q[1]].o !== s && !mine.some(u => u.to === q[1])).sort((a, c) => a[0] - c[0]).slice(0, 2); if (want.length && (held < P.spots || Math.random() < .1)) { const i = any(want)[1]; ok({ t: 'move', u: ids(idle.sort((a, c) => dist(a, g.spots[i]) - dist(c, g.spots[i])).slice(0, P.group + me.age * 2)), i }); } }
     return out;
   }
-  root.Sim = { DT, W, H, C, COLS, CELLS, NEAR, MAP, WATER, WOOD, FORESTS, at, mid, create, step, command, why, allowed: (g, s, c) => !why(g, s, c), check, save: g => JSON.stringify(g), load: t => JSON.parse(t), rules: R, income, held, count, price, picking, opened, role, grown, placeOf, onLand, inBase, baseOf, PLANS, owned, room, dist, bot };
+  root.Sim = { DT, W, H, C, COLS, CELLS, NEAR, MAP, WATER, WOOD, FORESTS, at, mid, create, step, command, why, allowed: (g, s, c) => !why(g, s, c), check, save: g => JSON.stringify(g), load: t => JSON.parse(t), rules: R, income, held, count, builders, trainTime, force: (g, s) => might(g, s) * M(g, s, 'troopDmg') * (g.players[s].rush > 0 ? R(g, s).power.dmg : 1), haste: (g, s) => M(g, s, 'troopSpeed') * (g.players[s].rush > 0 ? R(g, s).power.speed : 1), workOf, price, picking, opened, role, grown, placeOf, onLand, inBase, baseOf, PLANS, owned, room, dist, bot };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -11,15 +11,15 @@
 (function (root) {
   'use strict';
   const BASE = {
-    gold: 120, income: 3, cap: 60, start: ['infantry', 'infantry', 'infantry', 'infantry'],      // gold at the start, gold a second, most troops at once, the first troops
-    // power multiplies the health and damage of everything you have
-    ages: [{ name: 'Age 1', power: 1 }, { name: 'Age 2', cost: 600, time: 30, power: 1.25 }, { name: 'Age 3', cost: 1800, time: 45, power: 1.6 }],
+    gold: 100, income: 1.5, cap: 60, start: ['infantry', 'infantry', 'infantry', 'infantry'], crew: 2,      // gold at the start, gold a second, most troops at once, the first troops and builders
+    // a match starts slowly and speeds up with every age. power multiplies the health and damage of everything you have, earn your gold, pace the time troops take to train
+    ages: [{ name: 'Age 1', power: 1, earn: 1, pace: 2.4 }, { name: 'Age 2', cost: 850, time: 60, power: 1.25, earn: 1.35, pace: 1.7 }, { name: 'Age 3', cost: 2400, time: 90, power: 1.6, earn: 1.8, pace: 1.2 }],
     /* cost in gold, time in seconds to train, rate: seconds between shots, age: the age it opens at (0 is the first),
        siege: how much of its damage counts against a headquarters, so a starter army can't win the match,
        strong: times the damage against those troops, splash: a shot also hits everyone that close to the target, breaks: times the damage against pieces,
        heals: health a second for troops near it, flies: over walls, water and traps, moves: it shoots while it walks, hides: unseen until it is close or strikes, aura: troops near it do more damage and are faster (pieces can have it too),
        as: which standard troop it counts as for `strong`, limit: how many at once, needs: only after an upgrade that `opens` it,
-       heavy: counts for heavyCost, forges: how many forges you must hold, size and shape: how the block looks (box, cone, cylinder) */
+       builds: puts up buildings and repairs them, never fights and takes no room in the army, heavy: counts for heavyCost, forges: how many forges you must hold, size and shape: how the block looks (box, cone, cylinder) */
     troops: {
       infantry: { name: 'Infantry', cost: 30, time: 3, hp: 100, dmg: 9, rate: .8, range: 6, speed: 5, siege: .05, strong: { elite: 1.5 }, age: 0, size: 1, shape: 'box' },
       scout: { name: 'Scout', cost: 25, time: 2, hp: 70, dmg: 6, rate: .6, range: 5, speed: 8.5, siege: .03, strong: { artillery: 6 }, age: 0, size: .8, shape: 'cone' },
@@ -27,6 +27,7 @@
       tank: { name: 'Tank', cost: 160, time: 9, hp: 560, dmg: 40, rate: 1.3, range: 8, speed: 4, splash: 1.2, siege: 1.6, heavy: true, age: 2, size: 2, shape: 'box' },
       elite: { name: 'Elite', cost: 110, time: 5, hp: 270, dmg: 29, rate: .6, range: 8, speed: 7, siege: .5, strong: { tank: 3 }, age: 1, forges: 2, size: 1.2, shape: 'cone' },
       medic: { name: 'Medic', cost: 60, time: 4, hp: 90, dmg: 3, rate: 1, range: 6, speed: 5, siege: 0, heals: { hp: 5, range: 7 }, age: 1, size: 1, shape: 'box' },
+      builder: { name: 'Builder', cost: 45, time: 4, hp: 70, dmg: 0, rate: 1, range: 1, speed: 5, siege: 0, builds: 1, limit: 10, age: 0, size: 1, shape: 'box' },
       beast: { name: 'Beast', hp: 1500, dmg: 60, rate: .9, range: 7, speed: 6, siege: .5, age: 0, free: true, size: 3.4, shape: 'cone' }   // never trained: the nest gives it
     },
     /* What players place on their own land, one grid square each. age: when it opens. solid: enemy troops can't walk through it, gate: your own can.
@@ -36,7 +37,7 @@
        dearer each next one gets. income: gold a second, grow: it rises to so many times that in so many seconds, room: more troops, mult: like the perks (# in its text becomes the percentage), sight: how far it sees, repair: health a second for
        every piece in range. */
     pieces: {
-      farm: { name: 'Farm', cost: 80, hp: 150, income: .6, base: true, limit: 12, more: .2, age: 0 },
+      farm: { name: 'Farm', cost: 80, hp: 150, income: .5, base: true, limit: 12, more: .2, age: 0 },
       house: { name: 'House', cost: 120, hp: 300, solid: true, room: 4, base: true, limit: 4, more: .25, age: 0 },
       school: { name: 'School', cost: 150, hp: 300, solid: true, mult: { troopTime: .92 }, text: 'Troops train #% faster', base: true, limit: 2, more: .5, age: 0 },
       radar: { name: 'Radar', cost: 150, hp: 200, solid: true, sight: 50, base: true, limit: 1, age: 1 },
@@ -61,19 +62,21 @@
     },
     // every piece can go up in level. cost: times the piece's own price, hp and power: times what the first level has (power is damage, healing, repair or income; room, sight and mult count once more)
     levels: [{ hp: 1, power: 1 }, { cost: 1, hp: 1.8, power: 1.5 }, { cost: 2, hp: 3, power: 2.2 }],
-    most: 200, buildTime: 2, land: 15.6, base: 44, back: 18,                // land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
+    most: 200, work: .08, mend: 14, land: 15.6, base: 44, back: 18,                // work: seconds one builder needs for every gold a piece costs, mend: health a second a builder repairs, land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
     // what changes the map itself, for both players
     tools: { bridge: { name: 'Bridge', cost: 60, hp: 400 }, trench: { name: 'Trench', cost: 15, speed: .4 }, burn: { name: 'Burn forest', cost: 40, time: 5 } },
     tribute: 0, loot: 0,                                             // gold a second for every spot held, and the part of a fallen enemy troop's price that you get
     // for every age after the first: the upgrades to pick one from
     paths: [],
+    // every spot but the headquarters can be fortified (fort): each level adds guns and makes it harder to take. up: what making it better costs, each: what that multiplies (gold: income, barracks: training time, forge: damage)
     // guns: how many guns are built into it, and gun: what each is like; heal: health a second for it and the troops there; armor: the part of every hit that gets through
+    fort: [{ cost: 90, work: 10, guns: 1, slow: 1.6 }, { cost: 220, work: 18, guns: 2, slow: 2.4 }, { cost: 480, work: 30, guns: 3, slow: 3.5 }], post: { dmg: 11, rate: .7, range: 14 },      // slow: times as long to take, post: what each gun is like
     spots: {
-      hq: { name: 'Headquarters', hp: 12000, armor: .2, guns: 3, gun: { dmg: 12, rate: .6, range: 14 }, heal: 10, sight: 22 },
-      gold: { name: 'Gold mine', income: 1.5, sight: 16 },
+      hq: { name: 'Headquarters', hp: 14000, armor: .18, guns: 3, gun: { dmg: 12, rate: .6, range: 14 }, heal: 10, sight: 22 },
+      gold: { name: 'Gold mine', income: .9, up: [{ cost: 130, work: 14 }, { cost: 380, work: 28 }], each: [1, 1.8, 3], sight: 16 },
       tower: { name: 'Watchtower', sight: 44 },
-      barracks: { name: 'Barracks', sight: 16 },
-      forge: { name: 'Forge', dmg: .1, sight: 16 },
+      barracks: { name: 'Barracks', up: [{ cost: 120, work: 12 }, { cost: 300, work: 24 }], each: [1, .75, .55], sight: 16 },
+      forge: { name: 'Forge', dmg: .1, up: [{ cost: 200, work: 18 }, { cost: 450, work: 30 }], each: [1, 1.5, 2], sight: 16 },
       nest: { name: 'Nest', hold: 150, gives: 'beast', sight: 16 }
     }
   };
@@ -168,13 +171,13 @@
     japan: {
       name: 'Japan', flag: '🇯🇵', style: 'Samurai, ninjas and land',
       ways: ['Every spot you hold pays gold, not only the mines', 'Ninjas can\'t be seen until they are close or strike', 'Typhoon: slows and hurts everyone in it'],
-      perks: [{ name: 'Land tax', text: 'Every spot you hold pays 0.35 gold a second', mult: {} }, { name: 'Discipline', text: 'Troops take spots 30% faster', mult: { capture: 1.3 } }],
+      perks: [{ name: 'Land tax', text: 'Every spot you hold pays 0.2 gold a second', mult: {} }, { name: 'Discipline', text: 'Troops take spots 30% faster', mult: { capture: 1.3 } }],
       power: { name: 'Typhoon', kind: 'storm', text: 'A storm where you click: enemies in it are slow and get hurt', age: 1, cool: 70, radius: 11, time: 10, slow: .45, dmg: 9 },
       rules: {
-        tribute: .35, start: ['infantry', 'infantry', 'infantry', 'infantry', 'infantry'],
+        tribute: .2, start: ['infantry', 'infantry', 'infantry', 'infantry', 'infantry'],
         ages: [{ name: 'Sengoku' }, { name: 'Edo' }, { name: 'Meiji' }],
         troops: {
-          infantry: { name: 'Ashigaru', cost: 27, hp: 90 }, scout: { name: 'Yabusame rider' }, artillery: { name: 'Ozutsu cannon' }, tank: { name: 'Heavy cavalry', hp: 540, speed: 5 }, elite: { name: 'Samurai', hp: 380, dmg: 44, rate: .7, range: 3.5, speed: 6.5, forges: 1 }, beast: { name: 'Giant dragon' },
+          infantry: { name: 'Ashigaru', cost: 27, hp: 90 }, scout: { name: 'Yabusame rider' }, artillery: { name: 'Ozutsu cannon' }, tank: { name: 'Heavy cavalry', hp: 540, speed: 5 }, elite: { name: 'Samurai', hp: 340, dmg: 40, rate: .7, range: 3.5, speed: 6.5, forges: 1 }, beast: { name: 'Giant dragon' },
           ninja: { name: 'Ninja', as: 'scout', cost: 65, time: 5, hp: 85, dmg: 26, rate: .7, range: 4, speed: 7.5, hides: true, breaks: 1.5, siege: .2, strong: { artillery: 2 }, age: 0, size: .8, shape: 'box' },
           naginata: { name: 'Naginata guard', as: 'infantry', cost: 60, time: 4, hp: 170, dmg: 21, rate: .9, range: 4, speed: 5.6, siege: .3, strong: { tank: 2.5, scout: 1.5 }, age: 1, size: 1, shape: 'cone' },
           repeater: { name: 'Gatling team', as: 'artillery', cost: 130, time: 7, hp: 170, dmg: 9, rate: .18, range: 11, speed: 4, siege: .3, strong: { infantry: 1.3 }, age: 2, size: 1.4, shape: 'cylinder' },
@@ -211,13 +214,13 @@
     mongolia: {
       name: 'Mongolia', flag: '🇲🇳', style: 'Fast riders and raids',
       ways: ['No walls, gates or farms: pastures can stand on any land you own', 'Mangudai shoot while they ride', 'You get gold for every enemy troop that falls', 'War horn: all your troops ride and hit faster for a while'],
-      perks: [{ name: 'Raiders', text: '20% of the price of every enemy troop that falls', mult: {} }, { name: 'Born riders', text: 'Troops move 10% faster', mult: { troopSpeed: 1.1 } }],
+      perks: [{ name: 'Raiders', text: '30% of the price of every enemy troop that falls', mult: {} }, { name: 'Born riders', text: 'Troops move 10% faster and have 8% more health', mult: { troopSpeed: 1.1, troopHp: 1.08 } }],
       power: { name: 'War horn', kind: 'rush', text: 'All your troops are faster and stronger for a while', age: 0, cool: 75, time: 12, speed: 1.35, dmg: 1.12 },
       rules: {
-        loot: .2, start: ['infantry', 'infantry', 'scout', 'scout', 'scout'],
+        loot: .3, start: ['infantry', 'infantry', 'scout', 'scout', 'scout'],
         ages: [{ name: 'Clans' }, { name: 'Khanate' }, { name: 'Empire' }],
         troops: {
-          infantry: { name: 'Tribesman', hp: 95 }, scout: { name: 'Steppe rider', cost: 22 }, artillery: { name: 'Catapult' }, tank: { name: 'Keshik', hp: 540, speed: 6, range: 5 }, elite: { name: 'Khan\'s guard' }, beast: { name: 'Giant wolf', speed: 9 },
+          infantry: { name: 'Tribesman', hp: 95 }, scout: { name: 'Steppe rider', cost: 22, hp: 80 }, artillery: { name: 'Catapult' }, tank: { name: 'Keshik', hp: 540, speed: 6, range: 5 }, elite: { name: 'Khan\'s guard' }, beast: { name: 'Giant wolf', speed: 9 },
           mangudai: { name: 'Mangudai', as: 'scout', cost: 52, time: 4, hp: 75, dmg: 9.5, rate: .7, range: 8, speed: 7.5, moves: true, siege: .05, strong: { artillery: 2 }, age: 0, size: 1, shape: 'cone' },
           lancer: { name: 'Heavy lancer', as: 'scout', cost: 85, time: 5, hp: 240, dmg: 28, rate: 1, range: 4, speed: 7.5, siege: .3, strong: { artillery: 2, infantry: 1.3 }, age: 1, size: 1.4, shape: 'cone' },
           firecart: { name: 'Fire arrow cart', as: 'artillery', cost: 140, time: 7, hp: 160, dmg: 30, rate: 2.2, range: 16, speed: 4.5, splash: 3.5, breaks: 1.5, siege: 1.4, heavy: true, age: 2, size: 1.5, shape: 'cylinder' },
@@ -226,7 +229,7 @@
         },
         pieces: {
           wall: null, steel: null, fort: null, gate: null, farm: null,
-          pasture: { name: 'Pasture', cost: 75, hp: 170, income: .65, limit: 12, more: .2, age: 0 },
+          pasture: { name: 'Pasture', cost: 75, hp: 170, income: .62, limit: 12, more: .2, age: 0 },
           post: { name: 'Trade post', cost: 170, hp: 250, solid: true, income: 1, grow: { to: 2.5, time: 200 }, limit: 5, more: .3, age: 1 },
           court: { name: 'Khan\'s court', cost: 400, hp: 800, solid: true, mult: { troopTime: .75 }, text: 'Troops train #% faster', room: 8, base: true, limit: 1, age: 2 },
           monument: { name: 'Great stupa' }, factory: { name: 'Royal workshops' }, bunker: { name: 'Bombard' }, market: { name: 'Bazaar' },

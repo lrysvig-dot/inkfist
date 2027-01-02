@@ -9,6 +9,8 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
   - **England:** longbows and castles. Calls soldiers to where you click
   - **Japan:** samurai, ninjas nobody sees coming, gold from every spot it holds, typhoons
   - **Mongolia:** fast riders who shoot while they ride, gold for fallen enemies, a war horn, but no walls, gates or farms
+- **Builders:** buy them at your headquarters. They walk to what you place and put it up, and they improve and fortify the gold mines, towers and barracks you take
+- **Squads:** pick troops and press Make a squad, then pick the whole squad with one click or its number
 - **Your base:** a big area round your headquarters where only you can build. Farms earn gold, houses make room for more troops, and there are buildings for training, damage, sight and repairs
 - **Build anywhere** on your own land: walls, gates, traps and guns, each with three levels. Troops walk round walls if they can and break through if they can't
 - **Change the map:** bridges over the streams, trenches, and burning forests down
@@ -24,8 +26,15 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - `js/nations.js`: every country and every number. `BASE` is the standard game; a country's `rules` can change anything in it (names, prices, ages, troops, pieces, levels, upgrades, spots), `perks` multiply numbers and `power` is its own ability
 - `js/sim.js`: how a match works, the map (`MAP`, streams, `FORESTS`), how troops find their way, and the bot
 - `js/net.js`: online play. Raise `VERSION` whenever `nations.js` or `sim.js` change, so old and new pages don't play each other
-- `js/models.js`: what everything looks like: each troop (`LOOK`), each country's buildings (`THEME`), the spots and headquarters, by age
-- `js/fx.js`: how things move: walking, fighting, working, smoke, shots and explosions. Only for show, it never touches the match
+- `js/models.js`, `kit.js`, `places.js`, `machines.js`: buildings, spots, headquarters, guns and vehicles of every country in every age, made from shapes by `maker.js`
+- `js/people.js`: who every soldier is: face, hair, clothes, weapons, how they stand and fight. `actors.js` puts them together, `rig.js` moves their skeletons, `cast.js` decides who does what in a match
+- `js/world.js`, `surface.js`: the land, and what brick, wood, cloth and grass look like
+- `js/fx.js`: how machines move, smoke, shots and explosions. Only for show, it never touches the match
+- `js/portrait.js`, `flags.js`: the small pictures in the buttons, and the flags
 - `js/game.js`: the picture, controls and menus
+- `assets/models.js`: the sculpted bodies, clothes, animals, props and their animations. It is made by `tools/build.py`; the top of that file says what it needs
+- `python3 tools/stamp.py`: run it before every publish. It writes `version.txt`, so that nobody keeps playing an old saved copy
 
 **Add a country:** copy the `usa` block in `js/nations.js` under a new key and change it. It appears in the menu by itself. A country can change every number and name, add troops and buildings of its own (the United States has the Airfield), and take standard ones away with `null`. `eras` holds what changes with each age. New troops without a look in `LOOK` in `js/models.js` get a plain one.
+
+**Credits:** some buildings, props, trees and cars are based on free (CC0) packs by Kay Lousberg, www.kaylousberg.com; see `assets/CREDITS.txt`. People, clothes, weapons, animals, machines and all animations were made for this game.
