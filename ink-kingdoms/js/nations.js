@@ -214,14 +214,14 @@
     mongolia: {
       name: 'Mongolia', flag: '🇲🇳', style: 'Fast riders and raids',
       ways: ['No walls, gates or farms: pastures can stand on any land you own', 'Mangudai shoot while they ride', 'You get gold for every enemy troop that falls', 'War horn: all your troops ride and hit faster for a while'],
-      perks: [{ name: 'Raiders', text: '30% of the price of every enemy troop that falls', mult: {} }, { name: 'Born riders', text: 'Troops move 10% faster and have 8% more health', mult: { troopSpeed: 1.1, troopHp: 1.08 } }],
+      perks: [{ name: 'Raiders', text: '35% of the price of every enemy troop that falls', mult: {} }, { name: 'Born riders', text: 'Troops move 10% faster and have 12% more health', mult: { troopSpeed: 1.1, troopHp: 1.12 } }],
       power: { name: 'War horn', kind: 'rush', text: 'All your troops are faster and stronger for a while', age: 0, cool: 75, time: 12, speed: 1.35, dmg: 1.12 },
       rules: {
-        loot: .3, start: ['infantry', 'infantry', 'scout', 'scout', 'scout'],
+        loot: .35, start: ['infantry', 'infantry', 'scout', 'scout', 'scout'],
         ages: [{ name: 'Clans' }, { name: 'Khanate' }, { name: 'Empire' }],
         troops: {
           infantry: { name: 'Tribesman', hp: 95 }, scout: { name: 'Steppe rider', cost: 22, hp: 80 }, artillery: { name: 'Catapult' }, tank: { name: 'Keshik', hp: 540, speed: 6, range: 5 }, elite: { name: 'Khan\'s guard' }, beast: { name: 'Giant wolf', speed: 9 },
-          mangudai: { name: 'Mangudai', as: 'scout', cost: 52, time: 4, hp: 75, dmg: 9.5, rate: .7, range: 8, speed: 7.5, moves: true, siege: .05, strong: { artillery: 2 }, age: 0, size: 1, shape: 'cone' },
+          mangudai: { name: 'Mangudai', as: 'scout', cost: 50, time: 4, hp: 82, dmg: 10.2, rate: .7, range: 8, speed: 7.5, moves: true, siege: .05, strong: { artillery: 2 }, age: 0, size: 1, shape: 'cone' },
           lancer: { name: 'Heavy lancer', as: 'scout', cost: 85, time: 5, hp: 240, dmg: 28, rate: 1, range: 4, speed: 7.5, siege: .3, strong: { artillery: 2, infantry: 1.3 }, age: 1, size: 1.4, shape: 'cone' },
           firecart: { name: 'Fire arrow cart', as: 'artillery', cost: 140, time: 7, hp: 160, dmg: 30, rate: 2.2, range: 16, speed: 4.5, splash: 3.5, breaks: 1.5, siege: 1.4, heavy: true, age: 2, size: 1.5, shape: 'cylinder' },
           ram: { name: 'Battering ram', as: 'artillery', needs: true, cost: 110, time: 7, hp: 620, dmg: 30, rate: 1.5, range: 4, speed: 4.5, breaks: 5, siege: 4, heavy: true, age: 1, size: 1.8, shape: 'box' },
@@ -229,7 +229,7 @@
         },
         pieces: {
           wall: null, steel: null, fort: null, gate: null, farm: null,
-          pasture: { name: 'Pasture', cost: 75, hp: 170, income: .62, limit: 12, more: .2, age: 0 },
+          pasture: { name: 'Pasture', cost: 75, hp: 170, income: .68, limit: 12, more: .2, age: 0 },
           post: { name: 'Trade post', cost: 170, hp: 250, solid: true, income: 1, grow: { to: 2.5, time: 200 }, limit: 5, more: .3, age: 1 },
           court: { name: 'Khan\'s court', cost: 400, hp: 800, solid: true, mult: { troopTime: .75 }, text: 'Troops train #% faster', room: 8, base: true, limit: 1, age: 2 },
           monument: { name: 'Great stupa' }, factory: { name: 'Royal workshops' }, bunker: { name: 'Bombard' }, market: { name: 'Bazaar' },
