@@ -23,6 +23,24 @@
     for (const [k, x, z] of MAP) if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < round(k) * round(k)) HOUSE[c] = 1;
   }
 
+  // ---------- the weather, and the mud it makes ----------
+  /* The paths between the spots: from, to, how wide. The ground is bare there, so rain turns them to mud first. Elsewhere grass holds the ground until troops tread it down. */
+  const ROADS = []; for (const s of [-1, 1]) { const P = (a, b) => [a * s, b]; ROADS.push(...[[P(100, 0), P(66, 0), 3.4], [P(66, 0), P(36, 0), 3], [P(36, 0), P(0, 0), 3], [P(100, 0), P(84, 50), 2.2], [P(100, 0), P(84, -50), 2.2], [P(84, 50), P(66, 62), 1.8], [P(84, -50), P(66, -62), 1.8], [P(66, 0), P(56, 44), 2], [P(66, 0), P(56, -44), 2], [P(66, 0), P(44, 20), 2], [P(66, 0), P(44, -20), 2], [P(56, 44), P(34, 62), 1.8], [P(56, -44), P(34, -62), 1.8], [P(34, 62), P(0, 60), 1.8], [P(34, -62), P(0, -60), 1.8], [P(34, 62), P(20, 44), 1.8], [P(34, -62), P(20, -44), 1.8], [P(20, 44), P(0, 26), 1.8], [P(20, -44), P(0, -26), 1.8], [P(26, 0), P(0, 26), 1.8], [P(26, 0), P(0, -26), 1.8]]); }
+  const BARE = new Uint8Array(CELLS); for (let c = 0; c < CELLS; c++) { const p = mid(c); for (const [a, b, w] of ROADS) { const x = b[0] - a[0], z = b[1] - a[1], k = Math.max(0, Math.min(1, ((p.x - a[0]) * x + (p.z - a[1]) * z) / (x * x + z * z))), dx = a[0] + x * k - p.x, dz = a[1] + z * k - p.z, r = w / 2 + 1; if (dx * dx + dz * dz < r * r) BARE[c] = 1; } for (const [k, x, z] of MAP) { const r = round(k) + 2.5; if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < r * r) BARE[c] = 1; } }
+  // how long each lasts at least and at most, how hard it rains, how dark it is, and what comes next (one of these)
+  const SKIES = { clear: { time: [150, 250], rain: 0, dark: 0, then: ['clouds'] }, clouds: { time: [22, 30], rain: 0, dark: .55, then: ['rain'] }, rain: { time: [45, 80], rain: .55, dark: .8, then: ['storm', 'storm', 'last'] }, storm: { time: [45, 80], rain: 1, dark: 1, then: ['last'] }, last: { time: [18, 30], rain: .35, dark: .6, then: ['clear'] } };
+  const MUD = 1000, FIRM = 150;                       // mud goes from 0 to MUD; below FIRM it does not slow anybody
+  const chance = sky => { let s = sky.seed = Math.imul(sky.seed ^ (sky.seed >>> 15), 2246822519) + 0x6d2b79f5 | 0; s = Math.imul(s ^ (s >>> 13), 3266489917); return ((s ^ (s >>> 16)) >>> 0) / 4294967296; }, toward = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
+  function weather(g) {
+    const y = g.sky, K = SKIES[y.k]; y.t -= DT; if (y.t <= 0) { y.k = K.then[Math.floor(chance(y) * K.then.length)]; const q = SKIES[y.k].time; y.t = q[0] + chance(y) * (q[1] - q[0]); }
+    y.rain = toward(y.rain, K.rain, DT / 12); y.dark = toward(y.dark, K.dark, DT / 20); y.wet = y.rain > 0 ? Math.min(1, y.wet + y.rain * DT / 22) : Math.max(0, y.wet - DT / 100);
+    if (g.n % 20 !== 7 || (!y.rain && !y.mud)) return; const on = ways(g).at; let any = 0;      // once a second
+    for (let c = 0; c < CELLS; c++) { let m = g.mud[c]; if (HOUSE[c] || WATER[c] || on.has(c)) m = 0; else if (y.rain > 0) { const most = BARE[c] ? 700 : 110; if (m < most) m = Math.min(most, m + Math.ceil(y.rain * (BARE[c] ? 15 : 3))); } else if (m > 0) m = Math.max(0, m - (y.wet > .4 ? 3 : 7)); any += g.mud[c] = m; }
+    y.mud = any;
+  }
+  /* how fast somebody gets on in mud, 1: as on dry ground. Machines and heavy guns sink in deeper than people */
+  const mire = (m, heavy) => m <= FIRM ? 1 : 1 - (m - FIRM) / (MUD - FIRM) * (heavy ? .42 : .26);
+
   const R = (g, s) => N.rules(g.nations[s], g.players[s] ? g.players[s].age : 0), dist = (a, b) => { const x = a.x - b.x, z = a.z - b.z; return Math.sqrt(x * x + z * z); };
   const M = (g, s, k) => { const r = R(g, s); let v = r.mult[k]; g.players[s].paths.forEach((n, i) => { if (n >= 0) v *= r.paths[i][n].mult[k] || 1; }); if (r.boosts[k]) for (const p of g.pieces) if (p.s === s && p.t <= 0 && p.k !== 'bridge') { const q = r.pieces[p.k].mult; if (q && q[k]) for (let i = 0; i <= p.lv; i++) v *= q[k]; } return v; };     // a country's perks, the picked upgrades and the buildings together
   const held = (g, s, k) => g.spots.reduce((n, p) => n + (p.o === s && p.k === k ? 1 : 0), 0);
@@ -43,8 +61,9 @@
   const role = (g, s, k) => R(g, s).troops[k].as || k;
   const picking = (g, s) => { const p = g.players[s]; for (let i = 1; i <= p.age; i++) if (R(g, s).paths[i] && p.paths[i] === -1) return i; return 0; };
 
-  function create(nations) {
-    const g = { n: 0, nations: nations.map(N.known), players: [], spots: [], units: [], pieces: [], trench: [], fire: [-1, -1, -1, -1], strikes: [], storms: [], shots: [], id: 1, ver: 1, over: false, winner: -1 };     // fire: seconds a forest still burns, -1: standing, 0: gone. ver goes up whenever the way changes
+  function create(nations, seed = 1) {
+    const sky = { k: 'clear', t: 0, seed: seed | 0, rain: 0, dark: 0, wet: 0, mud: 0 }; sky.t = 60 + chance(sky) * 40;      // k: which weather, t: for how many seconds more, rain, dark and wet: 0 to 1, mud: all of it together. The first rain comes early
+    const g = { n: 0, sky, mud: new Array(CELLS).fill(0) /* for every square */, nations: nations.map(N.known), players: [], spots: [], units: [], pieces: [], trench: [], fire: [-1, -1, -1, -1], strikes: [], storms: [], shots: [], id: 1, ver: 1, over: false, winner: -1 };     // fire: seconds a forest still burns, -1: standing, 0: gone. ver goes up whenever the way changes
     for (const s of [0, 1]) g.players.push({ gold: N.rules(g.nations[s]).gold, age: 0, aging: 0, cool: 0, rush: 0, rally: null, tally: { trained: 0, lost: 0, built: 0, earned: 0 }, paths: R(g, s).ages.map(() => -1) });
     MAP.forEach(([k, x, z], i) => { const hp = i < 2 ? R(g, i).spots.hq.hp : 0; g.spots.push({ k, x, z, o: i < 2 ? i : -1, hp, max: hp, q: [], t: 0, cap: 0, by: -1, cd: 0, hold: 0, lv: 0, fort: 0, job: '', work: 0, all: 0 }); });      // job: what builders are doing to it ('better' or 'fort'), work: seconds of work left, all: of how many
     for (const s of [0, 1]) { for (const k of R(g, s).start) spawn(g, s, k, s); for (let i = 0; i < R(g, s).crew; i++) spawn(g, s, 'builder', s); }
@@ -257,7 +276,7 @@
   // ---------- one step ----------
   const hitHq = (g, p, n) => { p.hp = Math.max(0, p.hp - n * (R(g, p.o).spots.hq.armor || 1)); };
   function step(g) {
-    g.shots = []; if (g.over) return; g.n++;
+    g.shots = []; if (g.over) return; g.n++; weather(g);
     for (const s of [0, 1]) {
       const me = g.players[s]; const won = income(g, s) * DT; me.gold += won; me.tally.earned += won; me.cool = Math.max(0, me.cool - DT); me.rush = Math.max(0, me.rush - DT);
       if (me.aging > 0) { me.aging -= DT; if (me.aging <= 0) { me.aging = 0; me.age++; } }
@@ -330,7 +349,8 @@
       if (foe && !prey && !mark && !u.hold && !u.run && clear(w, u.s, u, foe.x, foe.z)) { x = foe.x; z = foe.z; hunt = true; }
       else if (!T.flies && !clear(w, u.s, u, x, z)) { const q = steer(g, w, u); if (q && q.wall) { if (dist(u, q.wall) < Math.max(3, T.range)) { mark = mark || q.wall; go = false; } else { x = q.wall.x; z = q.wall.z; } } else if (q) { x = q.x; z = q.z; } }
       let dx = x - u.x, dz = z - u.z; const d = Math.sqrt(dx * dx + dz * dz); if (hunt) { if (u.rest > 0) u.rest = 0; } else if (go && d <= .3) { u.rest = TIRED; go = false; } else if (u.rest >= TIRED && nearly(g, u)) { if (d > 3 && (g.n + u.id * 7) % 400 === 0 && vacant(g, w, u)) u.rest = 4; go = false; }      // it is there, or its place is taken and it stays beside it: from now on it stands still, and only goes on if its place has become free
-      if (go && d > .3) { w.want.add(u.id); const q = round2(g, w, u, dx / d, dz / d, d); dx = q[0] * d; dz = q[1] * d; } const on = at(u.x, u.z), v = v0 * (T.flies ? 1 : w.ditch[on] ? me.r.tools.trench.speed : w.cost[u.s][on] === 5 ? R(g, 1 - u.s).pieces[w.at.get(on).k].slow : w.cost[u.s][on] === 100 ? .35 : 1);     // over their own walls they climb
+      if (go && d > .3) { w.want.add(u.id); const q = round2(g, w, u, dx / d, dz / d, d); dx = q[0] * d; dz = q[1] * d; } const on = at(u.x, u.z), v = v0 * (T.flies ? 1 : w.ditch[on] ? me.r.tools.trench.speed : w.cost[u.s][on] === 5 ? R(g, 1 - u.s).pieces[w.at.get(on).k].slow : w.cost[u.s][on] === 100 ? .35 : 1) * (T.flies ? 1 : mire(g.mud[on], T.heavy));     // over their own walls they climb
+      if (!T.flies && go && d > .3 && g.sky.wet > .15 && !HOUSE[on] && !WATER[on] && !w.at.has(on) && g.mud[on] < MUD) { const more = Math.ceil(g.sky.wet * (T.heavy ? 8 : 2)); g.mud[on] = Math.min(MUD, g.mud[on] + more); g.sky.mud += more; }      // wet ground is trodden to mud
       if (T.flies) { if (go && d > .3) { u.x += dx / d * Math.min(v, d); u.z += dz / d * Math.min(v, d); } }
       else if (go && d > .3) {
         shift(w, u, dx / d * Math.min(v, d), dz / d * Math.min(v, d));
@@ -410,7 +430,7 @@
   }
 
   // ---------- for the connection: are both sides still the same? ----------
-  function check(g) { let h = g.n | 0; const mix = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; mix(g.ver); for (const p of g.players) { mix(p.gold); mix(p.age); mix(p.cool); mix(p.rush); mix(p.rally ? p.rally.i === undefined ? p.rally.c + 100 : p.rally.i : -1); p.paths.forEach(mix); } for (const a of g.storms) { mix(a.x); mix(a.t); } for (const p of g.spots) { mix(p.o); mix(p.hp); mix(p.cap); mix(p.lv); mix(p.fort); mix(p.work); } for (const p of g.pieces) { mix(p.t + p.up); mix(p.c); mix(p.hp); mix(p.lv); mix(p.r); mix(p.out); } for (const u of g.units) { mix(u.id); mix(u.x); mix(u.z); mix(u.hp); mix(u.aim); mix(u.job); mix(u.jobs.length); mix(u.on); mix(u.run ? 1 : 0); mix(u.then.length); } return h; }
+  function check(g) { let h = g.n | 0; const mix = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; mix(g.ver); mix(g.sky.seed); mix(g.sky.t); mix(g.sky.rain); mix(g.sky.wet); let mud = 0; for (let c = 0; c < CELLS; c++) mud += g.mud[c] * (c % 7 + 1); mix(mud); for (const p of g.players) { mix(p.gold); mix(p.age); mix(p.cool); mix(p.rush); mix(p.rally ? p.rally.i === undefined ? p.rally.c + 100 : p.rally.i : -1); p.paths.forEach(mix); } for (const a of g.storms) { mix(a.x); mix(a.t); } for (const p of g.spots) { mix(p.o); mix(p.hp); mix(p.cap); mix(p.lv); mix(p.fort); mix(p.work); } for (const p of g.pieces) { mix(p.t + p.up); mix(p.c); mix(p.hp); mix(p.lv); mix(p.r); mix(p.out); } for (const u of g.units) { mix(u.id); mix(u.x); mix(u.z); mix(u.hp); mix(u.aim); mix(u.job); mix(u.jobs.length); mix(u.on); mix(u.run ? 1 : 0); mix(u.then.length); } return h; }
 
   // ---------- a player to practise against: the moves it wants to make now. It only plays against one person, so it may use Math.random ----------
   /* A plan for each match. farms: how many it wants, army: troops it wants before each new age, guns: in each age, go: troops it attacks with,
@@ -453,5 +473,5 @@
     if (idle.length >= P.group) { const want = g.spots.map((p, i) => [dist(p, home) + near(p, 14) * 12 + (p.o === 1 - s ? 20 : 0), i]).filter(q => q[1] > 1 && g.spots[q[1]].o !== s && !mine.some(u => u.to === q[1])).sort((a, c) => a[0] - c[0]).slice(0, 2); if (want.length && (held < P.spots || Math.random() < .1)) { const i = any(want)[1]; ok({ t: 'move', u: ids(idle.sort((a, c) => dist(a, g.spots[i]) - dist(c, g.spots[i])).slice(0, P.group + me.age * 2)), i }); } }
     return out;
   }
-  root.Sim = { DT, W, H, C, COLS, CELLS, NEAR, MAP, WATER, WOOD, FORESTS, at, mid, create, step, command, why, allowed: (g, s, c) => !why(g, s, c), check, body, needs, fits, worth, save: g => JSON.stringify(g), load: t => JSON.parse(t), rules: R, income, held, count, builders, trainTime, force: (g, s) => might(g, s) * M(g, s, 'troopDmg') * (g.players[s].rush > 0 ? R(g, s).power.dmg : 1), haste: (g, s) => M(g, s, 'troopSpeed') * (g.players[s].rush > 0 ? R(g, s).power.speed : 1), workOf, price, picking, opened, role, grown, placeOf, onLand, inBase, baseOf, PLANS, owned, room, dist, bot };
+  root.Sim = { DT, W, H, C, COLS, CELLS, NEAR, MAP, WATER, WOOD, FORESTS, ROADS, BARE, MUD, FIRM, mire, at, mid, create, step, command, why, allowed: (g, s, c) => !why(g, s, c), check, body, needs, fits, worth, save: g => JSON.stringify(g), load: t => JSON.parse(t), rules: R, income, held, count, builders, trainTime, force: (g, s) => might(g, s) * M(g, s, 'troopDmg') * (g.players[s].rush > 0 ? R(g, s).power.dmg : 1), haste: (g, s) => M(g, s, 'troopSpeed') * (g.players[s].rush > 0 ? R(g, s).power.speed : 1), workOf, price, picking, opened, role, grown, placeOf, onLand, inBase, baseOf, PLANS, owned, room, dist, bot };
 })(typeof window === 'undefined' ? globalThis : window);

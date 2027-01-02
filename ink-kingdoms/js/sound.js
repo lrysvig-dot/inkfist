@@ -6,11 +6,11 @@ window.Sound = (function () {
   const INFO = {
     musket: [.5, 26, .035, 7], rifle: [.5, 28, .035, 7], auto: [.4, 26, .045, 6], pistol: [.4, 18, .05, 4], bow: [.4, 11, .035, 5], thunk: [.25, 9, .05, 4], cannon: [.85, 46, .06, 4], shell: [.8, 44, .06, 4], sling: [.6, 22, .1, 3], rocket: [.55, 30, .05, 4], missile: [.8, 60, .2, 2], flame: [.45, 14, .08, 3],
     boom: [.8, 44, .06, 5], bigboom: [1, 80, .1, 3], pop: [.5, 32, .05, 5], sword: [.42, 13, .045, 5], blade: [.45, 13, .05, 4], spear: [.42, 11, .045, 4], hit: [.45, 11, .04, 5], clang: [.42, 13, .05, 4], ram: [.9, 30, .1, 3], body: [.4, 12, .06, 4],
-    roar: [.8, 34, 3, 2], dragon: [.85, 36, 3, 2], howl: [.5, 36, 4, 2], eagle: [.35, 36, 2.5, 2], step: [.16, 9, .05, 3], jets: [.9, 80, .5, 2], planes: [.8, 70, .5, 2], whistle: [.22, 40, .3, 2],
+    roar: [.8, 34, 3, 2], dragon: [.85, 36, 3, 2], howl: [.5, 36, 4, 2], eagle: [.35, 36, 2.5, 2], step: [.16, 9, .05, 3], squelch: [.2, 9, .07, 3], jets: [.9, 80, .5, 2], planes: [.8, 70, .5, 2], whistle: [.22, 40, .3, 2],
     hammer: [.3, 10, .07, 4], anvil: [.16, 8, .12, 2], pick: [.16, 9, .12, 2], place: [.5, 18, .08, 3], done: [.42, 20, .12, 2], rubble: [.7, 30, .09, 4], collapse: [1, 120, 2, 1], splash: [.3, 12, .1, 2], bird: [.1, 99, 1, 2], thunder: [.8, 70, .4, 2],
     tap: [.22, 0, .04, 2], pickup: [.3, 0, .06, 2], go: [.5, 0, .09, 2], charge: [.6, 0, .09, 2], no: [.35, 0, .15, 1], coin: [.16, 9, .09, 3], ready: [.3, 30, .15, 2], alarm: [.45, 0, 3, 1]
   };
-  const BEDS = { air: .3, brook: .3, fire: .5, hoofs: .6, march: .42, engine: .28, rotor: .26, storm: .8 }, VOICES = 30, { min, max, hypot, exp, sqrt } = Math, rnd = (a, b) => a + Math.random() * (b - a);
+  const BEDS = { air: .6, brook: .3, fire: .5, hoofs: .6, march: .42, engine: .28, rotor: .26, storm: .8, rain: .5, pour: .7 }, VOICES = 30, { min, max, hypot, exp, sqrt } = Math, rnd = (a, b) => a + Math.random() * (b - a);
   const KEY = 'ink-kingdoms-sound', set = { sounds: .8, music: .6, off: false }; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) { for (const k of ['sounds', 'music']) if (o[k] >= 0 && o[k] <= 1) set[k] = o[k]; set.off = o.off === true; } } catch (e) { /* private window */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* private window */ } };
 
@@ -61,6 +61,10 @@ window.Sound = (function () {
   /* something happens at a place. o: { wait: seconds from now, rate: higher or lower, skip: start this far into it, key: one of the calls of a country, far } */
   function at(name, x, z, loud = 1, o) { if (!live) return; const I = INFO[name] || [.8, o && o.far || 40], [g, d] = reach(x, z, I[1] || 20); play(name, I[0] * loud * g, d > .5 ? ((x - ear.x) * ear.rx + (z - ear.z) * ear.rz) / (d + 7) : 0, 15000 * exp(-d / 75) + 500, o); }
   /* something that is not at a place: buttons and news */
+  /* thunder: near 0 to 1, comes `wait` seconds after its flash, x and z: from where */
+  const sky = (name, near, wait, x, z) => { if (live) play(name, .35 + near * .75, (x * ear.rx + z * ear.rz) * .6, 500 + near * near * 9000, { wait, rate: .7 + near * .25 }); };
+  /* rain, wind and gloom, 0 to 1 */
+  let wind = 0, rainy = 0; const weather = (rain, gust) => { rainy = rain; wind = gust; };
   const ui = (name, loud = 1, o) => play(name, INFO[name][0] * loud, 0, 20000, o);
 
   // ---------- sounds that go on: hooves, marching, engines, weather. Every picture says again how loud each should be ----------
@@ -92,7 +96,7 @@ window.Sound = (function () {
   function fanfare(what) { if (!ctx || !scene || ctx.state !== 'running') return; const last = what === 'win' || what === 'lost'; if (call && !call.over && !last && call.k.includes('age')) return; finish(call, .3); call = tune(key(scene.nation, what), false, what === 'take' ? .7 : 1, .02); if (last) { finish(calm, 1); finish(war, 1.2); calm = war = null; scene = Object.assign({}, scene, { over: true }); } }
   const fight = () => { heat = min(20, heat + 1); if (ctx) lastBlow = ctx.currentTime; };
   function tick(dt) {
-    if (!ctx || ctx.state !== 'running') return; const now = ctx.currentTime; if (live) bed('air', ear.x, ear.z, 1, 99); tickBeds(dt); if (live && now > bird) { bird = now + rnd(4, 13); if (!battle) play('bird', INFO.bird[0] * rnd(.4, 1), rnd(-.8, .8), 9000); }
+    if (!ctx || ctx.state !== 'running') return; const now = ctx.currentTime; if (live) { bed('air', ear.x, ear.z, .5 + wind * .5, 99); if (rainy > .01) { bed('rain', ear.x, ear.z, Math.min(1, rainy * 1.6) * (1 - rainy * .35), 99); bed('pour', ear.x, ear.z, Math.max(0, rainy - .3) * 1.4, 99); } } tickBeds(dt); if (live && now > bird) { bird = now + rnd(4, 13); if (!battle && !rainy) play('bird', INFO.bird[0] * rnd(.4, 1), rnd(-.8, .8), 9000); }
     if (!scene || scene.over) return; heat *= exp(-dt / 3); const busy = call && !call.over && now < call.end - 2.5, n = scene.nation, a = scene.age || 0, duck = busy ? .3 : 1;
     if (!battle && heat > 3.5 && !scene.menu && ready2(key(n, 'battle', a))) { battle = true; finish(war, .5); war = tune(key(n, 'battle', a), true, duck, .9); ducked = busy; fade(calm, 0, 1.2); } else if (battle && now - lastBlow > 9) { battle = false; finish(war, 5); war = null; if (calm && !calm.over && now < calm.end - 15) fade(calm, duck, 7); else { finish(calm, .1); calm = null; rest = now + 9; } }
     if (battle) { if (busy !== ducked) fade(war, duck, .6); ducked = busy; return; } if (calm && calm.over) { calm = null; rest = now + (scene.menu ? 9 : rnd(18, 30)); } if (calm) { if (busy !== ducked) fade(calm, duck, busy ? .6 : 2.5); } else if (now > rest && !busy) calm = tune(key(n, 'calm', scene.menu ? 0 : a), false, 1, .6); ducked = busy;
@@ -106,5 +110,5 @@ window.Sound = (function () {
   addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) ui('tap'); }, { passive: true });
   /* ready early: the worker starts as soon as the page has drawn something */
   if (window.requestIdleCallback) requestIdleCallback(begin, { timeout: 3000 }); else setTimeout(begin, 1200);
-  return { at, ui, bed, listen, tick, scene: setScene, fanfare, fight, mute, volume, sliders, button, set, INFO, get state() { return { on: !!ctx && ctx.state, voices: voices.length, beds: Object.keys(beds), battle, calm: calm && calm.k, war: war && war.k, call: call && !call.over && call.k, heat, made: raw.size + ready.size, waiting: jobs.length + (doing ? 1 : 0), ...info }; }, get ctx() { return ctx; }, get out() { return out; } };
+  return { at, ui, bed, sky, weather, listen, tick, scene: setScene, fanfare, fight, mute, volume, sliders, button, set, INFO, get state() { return { on: !!ctx && ctx.state, voices: voices.length, beds: Object.keys(beds), battle, calm: calm && calm.k, war: war && war.k, call: call && !call.over && call.k, heat, made: raw.size + ready.size, waiting: jobs.length + (doing ? 1 : 0), ...info }; }, get ctx() { return ctx; }, get out() { return out; } };
 })();

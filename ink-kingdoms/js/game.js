@@ -150,6 +150,15 @@
     const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, dx = x - cx, dz = z - cz, l = dx * dx + dz * dz || 1;
     for (const [px, pz, r, h] of tall3) { const t = ((px - cx) * dx + (pz - cz) * dz) / l; if (t > 1 + .25 * r / Math.sqrt(l)) continue; const k = Math.max(0, Math.min(1, t)), a = px - cx - dx * k, b = pz - cz - dz * k; if (a * a + b * b < r * r && cy + (1 - cy) * Math.min(1, k + r / Math.sqrt(l)) < h) return true; } return false;
   }
+  /* what somebody walking or driving leaves behind in mud: prints, drops of mud and the sound of it. On wet grass only a little water. v: remembers where the last one was, wide: how wide a machine is, 0: somebody on foot */
+  const world2 = world.weather; function trail(v, x, z, ry, go, wide, dt, loud = 1) {
+    const sky = g.sky; if (!sky.wet && !sky.mud) return 0; const m = world2.muddy(g, x, z), far = Math.hypot(x - cam.position.x, z - cam.position.z); if (far > 60) return m; const gap = wide ? .95 : Math.min(2.6, .5 + go * .14); if (v.tx === undefined || Math.hypot(x - v.tx, z - v.tz) > 4) { v.tx = x; v.tz = z; }
+    if (m > .2 && Math.hypot(x - v.tx, z - v.tz) > gap) {
+      const a = Math.atan2(x - v.tx, z - v.tz), c = Math.cos(a), q = Math.sin(a); v.tx = x; v.tz = z; v.foot = !v.foot; if (wide) for (const e of [-1, 1]) world2.print(x + c * e * wide * .62, z - q * e * wide * .62, a, .24, .52, 1); else { const e = v.foot ? .15 : -.15; world2.print(x + c * e, z - q * e, a + e * .6, .1, .2); }
+      if (m > .32 && far < 40) { fx.many(wide ? 5 : 2, x + (wide ? q * -wide : 0), .08, z + (wide ? c * -wide : 0), { c: 0x3a281a, v: wide ? 1.5 : .8, up: wide ? 2.4 : 1.5, g: 11, life: .5, s: wide ? .13 : .07, hot: false }); if (far < 22 && !wide) Sound.at('squelch', x, z, loud * Math.min(1, .4 + m)); }
+    } else if (sky.rain > .3 && go > 2 && far < 30 && Math.random() < dt * 5) fx.bit(x, .08, z, { c: 0x9fb0bd, v: .9, up: 1.3, g: 10, life: .35, s: .045, hot: false });
+    return m;
+  }
   function drawTroops(part, dt) {
     round3++; walls3(); const live = new Set(), rushing = g.players.map(p => p.rush > 0), all = new Map(g.units.map(u => [u.id, u]));
     for (const u of g.units) {
@@ -162,7 +171,7 @@
       f.step(dt, x, z, go, go > .6 ? Math.atan2(dx, dz) : f.ry, K.rate > .6 ? u.cd - left : undefined, busy, toward); const shy = K.hides && u.s === me && !(u.shown > 0), full = f.size; if (v.pop < 1) f.size = full * (.3 + .7 * v.pop); if (u.s === me && (u.id + round3) % 5 < 1) v.thru = covered(x, z); f.draw({ mine: u.s === me, thru: v.thru, ghost: shy }); f.size = full;      // my own ninjas look like glass while nobody sees them
       if (chosen.has(u.id) || u.id === watched) { fx.ring(x, z, f.wide * 1.15 + .12 + Math.sin(clock * 5) * .03, u.s === me ? 0xffffff : 0xff5040, .06); } if (rushing[u.s] && f.w > .3 && Math.random() < dt * 7) fx.bit(x, .6, z, { c: 0xffb030, v: .4, up: 1, life: .5, s: .28, hot: true }); if (K.aura) fx.line(x, z, 1.6 + (clock * 2 + f.n * 9) % 2.4, 0xffe07a, .06);
       if (f.w > .25) { if (f.m) { if (f.fly || f.m.dust) Sound.bed(f.fly ? 'rotor' : 'engine', x, z, .7, 26); } else if (f.kind === 'person') Sound.bed(f.a.h ? 'hoofs' : 'march', x, z, f.a.h ? .4 : .22, 15); } else if (f.m && f.fly) Sound.bed('rotor', x, z, .6, 26);
-      if (f.w > .5 && !f.fly && !f.m && Math.random() < dt * (f.wide > 1 ? 5 : 1.2)) fx.bit(x, .12, z, { c: 0xb8a684, v: .4, up: .4, life: .9, s: .14, to: .6, thin: .4 });
+      if (f.w > .25 && !f.fly) trail(v, x, z, f.ry, go, f.m ? f.wide : 0, dt, .6); if (f.w > .5 && !f.fly && !f.m && g.sky.wet < .2 && Math.random() < dt * (f.wide > 1 ? 5 : 1.2)) fx.bit(x, .12, z, { c: 0xb8a684, v: .4, up: .4, life: .9, s: .14, to: .6, thin: .4 });
       if (u.hp < u.max - .5) fx.bar(x, f.tall + .3, z, u.hp / u.max, f.wide > 1 ? 1.4 : .95); if (K.heals && Math.random() < dt * 1) fx.bit(x + Math.random() * 3 - 1.5, 1, z + Math.random() * 3 - 1.5, { k: 'plus', up: 1.2, life: 1, s: .22 });
     }
     for (const [id, v] of troops) if (!live.has(id)) { troops.delete(id); chosen.delete(id); if (all.has(id)) v.f.free(); else v.f.fall(booms.some(q => clock - q.t < .5 && Math.hypot(q.x - v.f.x, q.z - v.f.z) < q.r + 1) ? 'blast' : ''); } while (booms.length && clock - booms[0].t > 1) booms.shift();
@@ -200,7 +209,7 @@
     const o = new T.Group(), name = sign(3.4); name.position.y = 2.45; o.add(name); o.visible = false; scene.add(o); let a = null, wears = '', was = 0, air = 0; const m = new T.Matrix4();
     return {
       o, name, wear(nation, age, color, hat) { const k = [nation, age, color, hat].join(); if (k === wears) return; wears = k; if (a) a.free(); const s = window.Actors.shape(nation, 'hero', age, '#' + color.toString(16).padStart(6, '0'), 0, true, HAT[hat]); a = s && cast.A.make(s, .4); if (o.visible) fx.many(20, o.position.x, 1, o.position.z, { c: 0xffd54a, v: 1.6, up: 3, g: 4, life: .8, s: .16 }); },
-      pose(p, dt, own) { o.position.set(p.x, p.y, p.z); if (!a) return; const up = Math.abs(p.y - was) > dt * 1.5; was = p.y; air = up ? air + dt : 0; if (p.w > 0 && !(a.waves > clock)) { a.waves = clock + 1.6; a.once(Math.random() < .5 ? 'Cheer' : 'Salute', 0, 'habit'); } a.step(up && air > .05 ? dt * .12 : dt, Math.min(p.v, 9.5)); cast.stand(m, p.x, p.y, p.z, p.r, .86); a.draw(m, { mine: own, thru: own }); if (p.v > 11 && !up && Math.random() < dt * 9) fx.bit(p.x, .1, p.z, { c: 0xb8a684, v: .4, up: .5, life: .8, s: .15, to: .6, thin: .4 }); if (up && p.y <= .02) fx.dust(p.x, p.z, 4, .7); }
+      pose(p, dt, own) { o.position.set(p.x, p.y, p.z); if (!a) return; const up = Math.abs(p.y - was) > dt * 1.5; was = p.y; air = up ? air + dt : 0; if (p.w > 0 && !(a.waves > clock)) { a.waves = clock + 1.6; a.once(Math.random() < .5 ? 'Cheer' : 'Salute', 0, 'habit'); } a.step(up && air > .05 ? dt * .12 : dt, Math.min(p.v, 9.5)); cast.stand(m, p.x, p.y, p.z, p.r, .86); a.draw(m, { mine: own, thru: own }); if (g && p.v > 1.5 && !up) trail(o, p.x, p.z, p.r, p.v, 0, dt); if (p.v > 11 && !up && g.sky.wet < .2 && Math.random() < dt * 9) fx.bit(p.x, .1, p.z, { c: 0xb8a684, v: .4, up: .5, life: .8, s: .15, to: .6, thin: .4 }); if (up && p.y <= .02) fx.dust(p.x, p.z, 4, .7); }
     };
   }
   const hero = person(), pal = person(), you = { x: 0, y: 0, z: 0, r: 0, v: 0, w: 0, up: 0 }; let yaw = 0, pitch = .3, sent = 0, heardPose = [], rivalHat = 0;
@@ -212,7 +221,7 @@
     if (l > .1) { const a = Math.atan2(x, y), to = yaw - a; you.r += Math.atan2(Math.sin(to - you.r), Math.cos(to - you.r)) * Math.min(1, dt * 14); }
     const mx = Math.sin(you.r) * you.v * dt, mz = Math.cos(you.r) * you.v * dt;      // walls stop you, but you can jump on top and walk along them
     if (floor(you.x + mx + Math.sign(mx) * .4, you.z) <= you.y + .5) you.x += mx; if (floor(you.x, you.z + mz + Math.sign(mz) * .4) <= you.y + .5) you.z += mz;
-    const low = floor(you.x, you.z); you.up -= 32 * dt; you.y += you.up * dt; if (you.y <= low) { you.y = low; you.up = 0; } you.w = Math.max(0, you.w - dt); if (you.up === 0) { if (air < -7) Sound.ui('step', 2.2); stride += dt * (you.v > 1.5 ? 1 : 0); if (stride > (you.v > 12 ? .25 : .34)) { stride = 0; Sound.ui('step', .8); } } air = you.up;
+    const low = floor(you.x, you.z); you.up -= 32 * dt; you.y += you.up * dt; if (you.y <= low) { you.y = low; you.up = 0; } you.w = Math.max(0, you.w - dt); if (you.up === 0) { if (air < -7) Sound.ui('step', 2.2); stride += dt * (you.v > 1.5 ? 1 : 0); if (stride > (you.v > 12 ? .25 : .34)) { stride = 0; if (world2.muddy(g, you.x, you.z) < .32) Sound.ui('step', .8); } } air = you.up;
     const dress = (q, s, c, hat) => q.wear(g.nations[s], g.players[s].age, c, hat); dress(hero, me, mine, look.hat); dress(pal, 1 - me, theirs, rivalHat);
     for (const p of g.spots) { const d = Math.hypot(you.x - p.x, you.z - p.z), r = p.k === 'hq' ? 4.8 : 3.4; if (d < r && d > 0) { you.x = p.x + (you.x - p.x) / d * r; you.z = p.z + (you.z - p.z) / d * r; } }
     you.x = Math.max(-EDGE[0], Math.min(EDGE[0], you.x)); you.z = Math.max(-EDGE[1], Math.min(EDGE[1], you.z));
@@ -284,9 +293,14 @@
   const key = k => k === '' ? '' : `<kbd>${k}</kbd>`;
   $('panel').addEventListener('pointerdown', press); $('panel').addEventListener('click', press);
   const map = window.Minimap($('map'));
+  // the weather, under the small map. Nothing when the sky is clear and the ground dry
+  const SKY = { clouds: ['Rain is coming', 'Mud will slow troops'], rain: ['Rain', 'Mud slows troops'], storm: ['Storm', 'Mud slows troops'], last: ['The rain is stopping', 'Mud slows troops'], mud: ['Muddy ground', 'Drying, still slows troops'] }; let skyDrawn = '';
+  const CLOUD = '<svg viewBox="0 0 24 22" width="24" height="22" aria-hidden="true"><path d="M7 13a4.5 4.5 0 0 1 .3-9A6 6 0 0 1 18.600 5.500 3.800 3.800 0 0 1 18 13z" fill="currentColor"/>', DRIP = '<path d="M8 15l-1.500 4M13 15l-1.500 4M18 15l-1.500 4" stroke="#8fd4ff" stroke-width="1.800" stroke-linecap="round"/>', ICONS = { clouds: CLOUD + '</svg>', rain: CLOUD + DRIP + '</svg>', last: CLOUD + DRIP + '</svg>', storm: CLOUD + '<path d="M13 12l-4 5h3l-1.500 4.500 5-6h-3l2-3.500z" fill="#ffd54a"/></svg>', mud: '<svg viewBox="0 0 24 22" width="24" height="22" aria-hidden="true"><path d="M2 15q3-4 7-2.500t6-1 7 3.500q0 4-10 4T2 15z" fill="#a9794a"/></svg>' };
+  const mired = (us, K) => { if (K.flies || !g.sky.mud) return ''; const v = us.reduce((a, u) => a + S.mire(g.mud[S.at(u.x, u.z)], K.heavy), 0) / us.length, n = Math.round((1 - v) * 20) * 5; return n ? `<p class="mired">In mud: ${n}% slower</p>` : ''; };
+  function sky() { const d = window.Air.gloom.value; $('hud').classList.toggle('dark', d > .4); for (const v of spots) v.disc.material.opacity = .1 * (1 - d * .6); for (const m of BASE) m.material.opacity = .045 * (1 - d * .6); const k = g.sky.k !== 'clear' ? g.sky.k : g.sky.mud > 90000 ? 'mud' : ''; if (k === skyDrawn) return; skyDrawn = k; const el = $('sky'); el.hidden = !k; if (k) el.innerHTML = ICONS[k] + `<span><b>${SKY[k][0]}</b><small>${SKY[k][1]}</small></span>`; }
   function hud() {
     const r = S.rules(g, me), p = g.players[me], pct = i => Math.ceil(g.spots[i].hp / g.spots[i].max * 100) + '%';
-    tips(); text($('gold'), `Gold ${Math.floor(p.gold)} (+${S.income(g, me).toFixed(1)} a second)`); news(); text($('army'), `Troops ${S.count(g, me)} of ${S.room(g, me)}`); const [crew, idle] = workers(); text($('crew'), `Builders ${crew}${crew && idle ? ` (${idle} free)` : ''}`); corner();
+    tips(); text($('gold'), `Gold ${Math.floor(p.gold)} (+${S.income(g, me).toFixed(1)} a second)`); news(); text($('army'), `Troops ${S.count(g, me)} of ${S.room(g, me)}`); const [crew, idle] = workers(); sky(); text($('crew'), `Builders ${crew}${crew && idle ? ` (${idle} free)` : ''}`); corner();
     text($('mine'), 'Your HQ ' + pct(me)); $('mine').style.color = css(mine); $('theirs').style.color = css(theirs); bars(); text($('theirs'), (solo ? 'Bot' : Net.rival) + ' HQ ' + pct(1 - me));
     const now = performance.now();
     if (!solo && !ended && Net.silent() > 3000) note(`Waiting for ${Net.rival}${Net.silent() > 10000 ? ` (${Math.round(Net.silent() / 1000)}s). They can still come back` : ''}`, 400);
@@ -372,7 +386,7 @@
     if (kinds.length === 1) {
       const k = kinds[0], us = by[k], s = us[0].s, r = S.rules(g, s), K = r.troops[k], hp = us.reduce((a, u) => a + u.hp, 0), max = us.reduce((a, u) => a + u.max, 0), good = Object.entries(K.strong || {}).filter(([, v]) => v > 1).map(([e]) => KIND[e]), part = hp / max, n = us.length === 1 && s === me && squadWith(us[0].id); if (K.breaks) good.push('walls and guns'); if (K.siege >= 1) good.push('headquarters');
       const extra = [K.heals && 'Heals troops near it', K.aura && 'Troops near it fight harder', K.splash && 'Hits whole groups', K.hides && 'Can\'t be seen until it is close', K.flies && 'Flies over walls', K.moves && 'Shoots while it moves'].filter(Boolean);
-      h = `<div class="face">${face(s, k)}</div><div><b>${us.length > 1 ? us.length + ' × ' : ''}${K.name}</b>${s === me ? n ? ` <em>squad ${n}</em>` : '' : ' <em class="foe">enemy</em>'}<p class="work hp"><i style="width:${Math.round(part * 50) * 2}%;background:${part > .6 ? '#3fae55' : part > .3 ? '#dfa32c' : '#d1473d'}"></i><span>${Math.ceil(hp)} of ${Math.round(max)} health</span></p>${K.builds ? `<p>${busyWith(us)}</p>` : `<dl><dt>Damage</dt><dd>${Math.round(K.dmg * S.force(g, s))} every ${K.rate}s</dd><dt>Reach</dt><dd>${K.range < 4.5 ? 'close up' : Math.round(K.range * 1) + ' m'}</dd><dt>Speed</dt><dd>${(v => v < 4 ? 'slow' : v < 6.2 ? 'normal' : v < 8.2 ? 'fast' : 'very fast')(K.speed * S.haste(g, s))}</dd></dl>${good.length ? `<p>Good against ${good.join(', ')}</p>` : ''}${extra.length ? `<p>${extra.join('. ')}</p>` : ''}`}</div>`;
+      h = `<div class="face">${face(s, k)}</div><div><b>${us.length > 1 ? us.length + ' × ' : ''}${K.name}</b>${s === me ? n ? ` <em>squad ${n}</em>` : '' : ' <em class="foe">enemy</em>'}<p class="work hp"><i style="width:${Math.round(part * 50) * 2}%;background:${part > .6 ? '#3fae55' : part > .3 ? '#dfa32c' : '#d1473d'}"></i><span>${Math.ceil(hp)} of ${Math.round(max)} health</span></p>${K.builds ? `<p>${busyWith(us)}</p>` : `<dl><dt>Damage</dt><dd>${Math.round(K.dmg * S.force(g, s))} every ${K.rate}s</dd><dt>Reach</dt><dd>${K.range < 4.5 ? 'close up' : Math.round(K.range * 1) + ' m'}</dd><dt>Speed</dt><dd>${(v => v < 4 ? 'slow' : v < 6.2 ? 'normal' : v < 8.2 ? 'fast' : 'very fast')(K.speed * S.haste(g, s))}</dd></dl>${mired(us, K)}${good.length ? `<p>Good against ${good.join(', ')}</p>` : ''}${extra.length ? `<p>${extra.join('. ')}</p>` : ''}`}</div>`;
     } else if (kinds.length) h = `<div class="bits pics">${kinds.map(k => { const us = by[k], part = us.reduce((a, u) => a + u.hp, 0) / us.reduce((a, u) => a + u.max, 0); return `<button data-kind="${k}" title="Pick only these">${face(me, k)}<b>${S.rules(g, me).troops[k].name}</b><small>${us.length}</small><i class="hpline" style="width:${Math.round(part * 20) * 5}%"></i></button>`; }).join('')}</div>`;
     if (h !== infoDrawn) { infoDrawn = h; $('info').innerHTML = h; $('info').hidden = !h; }
     // the ones in training first, then those who wait
@@ -549,7 +563,7 @@
   cast.A.reach = fx.reach; function picture(dt, draw) { const at = world.sun.target.position, R = fx.reach; R.x = at.x; R.z = at.z; R.r = world.sun.shadow.camera.right * 1.42; cam.updateMatrixWorld(); fx.begin(clock, dt, cam, g ? you : { x: PARADE[0], z: PARADE[1] }); cast.begin(clock, fx.view, cam); fx.facing(cam); draw(); cast.end(dt); fx.end(); photos.work(); lens.render(scene, cam, dt); }
   function frame(now) {
     requestAnimationFrame(frame); const now0 = performance.now(), ms = now - last, dt = Math.max(0, Math.min(.1, ms / 1000)); last = now; clock += dt; if (!g) { Sound.tick(dt); parade(dt); judge(ms); return; } const E = cam.matrixWorld.elements; if (drama) Sound.listen(drama.x + (you.x - drama.x) * .3, drama.z + (you.z - drama.z) * .3, E[0], E[2], 20); else Sound.listen(you.x, you.z, E[0], E[2], eye.far);
-    run(dt); walk(dt); camera(dt); picture(dt, () => { world.draw(clock, you, yaw, eye.far, g, fx.view); hero.pose(you, dt, true); friend(now, dt); drawGround(dt); drawSpots(dt); drawTroops(Math.min(1, left / S.DT), dt); drawPieces(dt); drawPowers(dt); drawPips(dt); drawGhost(); }); Sound.tick(dt); shotAt.clear();
+    run(dt); walk(dt); camera(dt); picture(dt, () => { world.draw(clock, you, yaw, eye.far, g, fx.view); Sound.weather(g.sky.rain, window.Air.gust.value); hero.pose(you, dt, true); friend(now, dt); drawGround(dt); drawSpots(dt); drawTroops(Math.min(1, left / S.DT), dt); drawPieces(dt); drawPowers(dt); drawPips(dt); drawGhost(); }); Sound.tick(dt); shotAt.clear();
     if (!solo && now - sent > 66) { sent = now; Net.pose([you.x, you.y, you.z, you.r, you.v, you.w].map(v => Math.round(v * 100) / 100)); }
     if (now - slow > 150) { slow = now; hud(); panel(); map.draw(g, me, you, yaw, chosen, side); } judge(ms);
     busy += (performance.now() - now0 - busy) * .05;
@@ -558,10 +572,10 @@
   setInterval(() => { if (!document.hidden || !g || solo) return; const now = performance.now(), dt = Math.min(2, (now - last) / 1000); last = now; run(dt); }, 250);   // another tab is open: keep the match going for the friend
 
   // ---------- start and end ----------
-  function start(nations, seat, alone, rival) {
+  function start(nations, seat, alone, rival, seed = Math.floor(Math.random() * 2147483647)) {
     rivalHat = rival.hat; mine = COLORS[look.color]; theirs = COLORS[rival.color]; if (theirs === mine) theirs = COLORS[look.color === 1 ? 0 : 1];
-    chosen.clear(); groups.clear(); mode = ''; group = 0; tool = old = null; sideDrawn = ''; pieceAt = -1; theirPaths = ''; barDrawn = cardsDrawn = infoDrawn = queueDrawn = '-'; topsFor = ''; lately.clear(); for (const v of built.values()) { scene.remove(v.o); cast.gone(v); } built.clear(); fx.clear(); cast.clear(); booms.length = 0; DUSTY.clear(); drama = null; watched = 0; ready = 0; shotAt.clear(); lastCool = [0, 0];
-    g = S.create(nations); me = seat; solo = alone; left = 0; picked = -1; ended = false; heardPose = []; before = new Map(); keys.clear(); for (const v of spots) { v.o0 = -2; v.fall = 0; v.pop = 9; v.up = 1; v.o.visible = true; v.lv = v.fort = 0; } for (const v of troops.values()) v.f.free(); troops.clear(); for (const m of BASE) m.visible = true;
+    chosen.clear(); groups.clear(); mode = ''; group = 0; tool = old = null; sideDrawn = ''; pieceAt = -1; theirPaths = ''; barDrawn = cardsDrawn = infoDrawn = queueDrawn = skyDrawn = '-'; topsFor = ''; lately.clear(); for (const v of built.values()) { scene.remove(v.o); cast.gone(v); } built.clear(); fx.clear(); cast.clear(); booms.length = 0; DUSTY.clear(); drama = null; watched = 0; ready = 0; shotAt.clear(); lastCool = [0, 0];
+    g = S.create(nations, seed); me = seat; solo = alone; left = 0; picked = -1; ended = false; heardPose = []; before = new Map(); keys.clear(); for (const v of spots) { v.o0 = -2; v.fall = 0; v.pop = 9; v.up = 1; v.o.visible = true; v.lv = v.fort = 0; } for (const v of troops.values()) v.f.free(); troops.clear(); for (const m of BASE) m.visible = true;
     const d = seat ? -1 : 1; Object.assign(you, { x: g.spots[seat].x + d * 17, y: 0, z: 0, r: d * Math.PI / 2, v: 0, w: 0, up: 0 }); yaw = you.r; pitch = .35; Object.assign(eye, { x: you.x, y: 0, z: 0, yaw, pitch }); hero.o.visible = true; hero.name.write(myName(), css(mine)); pal.name.write(alone ? 'Bot' : Net.rival, css(theirs));
     cam.clearViewOffset(); for (const v of spots) v.o.visible = true; $('menu').hidden = true; $('end').hidden = true; $('banner').hidden = true; $('hud').hidden = false; spy(); hud(); panel(); $('sounds').hidden = true; Sound.scene({ nation, menu: true }); tell();
   }
@@ -605,7 +619,7 @@
   } looks(); tell();
   const hooks = () => ({
     name: myName(), nation: () => nation, look: () => look, code(c) { link = location.href.split(/[?#]/)[0] + '#' + c; text($('waitText'), 'Code: ' + c + '. Send it or the link to your friend and keep this page open.'); $('copyB').hidden = false; },
-    start(n) { start(n, Net.seat, false, lookIn(Net.look)); }, pose: hearPose, again() { text($('endMore'), Net.rival + ' wants to play again'); }, fix(h) { g = h; remember(); if (g.over && !ended) finish(); },
+    start(n, seed) { start(n, Net.seat, false, lookIn(Net.look), seed); }, pose: hearPose, again() { text($('endMore'), Net.rival + ' wants to play again'); }, fix(h) { g = h; remember(); if (g.over && !ended) finish(); },
     left(how) { if (ended) { text($('endMore'), 'Your friend left'); $('againB').hidden = true; } else home(how === 'left' ? 'Your friend left the match.' : 'The connection to your friend was lost.'); }, fail(t) { home(t); }
   }); let link = '';
   const wait = t => { text($('error'), ''); text($('waitText'), t); text($('copyB'), 'Copy link'); $('copyB').hidden = true; $('wait').hidden = false; $('ways').hidden = true; };
