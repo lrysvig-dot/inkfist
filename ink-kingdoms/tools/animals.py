@@ -137,6 +137,16 @@ def moves(b, pk, go, head=.2, lift=(.24, .34), gallop=True, graze=True, attack=T
         N = 121; Q, P = b.frames(N)
         for i in range(N): u = i / (N - 1); d = float(key(u, [(0, 0), (.18, 1), (.75, 1), (.95, 0), (1, 0)])); nib = S(u * 60) * .05 * d; b.turn(Q[i], 'neck', x=1.25 * d + nib * .4); b.turn(Q[i], 'head', x=-.25 * d + nib); b.turn(Q[i], 'chest', x=.1 * d); tail(Q[i], u * 4, .7); plant(b, Q[i], P[i], {'f_l': np.array([0, 0, .12 * d])})
         pk.clip(b.name, 'Graze', 24, Q, P)
+    if graze and attack:                               # a horse that waits: it tosses its head, and paws the ground
+        N = 49; Q, P = b.frames(N)
+        for i in range(N): t = i / 24; d = float(key(t, [(0, 0), (.3, -.5), (.55, 1), (.8, -.3), (1.05, .8), (1.35, -.15), (1.7, 0), (2, 0)])); b.turn(Q[i], 'neck', x=-.30 * d, z=.08 * d); b.turn(Q[i], 'head', x=-.34 * d, z=-.12 * d); tail(Q[i], t, 1.2); plant(b, Q[i], P[i])
+        pk.clip(b.name, 'Toss', 24, Q, P); N = 73; Q, P = b.frames(N)
+        for i in range(N): t = i / 24; d = float(key(t, [(0, 0), (.35, 1), (2.4, 1), (3, 0)])); v = (t - .35) / .62; w = v % 1 if 0 <= v < 3 else 0; z = (.26 * S(w / .4 * PI / 2) if w < .4 else .26 - .44 * (w - .4) / .6 if 0 < w else 0); y = .24 * S(min(1, w / .45) * PI) if w < .45 else .02 * (w > 0); z *= 1 if w < .9 else (1 - w) * 10; b.turn(Q[i], 'neck', x=.45 * d + .05 * S(w * T2)); b.turn(Q[i], 'head', x=.10 * d); tail(Q[i], t * 1.3, 1.); plant(b, Q[i], P[i], {'f_l': np.array([0, y, z])})
+        pk.clip(b.name, 'Paw', 24, Q, P)
+    if attack and not graze:                           # a hunter that waits: nose up, it tests the air to both sides, then low over the ground
+        N = 97; Q, P = b.frames(N)
+        for i in range(N): t = i / 24; a = float(key(t, [(0, 0), (.6, 1), (1.9, 1), (2.5, -1), (3.4, -1), (4, 0)])); y = float(key(t, [(0, 0), (.7, 1), (1.2, .8), (1.9, -1), (2.6, 0), (4, 0)])); s = .03 * S(t * 26) * abs(a); b.turn(Q[i], 'neck', x=-.28 * a if a > 0 else -.55 * a, y=.35 * y); b.turn(Q[i], 'head', x=-.14 * a + s, y=.30 * y); tail(Q[i], t * .8, 1.1); plant(b, Q[i], P[i])
+        pk.clip(b.name, 'Sniff', 24, Q, P)
     if attack:                                         # crouch, spring, bite
         N = 22; Q, P = b.frames(N)
         for i in range(N):

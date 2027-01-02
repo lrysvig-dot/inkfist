@@ -19,16 +19,17 @@
        strong: times the damage against those troops, splash: a shot also hits everyone that close to the target, breaks: times the damage against pieces,
        heals: health a second for troops near it, flies: over walls, water and traps, moves: it shoots while it walks, hides: unseen until it is close or strikes, aura: troops near it do more damage and are faster (pieces can have it too),
        as: which standard troop it counts as for `strong`, limit: how many at once, needs: only after an upgrade that `opens` it,
-       builds: puts up buildings and repairs them, never fights and takes no room in the army, heavy: counts for heavyCost, forges: how many forges you must hold, size and shape: how the block looks (box, cone, cylinder) */
+       builds: puts up buildings and repairs them, never fights and takes no room in the army, heavy: counts for heavyCost, forges: how many forges you must hold, size and shape: how the block looks (box, cone, cylinder),
+       wide: how much ground it takes, from its middle to its side, as big as its model (a list: one for each age). Left out: a person on foot */
     troops: {
       infantry: { name: 'Infantry', cost: 30, time: 3, hp: 100, dmg: 9, rate: .8, range: 6, speed: 5, siege: .05, strong: { elite: 1.5 }, age: 0, size: 1, shape: 'box' },
-      scout: { name: 'Scout', cost: 25, time: 2, hp: 70, dmg: 6, rate: .6, range: 5, speed: 8.5, siege: .03, strong: { artillery: 6 }, age: 0, size: .8, shape: 'cone' },
-      artillery: { name: 'Artillery', cost: 90, time: 6, hp: 70, dmg: 26, rate: 2.4, range: 16, speed: 3.2, splash: 2, breaks: 2, siege: 2.5, heavy: true, age: 1, size: 1.3, shape: 'cylinder' },
-      tank: { name: 'Tank', cost: 160, time: 9, hp: 560, dmg: 40, rate: 1.3, range: 8, speed: 4, splash: 1.2, siege: 1.6, heavy: true, age: 2, size: 2, shape: 'box' },
+      scout: { wide: 1.15, name: 'Scout', cost: 25, time: 2, hp: 70, dmg: 6, rate: .6, range: 5, speed: 8.5, siege: .03, strong: { artillery: 6 }, age: 0, size: .8, shape: 'cone' },
+      artillery: { wide: 1.15, name: 'Artillery', cost: 90, time: 6, hp: 70, dmg: 26, rate: 2.4, range: 16, speed: 3.2, splash: 2, breaks: 2, siege: 2.5, heavy: true, age: 1, size: 1.3, shape: 'cylinder' },
+      tank: { wide: 1.15, name: 'Tank', cost: 160, time: 9, hp: 560, dmg: 40, rate: 1.3, range: 8, speed: 4, splash: 1.2, siege: 1.6, heavy: true, age: 2, size: 2, shape: 'box' },
       elite: { name: 'Elite', cost: 110, time: 5, hp: 270, dmg: 29, rate: .6, range: 8, speed: 7, siege: .5, strong: { tank: 3 }, age: 1, forges: 2, size: 1.2, shape: 'cone' },
       medic: { name: 'Medic', cost: 60, time: 4, hp: 90, dmg: 3, rate: 1, range: 6, speed: 5, siege: 0, heals: { hp: 5, range: 7 }, age: 1, size: 1, shape: 'box' },
       builder: { name: 'Builder', cost: 45, time: 4, hp: 70, dmg: 0, rate: 1, range: 1, speed: 5, siege: 0, builds: 1, limit: 10, age: 0, size: 1, shape: 'box' },
-      beast: { name: 'Beast', hp: 1500, dmg: 60, rate: .9, range: 7, speed: 6, siege: .5, age: 0, free: true, size: 3.4, shape: 'cone' }   // never trained: the nest gives it
+      beast: { wide: 2.3, name: 'Beast', hp: 1500, dmg: 60, rate: .9, range: 7, speed: 6, siege: .5, age: 0, free: true, size: 3.4, shape: 'cone' }   // never trained: the nest gives it
     },
     /* What players place on their own land, one grid square each. age: when it opens. solid: enemy troops can't walk through it, gate: your own can.
        dmg with range: it shoots, one shot every `rate` seconds; splash: a shot also hits everyone that close to the target. heal with range: it
@@ -91,11 +92,11 @@
       rules: {
         ages: [{ name: 'Colonial' }, { name: 'Industrial' }, { name: 'Modern' }],
         troops: {
-          infantry: { name: 'Minuteman' }, scout: { name: 'Ranger' }, artillery: { name: 'Howitzer' }, tank: { name: 'Abrams tank' }, elite: { name: 'Navy SEAL' }, beast: { name: 'Giant eagle', speed: 9 },
+          infantry: { name: 'Minuteman' }, scout: { wide: [.62, 1.15, 1.4], name: 'Ranger' }, artillery: { name: 'Howitzer' }, tank: { wide: 2, name: 'Abrams tank' }, elite: { wide: [1.15, 1.15, .62], name: 'Navy SEAL' }, beast: { name: 'Giant eagle', speed: 9 },
           frontier: { name: 'Frontiersman', as: 'infantry', cost: 48, time: 4, hp: 75, dmg: 24, rate: 1.9, range: 11, speed: 5.5, siege: .05, age: 0, size: .9, shape: 'cone' },
-          trooper: { name: 'Cavalry trooper', as: 'scout', cost: 75, time: 5, hp: 170, dmg: 16, rate: .8, range: 6, speed: 8, moves: true, siege: .15, strong: { artillery: 2.5 }, age: 1, size: 1.3, shape: 'box' },
-          copter: { name: 'Apache helicopter', as: 'elite', cost: 230, time: 11, hp: 380, dmg: 42, rate: .9, range: 10, speed: 9, flies: true, moves: true, siege: .8, strong: { tank: 1.6 }, heavy: true, age: 2, size: 1.8, shape: 'box' },
-          rocket: { name: 'Rocket launcher', as: 'artillery', needs: true, cost: 150, time: 8, hp: 110, dmg: 46, rate: 3, range: 21, speed: 3.4, splash: 3.2, breaks: 2, siege: 2, heavy: true, age: 2, size: 1.5, shape: 'cylinder' }
+          trooper: { wide: 1.15, name: 'Cavalry trooper', as: 'scout', cost: 75, time: 5, hp: 170, dmg: 16, rate: .8, range: 6, speed: 8, moves: true, siege: .15, strong: { artillery: 2.5 }, age: 1, size: 1.3, shape: 'box' },
+          copter: { wide: 1.9, name: 'Apache helicopter', as: 'elite', cost: 230, time: 11, hp: 380, dmg: 42, rate: .9, range: 10, speed: 9, flies: true, moves: true, siege: .8, strong: { tank: 1.6 }, heavy: true, age: 2, size: 1.8, shape: 'box' },
+          rocket: { wide: 1.7, name: 'Rocket launcher', as: 'artillery', needs: true, cost: 150, time: 8, hp: 110, dmg: 46, rate: 3, range: 21, speed: 3.4, splash: 3.2, breaks: 2, siege: 2, heavy: true, age: 2, size: 1.5, shape: 'cylinder' }
         },
         pieces: {
           turret: { name: 'Machine gun' }, garrison: { name: 'Field hospital' }, school: { name: 'Boot camp' }, workshop: { name: 'Engineers' },
@@ -134,15 +135,15 @@
         start: ['infantry', 'infantry', 'longbow', 'longbow'],
         ages: [{ name: 'Medieval' }, { name: 'Tudor' }, { name: 'Imperial' }],
         troops: {
-          infantry: { name: 'Man-at-arms', hp: 125, dmg: 10, speed: 5 }, scout: { name: 'Hobelar' }, artillery: { name: 'Trebuchet', range: 18, speed: 3 }, tank: { name: 'Armoured knight', hp: 600, speed: 5.4, range: 5 }, elite: { name: 'Royal guard' }, beast: { name: 'Giant lion' },
+          infantry: { name: 'Man-at-arms', hp: 125, dmg: 10, speed: 5 }, scout: { name: 'Hobelar' }, artillery: { wide: [1.4, 1.4, 1.15], name: 'Trebuchet', range: 18, speed: 3 }, tank: { name: 'Armoured knight', hp: 600, speed: 5.4, range: 5 }, elite: { name: 'Royal guard' }, beast: { name: 'Giant lion' },
           longbow: { name: 'Longbowman', as: 'infantry', cost: 42, time: 4, hp: 78, dmg: 17, rate: 1.1, range: 12, speed: 5, siege: .05, age: 0, size: .9, shape: 'cone' },
           halberd: { name: 'Halberdier', as: 'infantry', cost: 65, time: 4, hp: 190, dmg: 20, rate: 1, range: 4, speed: 5, siege: .3, strong: { tank: 2.5, scout: 2 }, age: 1, size: 1.1, shape: 'box' },
-          lancer: { name: 'Lancer', as: 'scout', cost: 110, time: 6, hp: 300, dmg: 38, rate: 1, range: 4, speed: 8.5, siege: .5, strong: { artillery: 2, infantry: 1.3 }, age: 2, size: 1.5, shape: 'cone' },
+          lancer: { wide: 1.15, name: 'Lancer', as: 'scout', cost: 110, time: 6, hp: 300, dmg: 38, rate: 1, range: 4, speed: 8.5, siege: .5, strong: { artillery: 2, infantry: 1.3 }, age: 2, size: 1.5, shape: 'cone' },
           redcoat: { name: 'Redcoat', as: 'infantry', needs: true, cost: 60, time: 3, hp: 170, dmg: 20, rate: 1, range: 9, speed: 5, siege: .3, strong: { infantry: 1.4, elite: 1.4 }, age: 2, size: 1.1, shape: 'box' },
-          champion: { name: 'Knight of the Round Table', as: 'elite', needs: true, limit: 3, cost: 220, time: 12, hp: 900, dmg: 45, rate: .8, range: 4, speed: 6, siege: .6, aura: { dmg: 1.2, speed: 1, range: 9 }, age: 1, size: 1.8, shape: 'cone' }
+          champion: { wide: 1.15, name: 'Knight of the Round Table', as: 'elite', needs: true, limit: 3, cost: 220, time: 12, hp: 900, dmg: 45, rate: .8, range: 4, speed: 6, siege: .6, aura: { dmg: 1.2, speed: 1, range: 9 }, age: 1, size: 1.8, shape: 'cone' }
         },
         pieces: {
-          farm: { cost: 60 }, turret: { name: 'Archer tower' }, sniper: { name: 'Crossbow tower' }, mortar: { name: 'Mangonel' }, mine: { name: 'Powder barrel' }, garrison: { name: 'Abbey' }, school: { name: 'Archery range' }, radar: { name: 'Beacon' }, steel: { name: 'Stone wall' }, workshop: { name: 'Masons\' lodge' },
+          farm: { cost: 60 }, turret: { name: 'Archer tower' }, sniper: { name: 'Crossbow tower' }, mortar: { name: 'Mangonel' }, mine: { name: 'Powder barrel' }, garrison: { name: 'Abbey' }, school: { name: 'Archery range' }, radar: { name: 'Beacon' }, steel: { name: 'Thick stone wall' }, workshop: { name: 'Masons\' lodge' },
           manor: { name: 'Manor', cost: 130, hp: 350, solid: true, income: .5, room: 3, base: true, limit: 3, more: .3, age: 0 },
           clock: { name: 'Clock tower', cost: 350, hp: 600, solid: true, sight: 40, mult: { troopTime: .8 }, text: 'Troops train #% faster', base: true, limit: 1, age: 2 },
           monument: { name: 'Great cathedral' }, factory: { name: 'Steam mill' }, fort: { name: 'Bastion wall' }, bunker: { name: 'Naval gun' },
@@ -178,9 +179,9 @@
         ages: [{ name: 'Sengoku' }, { name: 'Edo' }, { name: 'Meiji' }],
         troops: {
           infantry: { name: 'Ashigaru', cost: 27, hp: 90 }, scout: { name: 'Yabusame rider' }, artillery: { name: 'Ozutsu cannon' }, tank: { name: 'Heavy cavalry', hp: 540, speed: 5 }, elite: { name: 'Samurai', hp: 340, dmg: 40, rate: .7, range: 3.5, speed: 6.5, forges: 1 }, beast: { name: 'Giant dragon' },
-          ninja: { name: 'Ninja', as: 'scout', cost: 65, time: 5, hp: 85, dmg: 26, rate: .7, range: 4, speed: 7.5, hides: true, breaks: 1.5, siege: .2, strong: { artillery: 2 }, age: 0, size: .8, shape: 'box' },
+          ninja: { wide: .62, name: 'Ninja', as: 'scout', cost: 65, time: 5, hp: 85, dmg: 26, rate: .7, range: 4, speed: 7.5, hides: true, breaks: 1.5, siege: .2, strong: { artillery: 2 }, age: 0, size: .8, shape: 'box' },
           naginata: { name: 'Naginata guard', as: 'infantry', cost: 60, time: 4, hp: 170, dmg: 21, rate: .9, range: 4, speed: 5.6, siege: .3, strong: { tank: 2.5, scout: 1.5 }, age: 1, size: 1, shape: 'cone' },
-          repeater: { name: 'Gatling team', as: 'artillery', cost: 130, time: 7, hp: 170, dmg: 9, rate: .18, range: 11, speed: 4, siege: .3, strong: { infantry: 1.3 }, age: 2, size: 1.4, shape: 'cylinder' },
+          repeater: { wide: 1.05, name: 'Gatling team', as: 'artillery', cost: 130, time: 7, hp: 170, dmg: 9, rate: .18, range: 11, speed: 4, siege: .3, strong: { infantry: 1.3 }, age: 2, size: 1.4, shape: 'cylinder' },
           rifle: { name: 'Meiji rifleman', as: 'infantry', needs: true, cost: 65, time: 4, hp: 130, dmg: 24, rate: 1, range: 10, speed: 5, siege: .3, strong: { tank: 1.5 }, age: 2, size: 1, shape: 'box' },
           ronin: { name: 'Master ronin', as: 'elite', needs: true, limit: 4, cost: 190, time: 10, hp: 620, dmg: 60, rate: .7, range: 4, speed: 7.5, splash: 1.8, siege: .5, age: 1, size: 1.5, shape: 'cone' }
         },
@@ -220,12 +221,12 @@
         loot: .35, start: ['infantry', 'infantry', 'scout', 'scout', 'scout'],
         ages: [{ name: 'Clans' }, { name: 'Khanate' }, { name: 'Empire' }],
         troops: {
-          infantry: { name: 'Tribesman', hp: 95 }, scout: { name: 'Steppe rider', cost: 22, hp: 80 }, artillery: { name: 'Catapult' }, tank: { name: 'Keshik', hp: 540, speed: 6, range: 5 }, elite: { name: 'Khan\'s guard' }, beast: { name: 'Giant wolf', speed: 9 },
-          mangudai: { name: 'Mangudai', as: 'scout', cost: 50, time: 4, hp: 82, dmg: 10.2, rate: .7, range: 8, speed: 7.5, moves: true, siege: .05, strong: { artillery: 2 }, age: 0, size: 1, shape: 'cone' },
-          lancer: { name: 'Heavy lancer', as: 'scout', cost: 85, time: 5, hp: 240, dmg: 28, rate: 1, range: 4, speed: 7.5, siege: .3, strong: { artillery: 2, infantry: 1.3 }, age: 1, size: 1.4, shape: 'cone' },
-          firecart: { name: 'Fire arrow cart', as: 'artillery', cost: 140, time: 7, hp: 160, dmg: 30, rate: 2.2, range: 16, speed: 4.5, splash: 3.5, breaks: 1.5, siege: 1.4, heavy: true, age: 2, size: 1.5, shape: 'cylinder' },
-          ram: { name: 'Battering ram', as: 'artillery', needs: true, cost: 110, time: 7, hp: 620, dmg: 30, rate: 1.5, range: 4, speed: 4.5, breaks: 5, siege: 4, heavy: true, age: 1, size: 1.8, shape: 'box' },
-          khan: { name: 'Great Khan', as: 'elite', needs: true, limit: 1, cost: 350, time: 15, hp: 1800, dmg: 60, rate: .7, range: 7, speed: 7.5, moves: true, aura: { dmg: 1.25, speed: 1.15, range: 14 }, siege: .6, age: 2, size: 2.2, shape: 'cone' }
+          infantry: { name: 'Tribesman', hp: 95 }, scout: { name: 'Steppe rider', cost: 22, hp: 80 }, artillery: { wide: 1.4, name: 'Catapult' }, tank: { name: 'Keshik', hp: 540, speed: 6, range: 5 }, elite: { name: 'Khan\'s guard' }, beast: { name: 'Giant wolf', speed: 9 },
+          mangudai: { wide: 1.15, name: 'Mangudai', as: 'scout', cost: 50, time: 4, hp: 82, dmg: 10.2, rate: .7, range: 8, speed: 7.5, moves: true, siege: .05, strong: { artillery: 2 }, age: 0, size: 1, shape: 'cone' },
+          lancer: { wide: 1.15, name: 'Heavy lancer', as: 'scout', cost: 85, time: 5, hp: 240, dmg: 28, rate: 1, range: 4, speed: 7.5, siege: .3, strong: { artillery: 2, infantry: 1.3 }, age: 1, size: 1.4, shape: 'cone' },
+          firecart: { wide: 1.2, name: 'Fire arrow cart', as: 'artillery', cost: 140, time: 7, hp: 160, dmg: 30, rate: 2.2, range: 16, speed: 4.5, splash: 3.5, breaks: 1.5, siege: 1.4, heavy: true, age: 2, size: 1.5, shape: 'cylinder' },
+          ram: { wide: 1.6, name: 'Battering ram', as: 'artillery', needs: true, cost: 110, time: 7, hp: 620, dmg: 30, rate: 1.5, range: 4, speed: 4.5, breaks: 5, siege: 4, heavy: true, age: 1, size: 1.8, shape: 'box' },
+          khan: { wide: 1.15, name: 'Great Khan', as: 'elite', needs: true, limit: 1, cost: 350, time: 15, hp: 1800, dmg: 60, rate: .7, range: 7, speed: 7.5, moves: true, aura: { dmg: 1.25, speed: 1.15, range: 14 }, siege: .6, age: 2, size: 2.2, shape: 'cone' }
         },
         pieces: {
           wall: null, steel: null, fort: null, gate: null, farm: null,

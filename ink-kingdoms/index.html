@@ -7,11 +7,11 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
 <script>
 // Is there a newer game than this saved copy? Then load that one (version.txt is never taken from the browser's memory).
-window.BUILD = 'bdb16fae';
+window.BUILD = 'a615ef7c';
 window.newest = function () { if (location.protocol === 'file:') return; fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { t = t.trim(); if (/^\w{6,12}$/.test(t) && t !== window.BUILD && location.search !== '?v=' + t) location.replace(location.pathname + '?v=' + t + location.hash); }).catch(function () {}); };
 window.newest();
 </script>
-<link rel="stylesheet" href="style.css?v=bdb16fae">
+<link rel="stylesheet" href="style.css?v=a615ef7c">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -21,10 +21,11 @@ window.newest();
   <div id="side"></div>
   <div id="tip" hidden><span id="tipText"></span><button id="tipX" aria-label="Hide tips">✕</button></div>
   <div id="corner"><button id="homeKey">Go home</button><button id="soundB" aria-label="Sound"></button><button id="keysB">Keys</button><button id="leaveB">Leave</button></div>
+  <canvas id="map" role="img" aria-label="Map: where your troops are"></canvas>
   <div id="sounds" hidden></div>
   <div id="keys" hidden><h2>Keys</h2>
     <b>You</b><p><kbd>WASD</kbd> walk <kbd>Shift</kbd> sprint <kbd>Space</kbd> jump <kbd>E</kbd> wave <kbd>H</kbd> go home</p>
-    <b>Build</b><p><kbd>B</kbd> build <kbd>Tab</kbd> next tab <kbd>1</kbd>-<kbd>9</kbd> pick a building <kbd>R</kbd> upgrade <kbd>X</kbd> tear down</p>
+    <b>Build</b><p><kbd>B</kbd> build <kbd>Tab</kbd> next tab <kbd>1</kbd>-<kbd>9</kbd> pick a building <kbd>R</kbd> rotate <kbd>U</kbd> upgrade <kbd>X</kbd> sell. Pick builders first: a click, a box, or <kbd>B</kbd> for the nearest. Drag to draw a wall</p>
     <b>Troops</b><p><kbd>T</kbd> train, then <kbd>1</kbd>-<kbd>9</kbd> (hold for many)</p><p><kbd>Q</kbd> pick all. Double click one: all of that kind. <kbd>G</kbd> stay here <kbd>C</kbd> run home</p><p>Hold <kbd>Shift</kbd> while you send them: after what they are doing now</p><p>Hold <kbd>1</kbd>-<kbd>9</kbd> to make a squad, tap it to pick the squad</p>
     <b>Kingdom</b><p><kbd>N</kbd> next age <kbd>V</kbd> your country's power <kbd>F</kbd> open the spot next to you</p><p><kbd>Esc</kbd> back <kbd>M</kbd> sound on or off <kbd>K</kbd> this list</p></div>
   <div id="panel" hidden></div>
@@ -34,7 +35,6 @@ window.newest();
   <div id="note" role="status"></div>
   <div id="bar"></div>
   <div id="box" hidden></div>
-  <div id="stick"><i></i></div><button id="jumpB">Jump</button><button id="waveB">Wave</button>
 </div>
 
 <div id="menu"><div id="sheet">
@@ -55,34 +55,38 @@ window.newest();
   <div class="pick"><span>Kingdom color</span><div id="colors"></div></div>
   <div class="pick"><span>Hat</span><div id="hats"></div></div>
   <div class="pick" id="volumes"></div>
-  <small>Walk with WASD, Shift to sprint, Space to jump, hold the right mouse button to look around. Left click or drag a box to pick troops, then double click where they should go or what they should attack. B builds, T trains, K shows all keys.<br>On a phone: stick to walk, drag to look, tap to pick and to send.</small>
+  <small>Walk with WASD, Shift to sprint, Space to jump, hold the right mouse button to look around. Left click or drag a box to pick troops, then double click where they should go or what they should attack. Click builders and choose what they build, T trains, K shows all keys.</small>
 </div></div>
 
 <div id="end" hidden><h1 id="endText"></h1><p id="endTime"></p><table id="tally"></table><p id="endMore"></p><button id="againB">Play again</button> <button id="homeB">Menu</button></div>
 
 <script src="../frogs-vs-bugs/vendor/three.min.js"></script>
 <script src="../frogs-vs-bugs/vendor/peerjs.min.js"></script>
-<script src="assets/models.js?v=bdb16fae"></script>
-<script src="js/rig.js?v=bdb16fae"></script>
-<script src="js/surface.js?v=bdb16fae"></script>
-<script src="js/maker.js?v=bdb16fae"></script>
-<script src="js/kit.js?v=bdb16fae"></script>
-<script src="js/flags.js?v=bdb16fae"></script>
-<script src="js/nations.js?v=bdb16fae"></script>
-<script src="js/sim.js?v=bdb16fae"></script>
-<script src="js/net.js?v=bdb16fae"></script>
-<script src="js/tones.js?v=bdb16fae"></script>
-<script src="js/music.js?v=bdb16fae"></script>
-<script src="js/sound.js?v=bdb16fae"></script>
-<script src="js/people.js?v=bdb16fae"></script>
-<script src="js/actors.js?v=bdb16fae"></script>
-<script src="js/models.js?v=bdb16fae"></script>
-<script src="js/places.js?v=bdb16fae"></script>
-<script src="js/machines.js?v=bdb16fae"></script>
-<script src="js/world.js?v=bdb16fae"></script>
-<script src="js/fx.js?v=bdb16fae"></script>
-<script src="js/cast.js?v=bdb16fae"></script>
-<script src="js/portrait.js?v=bdb16fae"></script>
-<script src="js/game.js?v=bdb16fae"></script>
+<script src="assets/models.js?v=a615ef7c"></script>
+<script src="js/rig.js?v=a615ef7c"></script>
+<script src="js/surface.js?v=a615ef7c"></script>
+<script src="js/maker.js?v=a615ef7c"></script>
+<script src="js/leaves.js?v=a615ef7c"></script>
+<script src="js/kit.js?v=a615ef7c"></script>
+<script src="js/flags.js?v=a615ef7c"></script>
+<script src="js/nations.js?v=a615ef7c"></script>
+<script src="js/sim.js?v=a615ef7c"></script>
+<script src="js/joins.js?v=a615ef7c"></script>
+<script src="js/net.js?v=a615ef7c"></script>
+<script src="js/tones.js?v=a615ef7c"></script>
+<script src="js/music.js?v=a615ef7c"></script>
+<script src="js/sound.js?v=a615ef7c"></script>
+<script src="js/people.js?v=a615ef7c"></script>
+<script src="js/actors.js?v=a615ef7c"></script>
+<script src="js/models.js?v=a615ef7c"></script>
+<script src="js/places.js?v=a615ef7c"></script>
+<script src="js/machines.js?v=a615ef7c"></script>
+<script src="js/lens.js?v=a615ef7c"></script>
+<script src="js/world.js?v=a615ef7c"></script>
+<script src="js/fx.js?v=a615ef7c"></script>
+<script src="js/cast.js?v=a615ef7c"></script>
+<script src="js/portrait.js?v=a615ef7c"></script>
+<script src="js/minimap.js?v=a615ef7c"></script>
+<script src="js/game.js?v=a615ef7c"></script>
 </body>
 </html>

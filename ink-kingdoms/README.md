@@ -9,17 +9,17 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
   - **England:** longbows and castles. Calls soldiers to where you click
   - **Japan:** samurai, ninjas nobody sees coming, gold from every spot it holds, typhoons
   - **Mongolia:** fast riders who shoot while they ride, gold for fallen enemies, a war horn, but no walls, gates or farms
-- **Builders:** buy them at your headquarters. They walk to what you place and put it up, and they improve and fortify the gold mines, towers and barracks you take
+- **Builders:** buy them at your headquarters. Pick one or several, choose what to build and click where: they put it up, and they repair, upgrade and sell what you click on, one job after the other. By themselves they only help with what is right next to them
 - **Squads:** pick troops and press Make a squad, then pick the whole squad with one click or its number
 - **Your base:** a big area round your headquarters where only you can build. Farms earn gold, houses make room for more troops, and there are buildings for training, damage, sight and repairs
-- **Build anywhere** on your own land: walls, gates, traps and guns, each with three levels. Troops walk round walls if they can and break through if they can't
+- **Build anywhere** on your own land: walls, gates, traps and guns, each with three levels. Drag to draw a wall: it turns corners, runs diagonally and joins up with towers and gates, and a gate or tower fits into a wall that stands. Everything can be rotated. Troops walk round walls if they can and break through if they can't
 - **Change the map:** bridges over the streams, trenches, and burning forests down
 - **Pick one of three upgrades** at every new age
 - **Troops:** left click or drag a box to pick them, double click (or right click) what they should do: go there, take that spot, attack that troop or building. Train them from anywhere and plant a flag where new ones should go
 - **Every troop beats another:** foot soldiers beat elite troops, elite troops beat heavy ones, heavy troops and siege beat groups of foot soldiers, riders hunt siege. The Train menu says what each one is good at
 - **The bot** has three levels and plays a different plan each match
 
-**Keys** (K shows them in the game): B build, T train, 1-9 pick what to build or train, or a saved troop group (hold the number to save), Tab next build tab, R upgrade, X remove, Q all troops, G hold ground, C fall back, Shift while sending: do it after what they are doing now, N next age, V your country's power, H go home, M sound on or off.
+**Keys** (K shows them in the game): B build, T train, 1-9 pick what to build or train, or a saved troop group (hold the number to save), Tab next build tab, R rotate, U upgrade, X sell, Q all troops, G hold ground, C fall back, Shift while sending: do it after what they are doing now, N next age, V your country's power, H go home, M sound on or off.
 
 **Play locally:** open `index.html` in a browser, with the `frogs-vs-bugs` folder next to this one (three.js and PeerJS are loaded from its `vendor` folder). There is nothing to install or build.
 
@@ -28,10 +28,13 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - `js/net.js`: online play. Raise `VERSION` whenever `nations.js` or `sim.js` change, so old and new pages don't play each other
 - `js/models.js`, `kit.js`, `places.js`, `machines.js`: buildings, spots, headquarters, guns and vehicles of every country in every age, made from shapes by `maker.js`
 - `js/people.js`: who every soldier is: face, hair, clothes, weapons, how they stand and fight. `actors.js` puts them together, `rig.js` moves their skeletons, `cast.js` decides who does what in a match
-- `js/world.js`, `surface.js`: the land, and what brick, wood, cloth and grass look like
+- `js/world.js`, `surface.js`, `leaves.js`: the land, what brick, wood, cloth and grass look like, and trees and plants
+- `js/lens.js`: the camera's lens: dark corners, glow and film colours. The game makes the picture simpler by itself when a computer is slow (`STEPS` in `game.js`)
 - `js/fx.js`: how machines move, smoke, shots and explosions. Only for show, it never touches the match
 - `js/tones.js`, `music.js`: every sound effect, instrument and piece of music, worked out in code: no recordings. Each country has a calm and a battle piece for every age. `sound.js` plays them: distance, left and right, volume, and when the music changes. Also only for show
 - `js/portrait.js`, `flags.js`: the small pictures in the buttons, and the flags
+- `js/joins.js`: how walls, gates and towers join up
+- `js/minimap.js`: the small map in the corner
 - `js/game.js`: the picture, controls and menus
 - `assets/models.js`: the sculpted bodies, clothes, animals, props and their animations. It is made by `tools/build.py`; the top of that file says what it needs
 - `python3 tools/stamp.py`: run it before every publish. It writes `version.txt`, so that nobody keeps playing an old saved copy
