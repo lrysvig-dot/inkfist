@@ -28,7 +28,8 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - `js/net.js`: online play. Raise `VERSION` whenever `nations.js` or `sim.js` change, so old and new pages don't play each other
 - `js/models.js`, `kit.js`, `places.js`, `machines.js`: buildings, spots, headquarters, guns and vehicles of every country in every age, made from shapes by `maker.js`
 - `js/people.js`: who every soldier is: face, hair, clothes, weapons, how they stand and fight. `actors.js` puts them together, `rig.js` moves their skeletons, `cast.js` decides who does what in a match
-- `js/world.js`, `surface.js`: the land, and what brick, wood, cloth and grass look like
+- `js/world.js`, `surface.js`, `leaves.js`: the land, what brick, wood, cloth and grass look like, and trees and plants
+- `js/lens.js`: the camera's lens: dark corners, glow and film colours. The game makes the picture simpler by itself when a computer is slow (`STEPS` in `game.js`)
 - `js/fx.js`: how machines move, smoke, shots and explosions. Only for show, it never touches the match
 - `js/tones.js`, `music.js`: every sound effect, instrument and piece of music, worked out in code: no recordings. Each country has a calm and a battle piece for every age. `sound.js` plays them: distance, left and right, volume, and when the music changes. Also only for show
 - `js/portrait.js`, `flags.js`: the small pictures in the buttons, and the flags
