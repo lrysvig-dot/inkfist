@@ -36,7 +36,7 @@
   const might = (g, s) => age(g, s).power * (1 + best(g, s, 'forge') * R(g, s).spots.forge.dmg);
   const trainTime = (g, s, k, p) => R(g, s).troops[k].time * age(g, s).pace * M(g, s, 'troopTime') * (p && p.k === 'barracks' ? R(g, s).spots.barracks.each[p.lv] : 1);
   const workOf = (g, s, cost) => Math.max(2, cost * R(g, s).work);      // seconds of one builder's work
-  const price = { troop: (g, s, k) => { const T = R(g, s).troops[k]; return Math.round(T.cost * M(g, s, 'troopCost') * (T.heavy ? M(g, s, 'heavyCost') : 1)); }, piece: (g, s, k, n = owned(g, s, k)) => Math.round(R(g, s).pieces[k].cost * (1 + n * (R(g, s).pieces[k].more || 0)) * M(g, s, 'buildCost')), up: (g, s, p) => Math.round(R(g, s).pieces[p.k].cost * R(g, s).levels[p.lv + 1].cost * M(g, s, 'buildCost')), tool: (g, s, k) => R(g, s).tools[k].cost, better: (g, s, p) => Math.round(R(g, s).spots[p.k].up[p.lv].cost * M(g, s, 'buildCost')), fort: (g, s, p) => Math.round(R(g, s).fort[p.fort].cost * M(g, s, 'buildCost')), age: (g, s, i) => Math.round(R(g, s).ages[i].cost * M(g, s, 'ageCost')) };
+  const price = { troop: (g, s, k) => { const T = R(g, s).troops[k]; return Math.round(T.cost * (T.builds ? 1 : age(g, s).dear || 1) * M(g, s, 'troopCost') * (T.heavy ? M(g, s, 'heavyCost') : 1)); }, piece: (g, s, k, n = owned(g, s, k)) => Math.round(R(g, s).pieces[k].cost * (1 + n * (R(g, s).pieces[k].more || 0)) * M(g, s, 'buildCost')), up: (g, s, p) => Math.round(R(g, s).pieces[p.k].cost * R(g, s).levels[p.lv + 1].cost * M(g, s, 'buildCost')), tool: (g, s, k) => R(g, s).tools[k].cost, better: (g, s, p) => Math.round(R(g, s).spots[p.k].up[p.lv].cost * M(g, s, 'buildCost')), fort: (g, s, p) => Math.round(R(g, s).fort[p.fort].cost * M(g, s, 'buildCost')), age: (g, s, i) => Math.round(R(g, s).ages[i].cost * M(g, s, 'ageCost')) };
   // the age whose upgrade is still to be picked, or 0
   // some troops and pieces only come with an upgrade: has it been picked?
   const opened = (g, s, k) => { const r = R(g, s), q = r.troops[k] || r.pieces[k]; return !q.needs || g.players[s].paths.some((n, i) => n >= 0 && r.paths[i][n].opens === k); };
@@ -252,7 +252,7 @@
     apart(g, w); for (const u of g.units) { const q = R(g, u.s).troops[u.k].heals; if (q && u.hp > 0) for (const e of side[u.s].mates) if (e.hp > 0 && e.hp < e.max && e !== u && dist(e, u) < q.range) e.hp = Math.min(e.max, e.hp + q.hp * DT * side[u.s].heal); }
     for (const p of g.pieces) if (p.k !== 'bridge') work(g, p, side[p.s]);
     g.spots.forEach((p, i) => hold(g, p, i, side));
-    for (const u of g.units) if (u.hp <= 0) { const o = 1 - u.s, won = R(g, o).loot * (R(g, u.s).troops[u.k].cost || 0) * M(g, o, 'loot'); g.players[u.s].tally.lost++; g.players[o].gold += won; g.players[o].tally.earned += won; } g.units = g.units.filter(u => u.hp > 0);
+    for (const u of g.units) if (u.hp <= 0) { const o = 1 - u.s, won = R(g, o).loot * (R(g, u.s).troops[u.k].cost || 0) * (age(g, u.s).dear || 1) * M(g, o, 'loot'); g.players[u.s].tally.lost++; g.players[o].gold += won; g.players[o].tally.earned += won; } g.units = g.units.filter(u => u.hp > 0);
     if (g.pieces.some(p => p.hp <= 0)) { g.pieces = g.pieces.filter(p => p.hp > 0); g.ver++; }
     // no time limit: a match goes on until a headquarters falls
     const a = g.spots[0], b = g.spots[1]; if (a.hp <= 0 || b.hp <= 0) { g.over = true; g.winner = a.hp > 0 ? 0 : b.hp > 0 ? 1 : -1; }
