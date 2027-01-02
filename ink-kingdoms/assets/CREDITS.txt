@@ -7,3 +7,9 @@ models.js contains shapes based on these free packs, recoloured and partly rebui
 
 Only buildings, props, trees, rocks and cars come from there. People, faces, clothes, hats, weapons, animals
 and all animations were made for this game with the scripts in tools/.
+
+Sounds and music: every sound is worked out in code (js/tones.js, js/music.js), no recordings are used.
+Some pieces are arrangements made for this game of old tunes that are free to use: Shenandoah, Yankee Doodle,
+Battle Hymn of the Republic, America the Beautiful (Samuel A. Ward), Scarborough Fair, Greensleeves,
+the hymn from Jupiter (Gustav Holst, 1874-1934), Sakura Sakura, Kojo no Tsuki (Rentaro Taki, 1879-1903).
+The other pieces were written for this game.

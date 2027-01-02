@@ -19,7 +19,7 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - **Every troop beats another:** foot soldiers beat elite troops, elite troops beat heavy ones, heavy troops and siege beat groups of foot soldiers, riders hunt siege. The Train menu says what each one is good at
 - **The bot** has three levels and plays a different plan each match
 
-**Keys** (K shows them in the game): B build, T train, 1-9 pick what to build or train, or a saved troop group (hold the number to save), Tab next build tab, R upgrade, X remove, Q all troops, G hold ground, C fall back, Shift while sending: do it after what they are doing now, N next age, V your country's power, H go home.
+**Keys** (K shows them in the game): B build, T train, 1-9 pick what to build or train, or a saved troop group (hold the number to save), Tab next build tab, R upgrade, X remove, Q all troops, G hold ground, C fall back, Shift while sending: do it after what they are doing now, N next age, V your country's power, H go home, M sound on or off.
 
 **Play locally:** open `index.html` in a browser, with the `frogs-vs-bugs` folder next to this one (three.js and PeerJS are loaded from its `vendor` folder). There is nothing to install or build.
 
@@ -30,6 +30,7 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - `js/people.js`: who every soldier is: face, hair, clothes, weapons, how they stand and fight. `actors.js` puts them together, `rig.js` moves their skeletons, `cast.js` decides who does what in a match
 - `js/world.js`, `surface.js`: the land, and what brick, wood, cloth and grass look like
 - `js/fx.js`: how machines move, smoke, shots and explosions. Only for show, it never touches the match
+- `js/tones.js`, `music.js`: every sound effect, instrument and piece of music, worked out in code: no recordings. Each country has a calm and a battle piece for every age. `sound.js` plays them: distance, left and right, volume, and when the music changes. Also only for show
 - `js/portrait.js`, `flags.js`: the small pictures in the buttons, and the flags
 - `js/game.js`: the picture, controls and menus
 - `assets/models.js`: the sculpted bodies, clothes, animals, props and their animations. It is made by `tools/build.py`; the top of that file says what it needs

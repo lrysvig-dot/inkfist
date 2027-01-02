@@ -11,6 +11,7 @@
     const faces = id => (id >> 1) % 3;
 
     // ---------- one troop ----------
+    const hear = window.Sound ? window.Sound.at : () => {}, CRY = { eagle: 'eagle', lion: 'roar', dragon: 'dragon', wolf: 'howl' }, BLOW = { sword: 'sword', katana: 'blade', spear: 'spear', pole: 'spear', lance: 'spear', staff: 'spear', hammer: 'clang', axe: 'clang', shovel: 'clang' }, GUN = { musket: 'musket', rifle: 'rifle', auto: 'auto', pistol: 'pistol' };
     class Fighter {
       /* o: nation, k: troop, age, color, id, mine */
       constructor(o) {
@@ -27,10 +28,12 @@
       strike(to, rate, splash, land) {
         this.h = 0; this.face = Math.atan2(to.x - this.x, to.z - this.z); this.aimAt = this.face;
         if (this.kind === 'machine') {
-          const slow = this.fire === 'stone' ? .16 : this.k === 'ram' ? .14 : 0, m = this.m; fx.after(slow, () => { if (!this.m) return; if (this.k === 'ram') { fx.dust(to.x, to.z, 8, 1.4); fx.many(8, to.x, 1, to.z, { c: 0x8a7a5a, v: 3, up: 3, g: 12, life: .8, s: .2, k: 'cube', spin: 8 }); fx.shake(.12 * Math.max(0, 1 - Math.hypot(this.x - eye.x, this.z - eye.z) / 40)); land(); return; } const many = this.many; for (let i = 0; i < many; i++) fx.after(i * .07, () => { const f = this.ry + (m.parts.some(p => p.move === 'turret') ? this.ta : 0), s = Math.sin(f), c = Math.cos(f), [a, b, d] = m.muzzle, e = many > 1 ? rnd(-.35, .35) : 0, j = many > 1 ? 1.6 : 0; fx.shoot(m.small && i % 2 ? 'rocket' : this.fire, [this.x + (a + e) * c + d * s, this.y + b + e * .5, this.z - (a + e) * s + d * c], [to.x + rnd(-j, j), to.y, to.z + rnd(-j, j)], splash); if (!i) land(); }); if (this.fire === 'shell' || this.fire === 'ball') fx.dust(this.x, this.z, 7, 2); }); return;
+          const slow = this.fire === 'stone' ? .16 : this.k === 'ram' ? .14 : 0, m = this.m; fx.after(slow, () => { if (!this.m) return; if (this.k === 'ram') { hear('ram', to.x, to.z); fx.dust(to.x, to.z, 8, 1.4); fx.many(8, to.x, 1, to.z, { c: 0x8a7a5a, v: 3, up: 3, g: 12, life: .8, s: .2, k: 'cube', spin: 8 }); fx.shake(.12 * Math.max(0, 1 - Math.hypot(this.x - eye.x, this.z - eye.z) / 40)); land(); return; } const many = this.many; for (let i = 0; i < many; i++) fx.after(i * .07, () => { const f = this.ry + (m.parts.some(p => p.move === 'turret') ? this.ta : 0), s = Math.sin(f), c = Math.cos(f), [a, b, d] = m.muzzle, e = many > 1 ? rnd(-.35, .35) : 0, j = many > 1 ? 1.6 : 0; fx.shoot(m.small && i % 2 ? 'rocket' : this.fire, [this.x + (a + e) * c + d * s, this.y + b + e * .5, this.z - (a + e) * s + d * c], [to.x + rnd(-j, j), to.y, to.z + rnd(-j, j)], splash, this.fire === 'bullet' ? 'auto' : undefined); if (!i) land(); }); if (this.fire === 'shell' || this.fire === 'ball') fx.dust(this.x, this.z, 7, 2); }); return;
         }
-        const wait = this.a.strike(rate); fx.after(wait, () => { if (!this.a) return; if (!this.fire) { const hard = this.lead || this.kind === 'beast'; fx.many(hard ? 9 : 4, to.x, to.y + .1, to.z, { c: 0xffe2a8, v: hard ? 4 : 2.6, up: 2, g: 8, life: .2, s: hard ? .13 : .08, hot: true }); if (this.kind === 'beast') { fx.dust(to.x, to.z, 10, 2); fx.shake(.16 * Math.max(0, 1 - Math.hypot(this.x - eye.x, this.z - eye.z) / 40)); } else if (this.lead) fx.wave(to.x, to.z, 1.9, this.color, .3); land(); return; } this.hand(v0); const d = Math.hypot(to.x - this.x, to.z - this.z) || 1; fx.shoot(this.fire, [v0.x + (to.x - this.x) / d * (this.fire === 'bullet' ? .85 : .25), v0.y + .06, v0.z + (to.z - this.z) / d * (this.fire === 'bullet' ? .85 : .25)], [to.x, to.y, to.z], splash); land(); });
+        const wait = this.a.strike(rate); fx.after(wait, () => { if (!this.a) return; if (!this.fire) { const hard = this.lead || this.kind === 'beast'; if (this.kind === 'beast') { this.cry(.7); hear('hit', to.x, to.z, 1.3); } else { hear(BLOW[this.a.s.P.kind] || 'hit', to.x, to.z, hard ? 1.3 : 1); if (Math.random() < .5) hear('hit', to.x, to.z, .8); } fx.many(hard ? 9 : 4, to.x, to.y + .1, to.z, { c: 0xffe2a8, v: hard ? 4 : 2.6, up: 2, g: 8, life: .2, s: hard ? .13 : .08, hot: true }); if (this.kind === 'beast') { fx.dust(to.x, to.z, 10, 2); fx.shake(.16 * Math.max(0, 1 - Math.hypot(this.x - eye.x, this.z - eye.z) / 40)); } else if (this.lead) fx.wave(to.x, to.z, 1.9, this.color, .3); land(); return; } this.hand(v0); const d = Math.hypot(to.x - this.x, to.z - this.z) || 1; fx.shoot(this.fire, [v0.x + (to.x - this.x) / d * (this.fire === 'bullet' ? .85 : .25), v0.y + .06, v0.z + (to.z - this.z) / d * (this.fire === 'bullet' ? .85 : .25)], [to.x, to.y, to.z], splash, this.fire === 'bullet' ? GUN[this.a.s.P.kind] : undefined); land(); });
       }
+      /* an animal is heard */
+      cry(loud) { if (this.kind === 'beast') hear(CRY[KIND[this.nation]], this.x, this.z, loud); }
       hand(out) { stand(m1, this.x, this.y, this.z, this.ry, this.size); return this.a.bone(this.fire === 'arrow' ? 'handslot.l' : 'handslot.r', m1, out); }
       hurt(part) { this.red = .14; const how = part > .12; if (this.a) { if (how || Math.random() < .35) this.a.hurt(); } else if (this.m) fx.many(3, this.x, this.y + 1, this.z, { c: 0xffd890, v: 2, up: 2, g: 8, life: .25, s: .1, hot: true }); }
       /* x, z: where it is, go: how fast. cd: seconds until it can strike again; busy: what it is doing instead ('Hammer') */
@@ -53,7 +56,7 @@
       /* how: 'blast' when an explosion did it */
       fall(how) {
         this.t = 0; fallen.push(this); if (this.m) { fx.boom(this.x, this.y + .6, this.z, this.fly ? 2.6 : 2.1, 0x3a4048); this.crew.forEach(q => { q.a.die('blast'); q.x = this.x + rnd(-1.6, 1.6); q.z = this.z + rnd(-1.6, 1.6); q.r = rnd(0, 6); }); this.y0 = this.y; }
-        else { this.a.die(how); this.y0 = this.y; if (how === 'blast') this.ry = rnd(0, 6.28); fx.after(.55, () => fx.dust(this.x, this.z, this.kind === 'beast' ? 16 : 4, this.kind === 'beast' ? 2.4 : .7)); } while (fallen.length > 70) fallen.shift().free();
+        else { this.a.die(how); this.y0 = this.y; if (how === 'blast') this.ry = rnd(0, 6.28); this.cry(1); fx.after(.55, () => hear('body', this.x, this.z, this.kind === 'beast' ? 1.6 : 1)); fx.after(.55, () => fx.dust(this.x, this.z, this.kind === 'beast' ? 16 : 4, this.kind === 'beast' ? 2.4 : .7)); } while (fallen.length > 70) fallen.shift().free();
       }
     }
     const HURT = new T.Color(1.7, .6, .55), WRECK = new T.Color(.24, .22, .21);
