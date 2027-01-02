@@ -141,7 +141,7 @@
     }
     const after = (sec, f) => todo.push({ t: sec, f }); function later() { for (let i = todo.length - 1; i >= 0; i--) if ((todo[i].t -= dt) <= 0) { const q = todo[i]; todo.splice(i, 1); q.f(); } }
     const thingAt = (k, x, y, z, ry, s = 1, rx = 0, rz = 0) => { set(one, x, y, z, rx, ry, rz, s, s, s); put(thing(k), one, solid, WHITE, true); };
-    const shape = (g, x, y, z, ry, s, sy = s, tint = WHITE, see = false) => { set(one, x, y, z, 0, ry, 0, s, sy, s); put(g, one, see ? glass : solid, tint, !see); if (g.leaves) put(g.leaves, one, see ? thinLeaf : leaf, tint, !see); };
+    const shape = (g, x, y, z, ry, s, sy = s, tint = WHITE, see = false) => { set(one, x, y, z, 0, ry, 0, s, sy, s); put(g, one, solid, tint, true); if (g.leaves) put(g.leaves, one, see ? thinLeaf : leaf, tint, !see); };
     const clear = () => { bits.length = flying.length = waves.length = todo.length = 0; shaking = 0; };
     const api = { reach: { x: 0, z: 0, r: 99 } /* where shadows are drawn */, view, begin, end, model, base, shadows: true, outline: true, sparks, puffs, flag, bar, ring, line, shade, glow, post, bit, many, boom, dust, rubble, wave, shoot, after, shape, thingAt, facing, clear, shake, sees, jolt: () => { const n = shaking; shaking = Math.max(0, shaking - dt * 1.2); return n; }, get count() { return bits.length + flying.length; } }; return api;
   };

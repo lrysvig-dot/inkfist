@@ -11,9 +11,13 @@
 (function (root) {
   'use strict';
   const BASE = {
-    gold: 100, income: 1.5, cap: 60, start: ['infantry', 'infantry', 'infantry', 'infantry'], crew: 2,      // gold at the start, gold a second, most troops at once, the first troops and builders
+    gold: 100, income: 1.5, cap: 60, start: ['infantry', 'infantry'], crew: 2,      // gold at the start, gold a second, most troops at once, the first troops and builders
     // a match starts slowly and speeds up with every age. power multiplies the health and damage of everything you have, earn your gold, pace the time troops take to train, dear what they cost (not builders)
     ages: [{ name: 'Age 1', power: 1, earn: .8, pace: 5.2, dear: 1.8 }, { name: 'Age 2', cost: 850, time: 75, power: 1.25, earn: 1.2, pace: 3.1, dear: 1.45 }, { name: 'Age 3', cost: 2400, time: 110, power: 1.6, earn: 1.7, pace: 1.9, dear: 1.2 }],
+    /* A new age has to be earned. Each country's ages say how (need): any `of` of these, counted in STEPS in sim.js, then the gold. Once reached, a step stays reached.
+       What a new age gives at once: gift: these troops, free, and boon: a lasting advantage (mult works like a perk's), besides what opens with it. */
+    of: 3,
+    hall: 'hall',      // the building troops are trained in: without one only builders can be trained
     /* cost in gold, time in seconds to train, rate: seconds between shots, age: the age it opens at (0 is the first),
        siege: how much of its damage counts against a headquarters, so a starter army can't win the match,
        strong: times the damage against those troops, splash: a shot also hits everyone that close to the target, breaks: times the damage against pieces,
@@ -38,6 +42,7 @@
        dearer each next one gets. income: gold a second, grow: it rises to so many times that in so many seconds, room: more troops, mult: like the perks (# in its text becomes the percentage), sight: how far it sees, repair: health a second for
        every piece in range. */
     pieces: {
+      hall: { name: 'Barracks', cost: 80, hp: 650, solid: true, trains: true, base: true, limit: 2, more: .5, age: 0 },
       farm: { name: 'Farm', cost: 80, hp: 150, income: .5, base: true, limit: 12, more: .2, age: 0 },
       house: { name: 'House', cost: 120, hp: 300, solid: true, room: 4, base: true, limit: 4, more: .25, age: 0 },
       school: { name: 'School', cost: 150, hp: 300, solid: true, mult: { troopTime: .92 }, text: 'Troops train #% faster', base: true, limit: 2, more: .5, age: 0 },
@@ -63,7 +68,7 @@
     },
     // every piece can go up in level. cost: times the piece's own price, hp and power: times what the first level has (power is damage, healing, repair or income; room, sight and mult count once more)
     levels: [{ hp: 1, power: 1 }, { cost: 1, hp: 1.8, power: 1.5 }, { cost: 2, hp: 3, power: 2.2 }],
-    most: 200, work: .25, mend: 14, land: 15.6, base: 44, back: 18,                // work: seconds one builder needs for every gold a piece costs, mend: health a second a builder repairs, land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
+    most: 200, work: .25, mend: 14, land: 15.6, base: 44, back: 6,                // work: seconds one builder needs for every gold a piece costs, mend: health a second a builder repairs, land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
     // what changes the map itself, for both players
     tools: { bridge: { name: 'Bridge', cost: 60, hp: 400 }, trench: { name: 'Trench', cost: 15, speed: .4 }, burn: { name: 'Burn forest', cost: 40, time: 5 } },
     tribute: 0, loot: 0,                                             // gold a second for every spot held, and the part of a fallen enemy troop's price that you get
@@ -90,7 +95,9 @@
       perks: [{ name: 'Land of opportunity', text: '+15% gold', mult: { income: 1.15 } }, { name: 'Arsenal of democracy', text: 'Troops train 20% faster', mult: { troopTime: .8 } }],
       power: { name: 'Airstrike', kind: 'strike', text: 'Bombs the place you click', age: 1, cool: 60, delay: 2, radius: 9, dmg: 120, spotDmg: 350 },
       rules: {
-        ages: [{ name: 'Colonial' }, { name: 'Industrial' }, { name: 'Modern' }],
+        ages: [{ name: 'Colonial' },
+          { name: 'Industrial', need: [{ t: 'has', k: 'exchange', n: 2 }, { t: 'mines', n: 4 }, { t: 'has', k: 'farm', n: 4 }, { t: 'kills', n: 10 }], gift: ['elite', 'elite', 'medic'], boon: { name: 'Mass production', text: 'Buildings cost 15% less', mult: { buildCost: .85 } } },
+          { name: 'Modern', need: [{ t: 'earned', n: 6000 }, { t: 'spots', n: 12 }, { t: 'level', n: 6 }, { t: 'kills', n: 45 }], gift: ['tank', 'copter'], boon: { name: 'Superpower', text: 'Troops do 10% more damage', mult: { troopDmg: 1.1 } } }],
         troops: {
           infantry: { name: 'Minuteman' }, scout: { wide: [.62, 1.15, 1.4], name: 'Ranger' }, artillery: { name: 'Howitzer' }, tank: { wide: 2, name: 'Abrams tank' }, elite: { wide: [1.15, 1.15, .62], name: 'Navy SEAL' }, beast: { name: 'Giant eagle', speed: 9 },
           frontier: { name: 'Frontiersman', as: 'infantry', cost: 48, time: 4, hp: 75, dmg: 24, rate: 1.9, range: 11, speed: 5.5, siege: .05, age: 0, size: .9, shape: 'cone' },
@@ -117,11 +124,11 @@
         ]],
         eras: [
           { troops: { infantry: { name: 'Minuteman' }, scout: { name: 'Scout' } },
-            pieces: { house: { name: 'Log cabin' }, farm: { name: 'Corn field' }, turret: { name: 'Musket post' }, wall: { name: 'Log wall' }, gate: { name: 'Log gate' }, garrison: { name: 'Field surgeon' }, school: { name: 'Drill yard' } } },
+            pieces: { hall: { name: 'Militia hall' }, house: { name: 'Log cabin' }, farm: { name: 'Corn field' }, turret: { name: 'Musket post' }, wall: { name: 'Log wall' }, gate: { name: 'Log gate' }, garrison: { name: 'Field surgeon' }, school: { name: 'Drill yard' } } },
           { troops: { infantry: { name: 'Union soldier' }, scout: { name: 'Cowboy' }, artillery: { name: 'Field gun' }, elite: { name: 'Rough Rider' }, medic: { name: 'Field medic' } },
-            pieces: { house: { name: 'Brick house' }, farm: { name: 'Ranch' }, turret: { name: 'Machine gun' }, wall: { name: 'Brick wall' }, gate: { name: 'Iron gate' }, sniper: { name: 'Rifle tower' }, garrison: { name: 'Field hospital' }, school: { name: 'Boot camp' } } },
+            pieces: { hall: { name: 'Army barracks' }, house: { name: 'Brick house' }, farm: { name: 'Ranch' }, turret: { name: 'Machine gun' }, wall: { name: 'Brick wall' }, gate: { name: 'Iron gate' }, sniper: { name: 'Rifle tower' }, garrison: { name: 'Field hospital' }, school: { name: 'Boot camp' } } },
           { troops: { infantry: { name: 'Marine' }, scout: { name: 'Humvee' }, artillery: { name: 'Howitzer' }, elite: { name: 'Navy SEAL' }, medic: { name: 'Combat medic' } },
-            pieces: { house: { name: 'Skyscraper' }, farm: { name: 'Solar farm' }, turret: { name: 'Auto turret' }, wall: { name: 'Concrete wall' }, gate: { name: 'Blast gate' }, sniper: { name: 'Sniper tower' }, garrison: { name: 'Hospital' }, school: { name: 'Academy' } } }
+            pieces: { hall: { name: 'Training base' }, house: { name: 'Skyscraper' }, farm: { name: 'Solar farm' }, turret: { name: 'Auto turret' }, wall: { name: 'Concrete wall' }, gate: { name: 'Blast gate' }, sniper: { name: 'Sniper tower' }, garrison: { name: 'Hospital' }, school: { name: 'Academy' } } }
         ],
         spots: { hq: { name: 'Capitol' }, nest: { name: 'Eagle\'s nest' } }
       }
@@ -132,8 +139,10 @@
       perks: [{ name: 'Green fields', text: 'Farms cost 25% less and earn 40% more', mult: { farm: 1.4 } }, { name: 'Stone masons', text: 'Walls and gates +30% health', mult: { wallHp: 1.3 } }],
       power: { name: 'Call to arms', kind: 'call', text: 'Soldiers appear where you click, but not in the enemy base', age: 1, cool: 80, troop: 'infantry', count: 9 },
       rules: {
-        start: ['infantry', 'infantry', 'longbow', 'longbow'],
-        ages: [{ name: 'Medieval' }, { name: 'Tudor' }, { name: 'Imperial' }],
+        start: ['infantry', 'longbow'],
+        ages: [{ name: 'Medieval' },
+          { name: 'Tudor', need: [{ t: 'has', k: 'manor', n: 2 }, { t: 'fort', n: 2 }, { t: 'spots', n: 7 }, { t: 'kills', n: 10 }], gift: ['halberd', 'halberd', 'halberd', 'medic'], boon: { name: 'Crown masons', text: 'Buildings and walls have 20% more health', mult: { buildHp: 1.2 } } },
+          { name: 'Imperial', need: [{ t: 'has', k: 'castle', n: 2 }, { t: 'fort', n: 7 }, { t: 'army', n: 36 }, { t: 'kills', n: 45 }], gift: ['lancer', 'lancer', 'tank'], boon: { name: 'The sun never sets', text: '+15% gold', mult: { income: 1.15 } } }],
         troops: {
           infantry: { name: 'Man-at-arms', hp: 125, dmg: 10, speed: 5 }, scout: { name: 'Hobelar' }, artillery: { wide: [1.4, 1.4, 1.15], name: 'Trebuchet', range: 18, speed: 3 }, tank: { name: 'Armoured knight', hp: 600, speed: 5.4, range: 5 }, elite: { name: 'Royal guard' }, beast: { name: 'Giant lion' },
           longbow: { name: 'Longbowman', as: 'infantry', cost: 42, time: 4, hp: 78, dmg: 17, rate: 1.1, range: 12, speed: 5, siege: .05, age: 0, size: .9, shape: 'cone' },
@@ -160,11 +169,11 @@
         ]],
         eras: [
           { troops: { infantry: { name: 'Man-at-arms' }, scout: { name: 'Hobelar' } },
-            pieces: { house: { name: 'Cottage' }, farm: { name: 'Field' }, turret: { name: 'Archer tower' }, wall: { name: 'Palisade' }, gate: { name: 'Wooden gate' }, garrison: { name: 'Abbey' }, school: { name: 'Archery range' } } },
+            pieces: { hall: { name: 'Muster hall' }, house: { name: 'Cottage' }, farm: { name: 'Field' }, turret: { name: 'Archer tower' }, wall: { name: 'Palisade' }, gate: { name: 'Wooden gate' }, garrison: { name: 'Abbey' }, school: { name: 'Archery range' } } },
           { troops: { infantry: { name: 'Pikeman' }, scout: { name: 'Light horse' }, artillery: { name: 'Trebuchet' }, elite: { name: 'Yeoman of the Guard' }, medic: { name: 'Monk' } },
-            pieces: { house: { name: 'Timber house' }, farm: { name: 'Sheep farm' }, turret: { name: 'Crossbow tower' }, wall: { name: 'Stone wall' }, gate: { name: 'Portcullis' }, sniper: { name: 'Musket tower' }, garrison: { name: 'Almshouse' }, school: { name: 'Tiltyard' } } },
+            pieces: { hall: { name: 'Guards\' barracks' }, house: { name: 'Timber house' }, farm: { name: 'Sheep farm' }, turret: { name: 'Crossbow tower' }, wall: { name: 'Stone wall' }, gate: { name: 'Portcullis' }, sniper: { name: 'Musket tower' }, garrison: { name: 'Almshouse' }, school: { name: 'Tiltyard' } } },
           { troops: { infantry: { name: 'Line soldier' }, scout: { name: 'Hussar' }, artillery: { name: 'Royal cannon' }, elite: { name: 'Royal guard' }, medic: { name: 'Surgeon' } },
-            pieces: { house: { name: 'Town house' }, farm: { name: 'Steam farm' }, turret: { name: 'Gun tower' }, wall: { name: 'Brick wall' }, gate: { name: 'Iron gate' }, sniper: { name: 'Rifle tower' }, garrison: { name: 'Infirmary' }, school: { name: 'Barrack square' } } }
+            pieces: { hall: { name: 'Regiment barracks' }, house: { name: 'Town house' }, farm: { name: 'Steam farm' }, turret: { name: 'Gun tower' }, wall: { name: 'Brick wall' }, gate: { name: 'Iron gate' }, sniper: { name: 'Rifle tower' }, garrison: { name: 'Infirmary' }, school: { name: 'Barrack square' } } }
         ],
         spots: { hq: { name: 'Palace' }, nest: { name: 'Lion\'s den' } }
       }
@@ -175,8 +184,10 @@
       perks: [{ name: 'Land tax', text: 'Every spot you hold pays 0.2 gold a second', mult: {} }, { name: 'Discipline', text: 'Troops take spots 30% faster', mult: { capture: 1.3 } }],
       power: { name: 'Typhoon', kind: 'storm', text: 'A storm where you click: enemies in it are slow and get hurt', age: 1, cool: 70, radius: 11, time: 10, slow: .45, dmg: 9 },
       rules: {
-        tribute: .2, start: ['infantry', 'infantry', 'infantry', 'infantry', 'infantry'],
-        ages: [{ name: 'Sengoku' }, { name: 'Edo' }, { name: 'Meiji' }],
+        tribute: .2,
+        ages: [{ name: 'Sengoku' },
+          { name: 'Edo', need: [{ t: 'has', k: 'shrine', n: 2 }, { t: 'spots', n: 8 }, { t: 'goals', n: 2 }, { t: 'kills', n: 12 }], gift: ['elite', 'elite', 'naginata'], boon: { name: 'The long peace', text: 'Healing works 50% better, and troops have 8% more health', mult: { heal: 1.5, troopHp: 1.08 } } },
+          { name: 'Meiji', need: [{ t: 'has', k: 'tea', n: 3 }, { t: 'spots', n: 14 }, { t: 'forges', n: 3 }, { t: 'kills', n: 45 }], gift: ['repeater', 'repeater', 'elite'], boon: { name: 'Rich country, strong army', text: 'Troops train 20% faster', mult: { troopTime: .8 } } }],
         troops: {
           infantry: { name: 'Ashigaru', cost: 27, hp: 90 }, scout: { name: 'Yabusame rider' }, artillery: { name: 'Ozutsu cannon' }, tank: { name: 'Heavy cavalry', hp: 540, speed: 5 }, elite: { name: 'Samurai', hp: 340, dmg: 40, rate: .7, range: 3.5, speed: 6.5, forges: 1 }, beast: { name: 'Giant dragon' },
           ninja: { wide: .62, name: 'Ninja', as: 'scout', cost: 65, time: 5, hp: 85, dmg: 26, rate: .7, range: 4, speed: 7.5, hides: true, breaks: 1.5, siege: .2, strong: { artillery: 2 }, age: 0, size: .8, shape: 'box' },
@@ -203,11 +214,11 @@
         ]],
         eras: [
           { troops: { infantry: { name: 'Ashigaru' }, scout: { name: 'Messenger rider' } },
-            pieces: { house: { name: 'Farmhouse' }, farm: { name: 'Rice field' }, turret: { name: 'Arrow tower' }, wall: { name: 'Bamboo wall' }, gate: { name: 'Bamboo gate' }, garrison: { name: 'Bath house' }, school: { name: 'Dojo' } } },
+            pieces: { hall: { name: 'Ashigaru barracks' }, house: { name: 'Farmhouse' }, farm: { name: 'Rice field' }, turret: { name: 'Arrow tower' }, wall: { name: 'Bamboo wall' }, gate: { name: 'Bamboo gate' }, garrison: { name: 'Bath house' }, school: { name: 'Dojo' } } },
           { troops: { infantry: { name: 'Musket ashigaru' }, scout: { name: 'Yabusame rider' }, artillery: { name: 'Ozutsu cannon' }, elite: { name: 'Samurai' }, medic: { name: 'Healer' } },
-            pieces: { house: { name: 'Town house' }, farm: { name: 'Terraced rice' }, turret: { name: 'Matchlock tower' }, wall: { name: 'White wall' }, gate: { name: 'Castle gate' }, sniper: { name: 'Long-gun tower' }, garrison: { name: 'Medicine house' }, school: { name: 'Sword school' } } },
+            pieces: { hall: { name: 'Samurai barracks' }, house: { name: 'Town house' }, farm: { name: 'Terraced rice' }, turret: { name: 'Matchlock tower' }, wall: { name: 'White wall' }, gate: { name: 'Castle gate' }, sniper: { name: 'Long-gun tower' }, garrison: { name: 'Medicine house' }, school: { name: 'Sword school' } } },
           { troops: { infantry: { name: 'Imperial soldier' }, scout: { name: 'Imperial cavalry' }, artillery: { name: 'Field cannon' }, elite: { name: 'Imperial guard' }, medic: { name: 'Army doctor' } },
-            pieces: { house: { name: 'Brick house' }, farm: { name: 'Silk farm' }, turret: { name: 'Gun tower' }, wall: { name: 'Brick wall' }, gate: { name: 'Iron gate' }, sniper: { name: 'Rifle tower' }, garrison: { name: 'Army hospital' }, school: { name: 'Officer school' } } }
+            pieces: { hall: { name: 'Imperial barracks' }, house: { name: 'Brick house' }, farm: { name: 'Silk farm' }, turret: { name: 'Gun tower' }, wall: { name: 'Brick wall' }, gate: { name: 'Iron gate' }, sniper: { name: 'Rifle tower' }, garrison: { name: 'Army hospital' }, school: { name: 'Officer school' } } }
         ],
         spots: { hq: { name: 'Imperial castle' }, nest: { name: 'Dragon\'s lair' } }
       }
@@ -218,8 +229,10 @@
       perks: [{ name: 'Raiders', text: '35% of the price of every enemy troop that falls', mult: {} }, { name: 'Born riders', text: 'Troops move 10% faster and have 12% more health', mult: { troopSpeed: 1.1, troopHp: 1.12 } }],
       power: { name: 'War horn', kind: 'rush', text: 'All your troops are faster and stronger for a while', age: 0, cool: 75, time: 12, speed: 1.35, dmg: 1.12 },
       rules: {
-        loot: .35, start: ['infantry', 'infantry', 'scout', 'scout', 'scout'],
-        ages: [{ name: 'Clans' }, { name: 'Khanate' }, { name: 'Empire' }],
+        loot: .35, start: ['infantry', 'scout'],
+        ages: [{ name: 'Clans' },
+          { name: 'Khanate', need: [{ t: 'has', k: 'pasture', n: 5 }, { t: 'spots', n: 7 }, { t: 'army', n: 16 }, { t: 'kills', n: 14 }], gift: ['lancer', 'lancer', 'lancer'], boon: { name: 'The Yam', text: 'Fresh horses everywhere: troops move 8% faster', mult: { troopSpeed: 1.08 } } },
+          { name: 'Empire', need: [{ t: 'has', k: 'post', n: 3 }, { t: 'wrecks', n: 12 }, { t: 'army', n: 40 }, { t: 'kills', n: 55 }], gift: ['tank', 'tank', 'firecart'], boon: { name: 'Tribute of kings', text: '+15% gold', mult: { income: 1.15 } } }],
         troops: {
           infantry: { name: 'Tribesman', hp: 95 }, scout: { name: 'Steppe rider', cost: 22, hp: 80 }, artillery: { wide: 1.4, name: 'Catapult' }, tank: { name: 'Keshik', hp: 540, speed: 6, range: 5 }, elite: { name: 'Khan\'s guard' }, beast: { name: 'Giant wolf', speed: 9 },
           mangudai: { wide: 1.15, name: 'Mangudai', as: 'scout', cost: 50, time: 4, hp: 82, dmg: 10.2, rate: .7, range: 8, speed: 7.5, moves: true, siege: .05, strong: { artillery: 2 }, age: 0, size: 1, shape: 'cone' },
@@ -247,11 +260,11 @@
         ]],
         eras: [
           { troops: { infantry: { name: 'Tribesman' }, scout: { name: 'Steppe rider' } },
-            pieces: { house: { name: 'Ger' }, pasture: { name: 'Pasture' }, turret: { name: 'Archer post' }, garrison: { name: 'Healer\'s ger' }, school: { name: 'Horse pens' } } },
+            pieces: { hall: { name: 'Warrior tents' }, house: { name: 'Ger' }, pasture: { name: 'Pasture' }, turret: { name: 'Archer post' }, garrison: { name: 'Healer\'s ger' }, school: { name: 'Horse pens' } } },
           { troops: { infantry: { name: 'Foot archer' }, scout: { name: 'Arrow rider' }, artillery: { name: 'Catapult' }, elite: { name: 'Khan\'s guard' }, medic: { name: 'Shaman' } },
-            pieces: { house: { name: 'Great ger' }, pasture: { name: 'Horse pasture' }, turret: { name: 'Fire-arrow post' }, sniper: { name: 'Lookout post' }, garrison: { name: 'Herb garden' }, school: { name: 'Riding ground' } } },
+            pieces: { hall: { name: 'Khan\'s war camp' }, house: { name: 'Great ger' }, pasture: { name: 'Horse pasture' }, turret: { name: 'Fire-arrow post' }, sniper: { name: 'Lookout post' }, garrison: { name: 'Herb garden' }, school: { name: 'Riding ground' } } },
           { troops: { infantry: { name: 'Imperial footman' }, scout: { name: 'Imperial messenger' }, artillery: { name: 'Great trebuchet' }, elite: { name: 'Golden guard' }, medic: { name: 'Court healer' } },
-            pieces: { house: { name: 'Silk pavilion' }, pasture: { name: 'Royal herd' }, turret: { name: 'Cannon post' }, sniper: { name: 'Siege crossbow' }, garrison: { name: 'Healing court' }, school: { name: 'War camp' } } }
+            pieces: { hall: { name: 'Imperial war camp' }, house: { name: 'Silk pavilion' }, pasture: { name: 'Royal herd' }, turret: { name: 'Cannon post' }, sniper: { name: 'Siege crossbow' }, garrison: { name: 'Healing court' }, school: { name: 'War camp' } } }
         ],
         spots: { hq: { name: 'Golden tent' }, nest: { name: 'Wolf\'s den' } }
       }
