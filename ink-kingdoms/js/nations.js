@@ -12,8 +12,8 @@
   'use strict';
   const BASE = {
     gold: 100, income: 1.5, cap: 60, start: ['infantry', 'infantry', 'infantry', 'infantry'], crew: 2,      // gold at the start, gold a second, most troops at once, the first troops and builders
-    // a match starts slowly and speeds up with every age. power multiplies the health and damage of everything you have, earn your gold, pace the time troops take to train
-    ages: [{ name: 'Age 1', power: 1, earn: 1, pace: 2.4 }, { name: 'Age 2', cost: 850, time: 60, power: 1.25, earn: 1.35, pace: 1.7 }, { name: 'Age 3', cost: 2400, time: 90, power: 1.6, earn: 1.8, pace: 1.2 }],
+    // a match starts slowly and speeds up with every age. power multiplies the health and damage of everything you have, earn your gold, pace the time troops take to train, dear what they cost (not builders)
+    ages: [{ name: 'Age 1', power: 1, earn: .8, pace: 5.2, dear: 1.8 }, { name: 'Age 2', cost: 850, time: 75, power: 1.25, earn: 1.2, pace: 3.1, dear: 1.45 }, { name: 'Age 3', cost: 2400, time: 110, power: 1.6, earn: 1.7, pace: 1.9, dear: 1.2 }],
     /* cost in gold, time in seconds to train, rate: seconds between shots, age: the age it opens at (0 is the first),
        siege: how much of its damage counts against a headquarters, so a starter army can't win the match,
        strong: times the damage against those troops, splash: a shot also hits everyone that close to the target, breaks: times the damage against pieces,
@@ -62,7 +62,7 @@
     },
     // every piece can go up in level. cost: times the piece's own price, hp and power: times what the first level has (power is damage, healing, repair or income; room, sight and mult count once more)
     levels: [{ hp: 1, power: 1 }, { cost: 1, hp: 1.8, power: 1.5 }, { cost: 2, hp: 3, power: 2.2 }],
-    most: 200, work: .08, mend: 14, land: 15.6, base: 44, back: 18,                // work: seconds one builder needs for every gold a piece costs, mend: health a second a builder repairs, land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
+    most: 200, work: .25, mend: 14, land: 15.6, base: 44, back: 18,                // work: seconds one builder needs for every gold a piece costs, mend: health a second a builder repairs, land: how far round your spots you can build, base: how big your own base is, back: how far its middle lies behind the headquarters
     // what changes the map itself, for both players
     tools: { bridge: { name: 'Bridge', cost: 60, hp: 400 }, trench: { name: 'Trench', cost: 15, speed: .4 }, burn: { name: 'Burn forest', cost: 40, time: 5 } },
     tribute: 0, loot: 0,                                             // gold a second for every spot held, and the part of a fallen enemy troop's price that you get
@@ -70,13 +70,13 @@
     paths: [],
     // every spot but the headquarters can be fortified (fort): each level adds guns and makes it harder to take. up: what making it better costs, each: what that multiplies (gold: income, barracks: training time, forge: damage)
     // guns: how many guns are built into it, and gun: what each is like; heal: health a second for it and the troops there; armor: the part of every hit that gets through
-    fort: [{ cost: 90, work: 10, guns: 1, slow: 1.6 }, { cost: 220, work: 18, guns: 2, slow: 2.4 }, { cost: 480, work: 30, guns: 3, slow: 3.5 }], post: { dmg: 11, rate: .7, range: 14 },      // slow: times as long to take, post: what each gun is like
+    fort: [{ cost: 90, work: 22, guns: 1, slow: 1.6 }, { cost: 220, work: 40, guns: 2, slow: 2.4 }, { cost: 480, work: 65, guns: 3, slow: 3.5 }], post: { dmg: 11, rate: .7, range: 14 },      // slow: times as long to take, post: what each gun is like
     spots: {
       hq: { name: 'Headquarters', hp: 14000, armor: .18, guns: 3, gun: { dmg: 12, rate: .6, range: 14 }, heal: 10, sight: 22 },
-      gold: { name: 'Gold mine', income: .9, up: [{ cost: 130, work: 14 }, { cost: 380, work: 28 }], each: [1, 1.8, 3], sight: 16 },
+      gold: { name: 'Gold mine', income: .9, up: [{ cost: 130, work: 30 }, { cost: 380, work: 60 }], each: [1, 1.8, 3], sight: 16 },
       tower: { name: 'Watchtower', sight: 44 },
-      barracks: { name: 'Barracks', up: [{ cost: 120, work: 12 }, { cost: 300, work: 24 }], each: [1, .75, .55], sight: 16 },
-      forge: { name: 'Forge', dmg: .1, up: [{ cost: 200, work: 18 }, { cost: 450, work: 30 }], each: [1, 1.5, 2], sight: 16 },
+      barracks: { name: 'Barracks', up: [{ cost: 120, work: 26 }, { cost: 300, work: 50 }], each: [1, .75, .55], sight: 16 },
+      forge: { name: 'Forge', dmg: .1, up: [{ cost: 200, work: 40 }, { cost: 450, work: 65 }], each: [1, 1.5, 2], sight: 16 },
       nest: { name: 'Nest', hold: 150, gives: 'beast', sight: 16 }
     }
   };
