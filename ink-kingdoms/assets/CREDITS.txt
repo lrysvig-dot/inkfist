@@ -8,6 +8,15 @@ models.js contains shapes based on these free packs, recoloured and partly rebui
 Only buildings, props, trees, rocks and cars come from there. People, faces, clothes, hats, weapons, animals
 and all animations were made for this game with the scripts in tools/.
 
+surfaces.js contains photographed surfaces, recoloured and blended for this game with tools/surfaces.py:
+
+  Poly Haven (polyhaven.com): large_red_bricks, rock_05, sandstone_cracks, aerial_grass_rock, forrest_ground_03,
+  bark_brown_02, white_plaster_02, white_oak_veneer, rough_linen
+  ambientCG (ambientcg.com): Metal009, WoodFloor041
+  License: Creative Commons Zero, CC0, http://creativecommons.org/publicdomain/zero/1.0/
+
+Thatch, leaves, cobbles and the shapes of stone blocks and metal plates are worked out in tools/patterns.js.
+
 Sounds and music: every sound is worked out in code (js/tones.js, js/music.js), no recordings are used.
 Some pieces are arrangements made for this game of old tunes that are free to use: Shenandoah, Yankee Doodle,
 Battle Hymn of the Republic, America the Beautiful (Samuel A. Ward), Scarborough Fair, Greensleeves,
