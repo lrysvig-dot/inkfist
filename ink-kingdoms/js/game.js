@@ -11,7 +11,8 @@
   // ---------- the scene ----------
   const canvas = $('view'), gl = new T.WebGLRenderer({ canvas, antialias: false /* the lens does that */, stencil: true /* only used when the lens can't be */, alpha: false, powerPreference: 'high-performance' }), scene = new T.Scene(), cam = new T.PerspectiveCamera(55, 1, .2, 1500);
   gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02;
-  const fog = window.Fog(), lens = window.Lens(gl, fog), world = window.World(scene, gl, fog.uniforms), BOX = new T.BoxGeometry(1, 1, 1), mark = o => new T.MeshBasicMaterial(Object.assign({ toneMapped: false, depthWrite: false, transparent: true }, o));      // mark: for rings and circles on the ground
+  const fog = window.Fog(), lens = window.Lens(gl, fog), world = window.World(scene, gl, Object.assign({ blank: fog.blank }, fog.uniforms)), BOX = new T.BoxGeometry(1, 1, 1), mark = o => new T.MeshBasicMaterial(Object.assign({ toneMapped: false, depthWrite: false, transparent: true }, o));      // mark: for rings and circles on the ground
+  lens.land(world, world.air);
   function size() { const w = innerWidth, h = innerHeight; gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
 
   function sign(w) {                                  // a line of text that always faces you

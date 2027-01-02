@@ -18,7 +18,7 @@
     }
     return {
       n: 0, get(what, nation, k, age, color, P, lv = 0) { const key = [what, nation, k, age, color, lv].join(), got = done.get(key); if (got !== undefined) return got; if (!todo.has(key)) todo.set(key, [what, nation, k, age, color, P, lv]); return ''; },
-      work() { for (const [key, q] of todo) { todo.delete(key); done.set(key, ''); this.n++; try { window.Air.indoors(() => take(q)).then(u => done.set(key, u)); } catch (e) { console.error(e); } if (done.size > 500) { const k = done.keys().next().value, u = done.get(k); done.delete(k); if (u) setTimeout(() => URL.revokeObjectURL(u), 2000); } return true; } return false; }
+      work() { if (!window.Surface.seen) return false; for (const [key, q] of todo) { todo.delete(key); done.set(key, ''); this.n++; try { window.Air.indoors(() => take(q)).then(u => done.set(key, u)); } catch (e) { console.error(e); } if (done.size > 500) { const k = done.keys().next().value, u = done.get(k); done.delete(k); if (u) setTimeout(() => URL.revokeObjectURL(u), 2000); } return true; } return false; }
     };
   };
 })();

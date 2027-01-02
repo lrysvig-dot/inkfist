@@ -37,7 +37,8 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - `js/models.js`, `kit.js`, `places.js`, `machines.js`: buildings, spots, headquarters, guns and vehicles of every country in every age, made from shapes by `maker.js`
 - `js/people.js`: who every soldier is: face, hair, clothes, weapons, how they stand and fight. `actors.js` puts them together, `rig.js` moves their skeletons, `cast.js` decides who does what in a match
 - `js/world.js`, `surface.js`, `leaves.js`: the land, what brick, wood, cloth and grass look like, and trees and plants
-- `js/lens.js`: the camera's lens: dark corners, glow and film colours. The game makes the picture simpler by itself when a computer is slow (`STEPS` in `game.js`)
+- `assets/surfaces.js`: what stone, brick, wood, bark, earth and grass look like, from free photo scans, made by `tools/surfaces.py`
+- `js/lens.js`: the camera's lens: dark corners, glow, haze in the distance, the rolling mist of the fog of war, and film colours. The game makes the picture simpler by itself when a computer is slow (`STEPS` in `game.js`)
 - `js/fog.js`: the fog of war: what I see, what I remember. Only for show, the match knows nothing of it
 - `js/route.js`: the line and marker of where picked troops go
 - `js/fx.js`: how machines move, smoke, shots and explosions. Only for show, it never touches the match
@@ -52,4 +53,4 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 
 **Add a country:** copy the `usa` block in `js/nations.js` under a new key and change it. It appears in the menu by itself. A country can change every number and name, add troops and buildings of its own (the United States has the Airfield), and take standard ones away with `null`. `need` in its `ages` is what the age asks for (`STEPS` in `js/sim.js`), `gift` and `boon` what it gives. `eras` holds what changes with each age. New troops without a look in `LOOK` in `js/models.js` get a plain one.
 
-**Credits:** some buildings, props, trees and cars are based on free (CC0) packs by Kay Lousberg, www.kaylousberg.com; see `assets/CREDITS.txt`. People, clothes, weapons, animals, machines and all animations were made for this game.
+**Credits:** some buildings, props, trees and cars are based on free (CC0) packs by Kay Lousberg, www.kaylousberg.com, and the surfaces on free (CC0) photo scans from polyhaven.com and ambientcg.com; see `assets/CREDITS.txt`. People, clothes, weapons, animals, machines and all animations were made for this game.
