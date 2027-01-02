@@ -23,6 +23,8 @@
   function beast(kind, look) { look = Object.assign({}, COAT[kind], look); const key = 'beast' + kind + JSON.stringify(look); let s = shapes.get(key); if (!s) shapes.set(key, s = { key, P: null, skel: BEAST[kind], beast: kind, tall: 1, body: build(BEAST[kind], [[kind, look]]), mount: null }); return s; }
 
   const SEAT = new T.Matrix4().makeTranslation(0, -.80, .16), m0 = new T.Matrix4(), m1 = new T.Matrix4(), ball = new T.Sphere(), at = new T.Vector3(), pick = a => a[Math.floor(Math.random() * a.length)];
+  /* how something is drawn through what stands in front of it. First its inside (a faint blue), then its edge round that; the stencil makes sure that no dot of the picture is painted twice */
+  const THROUGH = edge => ({ side: edge ? T.BackSide : T.FrontSide, depthWrite: false, depthFunc: T.GreaterDepth, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, stencilWrite: true, stencilFunc: T.NotEqualStencilFunc, stencilRef: 1, stencilZPass: T.ReplaceStencilOp });
   window.Actors = function (scene) {
     let rows = 64, data = new Float32Array(WIDE * 4 * rows), tex = null, frame = 0, lens = new T.Vector3(), view = null; const free = [], uBones = { value: null }; let top = 0;
     const fresh = () => { if (tex) tex.dispose(); tex = new T.DataTexture(data, WIDE, rows, T.RGBAFormat, T.FloatType); tex.needsUpdate = true; uBones.value = tex; }; fresh();
@@ -35,10 +37,13 @@
     const solid = bend(new T.MeshLambertMaterial({ vertexColors: true })), ghost = bend(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .42 })), dark = bend(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }));
     const line = new T.ShaderMaterial({ side: T.BackSide, uniforms: { bones: uBones, c: { value: new T.Color(0x8fd4ff) } }, vertexShader: HEAD + `
       void main(){ mat4 K = pose(); vec4 p = modelViewMatrix * instanceMatrix * K * vec4(position, 1.); vec3 n = normalize(normalMatrix * mat3(instanceMatrix) * mat3(K) * normal); p.xyz += n * min(.07, .008 + .0017 * -p.z); gl_Position = projectionMatrix * p; vec4 q = projectionMatrix * vec4(p.xy, p.z - .22, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }`, fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); \n#include <colorspace_fragment>\n }' });
-    const pools = new Map([[solid, new Map()], [ghost, new Map()], [line, new Map()]]), api = { reach: { x: 0, z: 0, r: 999 }, shadows: true, outline: true, detail: 1, drawn: 0 };
+    // my own troops behind a wall: their light blue edge, drawn only where something already stands in front. Drawn after the buildings and before all troops, so troops do not count as walls
+    const through = edge => new T.ShaderMaterial(Object.assign({ uniforms: { bones: uBones, c: line.uniforms.c }, vertexShader: HEAD + `
+      void main(){ mat4 K = pose(); vec4 p = modelViewMatrix * instanceMatrix * K * vec4(position, 1.); ${edge ? 'p.xyz += normalize(normalMatrix * mat3(instanceMatrix) * mat3(K) * normal) * min(.09, .012 + .0023 * -p.z);' : ''} gl_Position = projectionMatrix * p; }`, fragmentShader: `uniform vec3 c; void main(){ gl_FragColor = vec4(c, ${edge ? '.95' : '.2'}); \n#include <colorspace_fragment>\n }` }, window.Actors.THROUGH(edge))), seen = through(false), seenEdge = through(true);
+    const pools = new Map([[seen, new Map()], [seenEdge, new Map()], [solid, new Map()], [ghost, new Map()], [line, new Map()]]), api = { reach: { x: 0, z: 0, r: 999 }, shadows: true, outline: true, detail: 1, drawn: 0 };
     function put(g, m, row, red, dim, mat, cast) {
       const pool = pools.get(mat); let e = pool.get(g); if (!e) pool.set(g, e = { n: 0, room: 0, mesh: null, used: 0, cast: false }); e.used = frame;
-      if (e.n >= e.room) { const old = e.mesh, room = Math.max(4, e.room * 2), q = new T.InstancedMesh(g, mat, room); q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3); q.frustumCulled = false; q.matrixAutoUpdate = false; q.customDepthMaterial = dark; q.receiveShadow = mat === solid; if (old) { q.instanceMatrix.array.set(old.instanceMatrix.array); q.instanceColor.array.set(old.instanceColor.array); scene.remove(old); old.dispose(); } scene.add(q); e.mesh = q; e.room = room; }
+      if (e.n >= e.room) { const old = e.mesh, room = Math.max(4, e.room * 2), q = new T.InstancedMesh(g, mat, room); q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3); q.frustumCulled = false; q.matrixAutoUpdate = false; q.customDepthMaterial = dark; q.receiveShadow = mat === solid; q.renderOrder = mat === seen ? 4 : mat === seenEdge ? 5 : 6; if (old) { q.instanceMatrix.array.set(old.instanceMatrix.array); q.instanceColor.array.set(old.instanceColor.array); scene.remove(old); old.dispose(); } scene.add(q); e.mesh = q; e.room = room; }
       m.toArray(e.mesh.instanceMatrix.array, e.n * 16); const c = e.mesh.instanceColor.array, i = e.n * 3; c[i] = row; c[i + 1] = red; c[i + 2] = dim; e.cast = e.cast || cast; e.n++;
     }
     api.begin = (frustum, eye) => { frame++; view = frustum; lens.copy(eye); for (const p of pools.values()) for (const e of p.values()) { e.n = 0; e.cast = false; } api.drawn = 0; };
@@ -84,17 +89,17 @@
       }
       /* the upper body: what it does, or nothing. Habits come and go softly */
       over(n, t, loop, fade) { const A = this.act; if (A && A.kind === 'habit') this.soft = true; else if (n || A) this.soft = false; this.a.top(n, t, loop, this.soft ? .42 : fade || .12); }
-      /* m: where it stands. o: { mine: outlined, ghost, red, dim } */
+      /* m: where it stands. o: { mine: outlined, troop: seen through walls too, ghost, red, dim } */
       draw(m, o = {}) {
         const e = m.elements, s = this.s; at.set(e[12], e[13] + 1.2, e[14]); ball.center.copy(at); ball.radius = s.beast ? 4 : 3; if (view && !view.intersectsSphere(ball)) return false; const d = lens.distanceTo(at) / api.detail, lod = o.lod !== undefined ? o.lod : d < 12 ? 0 : d < 38 ? 1 : 2; api.drawn++;
         if (this.fresh || d < 36 || ++this.skip % (d > 75 ? 4 : 2) === 0) { const t = this.late; this.late = 0; this.fresh = false; if (this.h) { this.h.pose(t, data, this.hrow * WIDE * 4); Rig.boneAt(this.h.k.at.body, m0); this.seat = (this.seat || new T.Matrix4()).copy(m0).multiply(SEAT); } this.a.pose(t, data, this.row * WIDE * 4); }
-        const mat = o.ghost ? ghost : solid, cast = !o.ghost && d < 70 && Math.hypot(e[12] - api.reach.x, e[14] - api.reach.z) < api.reach.r + 6, red = o.red || 0, dim = o.dim || 0; m1.copy(m); if (this.h) { put(s.mount.get(lod), m, this.hrow, red, dim, mat, cast); if (o.mine && api.outline && !o.ghost) put(s.mount.get(Math.max(1, lod)), m, this.hrow, 0, 0, line, false); if (this.dead) { const k = Math.min(1, this.dt / .5); m0.copy(this.seat); m1.multiply(SEAT1.makeTranslation(0, .46 * (1 - k) * (1 - k), -.18)); } else m1.multiply(this.seat); }
-        if (s.tall !== 1) m1.scale(at.setScalar(s.tall)); put(s.body.get(lod), m1, this.row, red, dim, mat, cast); if (o.mine && api.outline && !o.ghost) put(s.body.get(Math.max(1, lod)), m1, this.row, 0, 0, line, false); return true;
+        const mat = o.ghost ? ghost : solid, cast = !o.ghost && d < 70 && Math.hypot(e[12] - api.reach.x, e[14] - api.reach.z) < api.reach.r + 6, red = o.red || 0, dim = o.dim || 0, blue = o.mine && api.outline && !o.ghost, thru = blue && o.troop; m1.copy(m); if (this.h) { put(s.mount.get(lod), m, this.hrow, red, dim, mat, cast); if (blue) put(s.mount.get(Math.max(1, lod)), m, this.hrow, 0, 0, line, false); if (thru) for (const q of [seen, seenEdge]) put(s.mount.get(Math.max(1, lod)), m, this.hrow, 0, 0, q, false); if (this.dead) { const k = Math.min(1, this.dt / .5); m0.copy(this.seat); m1.multiply(SEAT1.makeTranslation(0, .46 * (1 - k) * (1 - k), -.18)); } else m1.multiply(this.seat); }
+        if (s.tall !== 1) m1.scale(at.setScalar(s.tall)); put(s.body.get(lod), m1, this.row, red, dim, mat, cast); if (blue) put(s.body.get(Math.max(1, lod)), m1, this.row, 0, 0, line, false); if (thru) for (const q of [seen, seenEdge]) put(s.body.get(Math.max(1, lod)), m1, this.row, 0, 0, q, false); return true;
       }
       /* where a bone is now, in the world */
       bone(n, m, out) { const i = this.a.k.at[n], o = this.row * WIDE * 4 + i * 12, b = this.a.k.bind[i]; m0.set(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], data[o + 5], data[o + 6], data[o + 7], data[o + 8], data[o + 9], data[o + 10], data[o + 11], 0, 0, 0, 1).multiply(b); m1.copy(m); if (this.h && !this.dead && this.seat) m1.multiply(this.seat); if (this.s.tall !== 1) m1.scale(at.setScalar(this.s.tall)); return out.setFromMatrixPosition(m1.multiply(m0)); }
     }
     const SEAT1 = new T.Matrix4(); api.make = (s, seed) => new One(s, seed); api.ready = s => !!s; return api;
   };
-  window.Actors.shape = shape; window.Actors.beast = beast;
+  window.Actors.shape = shape; window.Actors.beast = beast; window.Actors.THROUGH = THROUGH;
 })();

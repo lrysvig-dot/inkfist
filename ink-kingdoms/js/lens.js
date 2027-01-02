@@ -36,7 +36,7 @@
     const works = t => { const c = gl.getContext(); gl.setRenderTarget(t); return c.checkFramebufferStatus(c.FRAMEBUFFER) === c.FRAMEBUFFER_COMPLETE; };
     /* makes the pictures in between, and makes sure this computer can draw on them: if not, a plainer kind, and if that fails too, straight to the screen */
     function make(w, h) { build(w, h); if ([pic, ...dark, ...glow].every(works)) return; if (small) { small = false; build(w, h); if ([pic, ...dark, ...glow].every(works)) return; } drop(); able = false; }
-    function build(w, h) { drop(); W = w; H = h; pic = sheetOf(w, h, { depthBuffer: true, samples: level > 1 ? 4 : 2 }); pic.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); if (level > 1) dark = [0, 1].map(() => sheetOf(w >> 1, h >> 1, { format: T.RGFormat, internalFormat: null })); if (level) for (let i = 1; i <= LEVELS; i++) glow.push(sheetOf(w >> i, h >> i)); }
+    function build(w, h) { drop(); W = w; H = h; pic = sheetOf(w, h, { depthBuffer: true, stencilBuffer: true /* for what is seen through walls */, samples: level > 1 ? 4 : 2 }); pic.depthTexture = new T.DepthTexture(w, h, T.UnsignedInt248Type); pic.depthTexture.format = T.DepthStencilFormat; if (level > 1) dark = [0, 1].map(() => sheetOf(w >> 1, h >> 1, { format: T.RGFormat, internalFormat: null })); if (level) for (let i = 1; i <= LEVELS; i++) glow.push(sheetOf(w >> i, h >> i)); }
     function run(m, to, clear = true) { sheet.material = m; gl.setRenderTarget(to); const was = gl.autoClear; gl.autoClear = clear; gl.render(stage, flat); gl.autoClear = was; }
     return {
       get able() { return able; }, get small() { return small; }, set(n) { if (n !== level) { level = n; drop(); } }, get level() { return able ? level : -1; },

@@ -33,6 +33,7 @@ Press **Play a friend** and send the code or link, or **Practise against a bot**
 - `js/fx.js`: how machines move, smoke, shots and explosions. Only for show, it never touches the match
 - `js/tones.js`, `music.js`: every sound effect, instrument and piece of music, worked out in code: no recordings. Each country has a calm and a battle piece for every age. `sound.js` plays them: distance, left and right, volume, and when the music changes. Also only for show
 - `js/portrait.js`, `flags.js`: the small pictures in the buttons, and the flags
+- `js/minimap.js`: the small map in the corner
 - `js/game.js`: the picture, controls and menus
 - `assets/models.js`: the sculpted bodies, clothes, animals, props and their animations. It is made by `tools/build.py`; the top of that file says what it needs
 - `python3 tools/stamp.py`: run it before every publish. It writes `version.txt`, so that nobody keeps playing an old saved copy

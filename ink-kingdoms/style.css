@@ -54,3 +54,8 @@ body:has(#loading) :is(#ways,#bots){opacity:.35;pointer-events:none}#loading{fon
 
 /* sound */
 #soundB{padding:3px 6px!important;display:flex;align-items:center}#soundB .off,#soundB.muted .on{display:none}#soundB.muted .off{display:inline}#sounds{position:absolute;top:44px;right:8px;background:#fffe;border-radius:8px;padding:10px 12px;font-size:14px;animation:pop .18s ease-out}#sounds label,#volumes label{display:flex!important;align-items:center;gap:8px}#sounds label+label{margin-top:8px}#sounds span{width:52px}#sounds input,#volumes input{width:130px;min-width:0;padding:0;accent-color:#2b6cb0}#volumes{flex-wrap:wrap;gap:6px 18px}
+/* the small map: where my troops are */
+#map{position:absolute;inset:calc(max(6px,env(safe-area-inset-top)) + 34px) 8px auto auto;width:200px;height:86px;border-radius:8px;border:2px solid #fffc;box-sizing:border-box;box-shadow:0 1px 5px #0005;pointer-events:none}
+@media (pointer:coarse){#map{width:136px;height:59px;border-width:1px}}
+@media (pointer:coarse) and (max-height:520px){#left{top:112px}}
+@media (pointer:coarse) and (max-width:520px){#map{top:calc(max(8px,env(safe-area-inset-top)) + 112px)}#tip{max-width:calc(100vw - 172px)}#cards{top:188px}}
