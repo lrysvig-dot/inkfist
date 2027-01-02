@@ -49,3 +49,8 @@ body:has(#loading) :is(#ways,#bots){opacity:.35;pointer-events:none}#loading{fon
 #soundB{padding:3px 6px!important;display:flex;align-items:center}#soundB .off,#soundB.muted .on{display:none}#soundB.muted .off{display:inline}#sounds{position:absolute;top:44px;right:8px;background:#fffe;border-radius:8px;padding:10px 12px;font-size:14px;animation:pop .18s ease-out}#sounds label,#volumes label{display:flex!important;align-items:center;gap:8px}#sounds label+label{margin-top:8px}#sounds span{width:52px}#sounds input,#volumes input{width:130px;min-width:0;padding:0;accent-color:#2b6cb0}#volumes{flex-wrap:wrap;gap:6px 18px}
 /* the small map: where my troops are */
 #map{position:absolute;inset:calc(max(6px,env(safe-area-inset-top)) + 34px) 8px auto auto;width:200px;height:86px;border-radius:8px;border:2px solid #fffc;box-sizing:border-box;box-shadow:0 1px 5px #0005;pointer-events:none}
+/* the weather, under the small map */
+#sky{position:absolute;top:calc(max(6px,env(safe-area-inset-top)) + 126px);right:8px;display:flex;gap:7px;align-items:center;padding:4px 9px 4px 7px;border-radius:8px;background:#26313dd9;color:#eef3f8;font-size:12px;line-height:1.2;animation:pop .25s ease-out}#sky svg{flex:none;color:#cfd8e2}#sky b{display:block;font-size:13px}#sky small{opacity:.8}
+#info .mired{color:#8a5a24;font-weight:600}
+/* light words while the sky is dark */
+#top,#note,#bar p{transition:color 1.5s}#hud.dark :is(#gold,#army,#crew,#note,#bar p){color:#f3f6f9;text-shadow:0 0 3px #0a1119,0 0 3px #0a1119,0 1px 2px #0a1119}

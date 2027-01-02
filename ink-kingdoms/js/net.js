@@ -5,7 +5,7 @@
    If a connection drops, the player who joined dials again and both resend what the other missed. */
 (function () {
   'use strict';
-  const S = window.Sim, VERSION = 9, STEP = S.DT * 1000, NAME = 'inkfist-ink-kingdoms-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;   // raise VERSION whenever sim.js or nations.js change
+  const S = window.Sim, VERSION = 10, STEP = S.DT * 1000, NAME = 'inkfist-ink-kingdoms-', LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = 5;   // raise VERSION whenever sim.js or nations.js change
   const GONE = 180000, QUIET = 4000, CHECK = 60;       // ms without a word before giving up, and before dialling again; steps between checks
   let peer = null, conn = null, role = null, code = '', on = {}, met = null, timer = 0, dialled = 0, heard = 0, shown = false, secret = '';
   let m = null, wants = [false, false], rounds = 0, lag = 80;
@@ -52,7 +52,7 @@
       if (role === 'guest' && !met) secret = String(o.secret || '');
       const again = met; met = { name: tidyName(o.name), nation: window.Nations.known(o.nation), look: o.look };
       if (!again) { if (role === 'host') begin(); }
-      else if (role === 'host' && o.g !== rounds) { say({ k: 'start', g: rounds, nations: m.nations }); resend(0); }      // it missed the start
+      else if (role === 'host' && o.g !== rounds) { say({ k: 'start', g: rounds, nations: m.nations, seed: m.seed }); resend(0); }      // it missed the start
       if (m && again && o.g === rounds) { resend(o.got | 0); if (wants[0]) say({ k: 'again' }); }
       return;
     }
@@ -62,7 +62,7 @@
     if (o.k === 'pong') { const r = now() - o.t; if (r >= 0 && r < 5000) lag += (r - lag) * .2; return; }
     if (o.k === 'bye') { const f = on.left; close(); f('left'); return; }
     if (o.k === 'again') { wants[1] = true; if (!rematch()) on.again(); return; }
-    if (o.k === 'start' && role === 'guest') { if (o.g > rounds) begin(o.g, two(o.nations)); return; }
+    if (o.k === 'start' && role === 'guest') { if (o.g > rounds) begin(o.g, two(o.nations), o.seed | 0); return; }
     if (!m || o.g !== rounds) return;
     if (o.k === 'need') { resend(o.got | 0); return; }
     if (o.k === 'go') {
@@ -81,11 +81,11 @@
   const book = (log, n, c) => { if (!log.has(n)) log.set(n, []); log.get(n).push(c); };
   /* n: the step about to run. mine/theirs: moves are known for every step before these.
      a, b: my moves and the other player's, by step. at, when: how far the other side was, and when it said so. */
-  function begin(g, nations) {
+  function begin(g, nations, seed = Math.floor(Math.random() * 2147483647)) {      // seed: decides the weather, the same for both
     nations = nations || two([on.nation(), met.nation]); rounds = g || rounds + 1; wants = [false, false];
-    m = { nations, n: 0, mine: 0, theirs: 0, told: 0, asked: 0, a: new Map(), b: new Map(), unsent: [], at: 0, when: now(), fixes: 0, parts: '', check: { mine: new Map(), theirs: new Map() }, tell: null, over: false };
-    if (role === 'host') say({ k: 'start', g: rounds, nations });
-    on.start(nations); flush();
+    m = { nations, seed, n: 0, mine: 0, theirs: 0, told: 0, asked: 0, a: new Map(), b: new Map(), unsent: [], at: 0, when: now(), fixes: 0, parts: '', check: { mine: new Map(), theirs: new Map() }, tell: null, over: false };
+    if (role === 'host') say({ k: 'start', g: rounds, nations, seed });
+    on.start(nations, seed); flush();
   }
   const delay = () => Math.max(3, Math.min(15, Math.ceil((lag / 2 + 45) / STEP) + 1));
   function flush() {
@@ -112,7 +112,7 @@
   window.Net = {
     CODE, clean, tidyName, leave: close, flush, get able() { return !!(window.Peer && window.RTCPeerConnection); },
     get on() { return !!m; }, get rival() { return met ? met.name : ''; }, get look() { return met ? met.look : null; }, get seat() { return role === 'host' ? 0 : 1; }, get fixes() { return m ? m.fixes : 0; }, get lag() { return lag; },
-    /* `hooks`: name, nation(), look(), code(text), start(nations), pose(p), again(), fix(match), left('left' | 'lost'), fail(text) */
+    /* `hooks`: name, nation(), look(), code(text), start(nations, seed), pose(p), again(), fix(match), left('left' | 'lost'), fail(text) */
     host(hooks) { close(); on = hooks; role = 'host'; secret = fresh() + fresh() + fresh(); start(); },
     join(text, hooks) { close(); on = hooks; role = 'guest'; code = clean(text); secret = ''; open(); const mine = peer; peer.on('open', () => { if (peer === mine && !met) dial(); }); },
     order(g, c) { if (!m || m.over || !S.allowed(g, window.Net.seat, c)) return false; book(m.a, m.mine, c); m.unsent.push([m.mine, c]); m.mine++; const from = m.told; m.told = m.mine; say({ k: 'go', g: rounds, from, to: m.mine, n: m.n, c: m.unsent }); m.unsent = []; return true; },
