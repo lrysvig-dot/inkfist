@@ -68,7 +68,7 @@
         const p = m.parts[i]; if (p.flag) { if (!see) cloth(base, p.at, p.s, tint === WHITE ? q.color : tint, q.n); continue; }
         P.x = P.y = P.z = P.rx = P.ry = P.rz = 0; P.sx = P.sy = P.sz = 1; P.off = false; (MOVE[p.move] || MOVE.still)(q, p); if (P.off) continue;
         set(one, p.at[0] + P.x, p.at[1] + P.y, p.at[2] + P.z, P.rx + (p.rx || 0), P.ry + (p.ry || 0), P.rz, P.sx, P.sy, P.sz); out.multiplyMatrices(p.on !== undefined ? mats[p.on] : base, one); if (mats[i] && m.machine) mats[i].copy(out);
-        put(low && !see ? fewer(p.g, low > 1) : p.g, out, mat, tint, cast, how && how.troop && !see ? troop : mat); if (p.g.leaves) put(p.g.leaves, out, see ? thinLeaf : leaf, tint, cast); if (how && how.mine && api.outline && !see && p.move !== 'treadA' && p.move !== 'treadB') { put(shell(p.g), out, edge); if (how.troop) put(shell(p.g), out, seen); put(shell(p.g), out, seenEdge); }
+        put(low && !see ? fewer(p.g, low > 1) : p.g, out, mat, tint, cast, how && how.troop && !see ? troop : mat); if (p.g.leaves) put(p.g.leaves, out, see ? thinLeaf : leaf, tint, cast); if (how && how.mine && api.outline && !see && p.move !== 'treadA' && p.move !== 'treadB') { put(shell(p.g), out, edge); if (how.thru) { put(shell(p.g), out, seen); put(shell(p.g), out, seenEdge); } }
       }
       if (q.spark && !see) { v.set(q.spark[0], q.spark[1], q.spark[2]).applyMatrix4(base); sparks(v.x, v.y, v.z, q.spark[3]); }
       if (m.smoke && !see && !q.calm && Math.random() < dt * 3 && Math.abs(w.x - focus.x) + Math.abs(w.z - focus.z) < 110) { v.set(m.smoke[0], m.smoke[1], m.smoke[2]).applyMatrix4(base); bit(v.x, v.y, v.z, { c: 0xb9bcbe, v: .2, vx: .5, up: 1.1, g: -.15, life: 3.2, s: .3, to: 1.3, thin: .55 }); } return true;

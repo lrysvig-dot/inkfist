@@ -143,7 +143,7 @@
           champion: { wide: 1.15, name: 'Knight of the Round Table', as: 'elite', needs: true, limit: 3, cost: 220, time: 12, hp: 900, dmg: 45, rate: .8, range: 4, speed: 6, siege: .6, aura: { dmg: 1.2, speed: 1, range: 9 }, age: 1, size: 1.8, shape: 'cone' }
         },
         pieces: {
-          farm: { cost: 60 }, turret: { name: 'Archer tower' }, sniper: { name: 'Crossbow tower' }, mortar: { name: 'Mangonel' }, mine: { name: 'Powder barrel' }, garrison: { name: 'Abbey' }, school: { name: 'Archery range' }, radar: { name: 'Beacon' }, steel: { name: 'Stone wall' }, workshop: { name: 'Masons\' lodge' },
+          farm: { cost: 60 }, turret: { name: 'Archer tower' }, sniper: { name: 'Crossbow tower' }, mortar: { name: 'Mangonel' }, mine: { name: 'Powder barrel' }, garrison: { name: 'Abbey' }, school: { name: 'Archery range' }, radar: { name: 'Beacon' }, steel: { name: 'Thick stone wall' }, workshop: { name: 'Masons\' lodge' },
           manor: { name: 'Manor', cost: 130, hp: 350, solid: true, income: .5, room: 3, base: true, limit: 3, more: .3, age: 0 },
           clock: { name: 'Clock tower', cost: 350, hp: 600, solid: true, sight: 40, mult: { troopTime: .8 }, text: 'Troops train #% faster', base: true, limit: 1, age: 2 },
           monument: { name: 'Great cathedral' }, factory: { name: 'Steam mill' }, fort: { name: 'Bastion wall' }, bunker: { name: 'Naval gun' },
